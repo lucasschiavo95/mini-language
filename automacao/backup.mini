@@ -1,0 +1,37 @@
+# Copia arquivos .txt sem sobrescrever arquivos existentes.
+fn backup(origem: string, destino: string) -> bool {
+    let pasta: Result[bool, string] = make_dir(destino)
+    if not is_ok(pasta) {
+        eprint(unwrap_err(pasta))
+        return false
+    }
+
+    let arquivos: list[string] = glob_files(join_path(origem, "*.txt"))
+    let i: int = 0
+    let sucesso: bool = true
+    while i < len(arquivos) {
+        let arquivo: string = arquivos[i]
+        let alvo: string = join_path(destino, path_name(arquivo))
+        if file_is_file(arquivo) and not file_exists(alvo) {
+            let copia: Result[bool, string] = copy_file(arquivo, alvo)
+            if is_ok(copia) {
+                print("Copiado: " + alvo)
+            } else {
+                eprint(unwrap_err(copia))
+                sucesso = false
+            }
+        }
+        i = i + 1
+    }
+    return sucesso
+}
+
+let parametros: list[string] = args()
+if len(parametros) != 2 {
+    eprint("Uso: backup.mini ORIGEM DESTINO")
+    exit(2)
+}
+if not backup(parametros[0], parametros[1]) {
+    exit(1)
+}
+

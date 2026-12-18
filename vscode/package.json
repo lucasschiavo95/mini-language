@@ -1,0 +1,23 @@
+{
+  "name": "mini-automation",
+  "displayName": "Mini Automation",
+  "version": "0.6.0",
+  "publisher": "local",
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:mini"],
+  "contributes": {
+    "languages": [{ "id": "mini", "aliases": ["Mini"], "extensions": [".mini"] }],
+    "grammars": [{ "language": "mini", "scopeName": "source.mini", "path": "./syntaxes/mini.json" }],
+    "configuration": {
+      "title": "Mini",
+      "properties": {
+        "mini.pythonPath": { "type": "string", "default": "python", "description": "Python 3.10 ou superior" },
+        "mini.launcherPath": { "type": "string", "default": "", "description": "Caminho para mini.py" }
+      }
+    }
+  }
+}
+
+
+

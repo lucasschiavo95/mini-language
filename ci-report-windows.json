@@ -1,0 +1,8 @@
+{
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python": "3.11.6",
+  "status": "passed",
+  "tests": "passed",
+  "wheel": "passed",
+  "seconds": 48.734
+}

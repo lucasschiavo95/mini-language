@@ -1,0 +1,7 @@
+fn dobro(n: int) -> int {
+    return n * 2
+}
+
+let tarefa: Task[int] = spawn("dobro", 21)
+print(join_task(tarefa))
+

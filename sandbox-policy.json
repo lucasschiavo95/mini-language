@@ -1,0 +1,9 @@
+{
+  "read": ["/input", "/tmp"],
+  "write": ["/tmp"],
+  "hosts": [],
+  "commands": [],
+  "libraries": [],
+  "env": [],
+  "timeout": 5
+}

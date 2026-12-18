@@ -1,0 +1,22 @@
+fn multiplicar(valor: int, fator: int) -> int {
+    return valor * fator
+}
+
+let resultados: list[int] = []
+for numero in range(1, 8) {
+    if numero == 2 {
+        continue
+    }
+    if numero > 5 {
+        break
+    }
+    append(resultados, multiplicar(fator: 3, valor: numero))
+}
+
+let resumo: dict[string, int] = {"total": 0}
+resumo["total"] = len(resultados)
+log_info("Itens processados")
+print(resumo["total"])
+print(resultados)
+print(now_utc())
+

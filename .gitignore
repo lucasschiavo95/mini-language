@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.mbc
+*.egg-info/
+build/
+dist/
+.venv/
+mini_packages/
+
+
+ci-report.json

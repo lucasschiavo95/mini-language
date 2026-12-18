@@ -1,0 +1,14 @@
+# Strings, listas e funções básicas
+let nome: string = "Lucas"
+let notas: list[int] = [8, 9, 10]
+let media: float = (notas[0] + notas[1] + notas[2]) / 3
+
+if media >= 7 and nome != "" {
+    print("Aprovado: " + nome)
+    print(media)
+}
+
+print(len(notas))
+print(sqrt(9))
+print(abs(-5))
+

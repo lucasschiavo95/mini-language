@@ -1,0 +1,35 @@
+name: Mini CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python ci_verify.py
+      - run: python fuzz.py --cases 100 --seed 20261217
+      - run: python bench.py --repeat 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mini-report-${{ matrix.os }}-py${{ matrix.python }}
+          path: ci-report.json
+          if-no-files-found: warn
+  linux-sandbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: docker build -f Dockerfile.sandbox -t mini-sandbox:1.2 .
+      - run: python sandbox_smoke.py

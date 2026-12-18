@@ -1,0 +1,31 @@
+{
+  "python": "3.11.6",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "repeat": 3,
+  "workloads": {
+    "arithmetic_loop": {
+      "compile_ms_median": 5.797,
+      "run_ms_median": 23.844
+    },
+    "collection": {
+      "compile_ms_median": 5.172,
+      "run_ms_median": 55.569
+    },
+    "functions": {
+      "compile_ms_median": 5.638,
+      "run_ms_median": 21.106
+    },
+    "parallel_map": {
+      "compile_ms_median": 5.565,
+      "run_ms_median": 19.186
+    },
+    "file_io": {
+      "compile_ms_median": 6.041,
+      "run_ms_median": 1.62
+    },
+    "process": {
+      "compile_ms_median": 4.639,
+      "run_ms_median": 106.226
+    }
+  }
+}

@@ -1,0 +1,14 @@
+[build-system]
+requires = []
+build-backend = "mini_build"
+backend-path = ["."]
+
+[project]
+name = "mini-script-runtime"
+version = "1.2.0"
+description = "Compilador e máquina virtual Mini para automação"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+mini = "mini_runtime.entry:main"

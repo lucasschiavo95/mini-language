@@ -1,0 +1,9 @@
+struct Pessoa {
+    nome: string
+    idade: int
+}
+
+let pessoa: Pessoa = Pessoa("Ana", 25)
+print(pessoa.nome)
+print(pessoa.idade)
+

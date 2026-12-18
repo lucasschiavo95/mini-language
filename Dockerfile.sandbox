@@ -1,0 +1,8 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
+WORKDIR /opt/mini
+COPY *.py /opt/mini/
+COPY sandbox-policy.json /opt/mini/sandbox-policy.json
+USER 65534:65534
+WORKDIR /tmp
+ENTRYPOINT ["python", "-I", "-B", "/opt/mini/sandbox_entry.py"]

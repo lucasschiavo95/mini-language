@@ -1,0 +1,15 @@
+# Soma os números de 1 a 5
+let numero: int = 1
+let soma: int = 0
+
+while numero <= 5 {
+    soma = soma + numero
+    numero = numero + 1
+}
+
+if soma > 10 {
+    print(soma)
+} else {
+    print(0)
+}
+

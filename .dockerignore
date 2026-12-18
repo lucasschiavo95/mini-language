@@ -1,0 +1,4 @@
+*
+!*.py
+!sandbox-policy.json
+!Dockerfile.sandbox

@@ -1,0 +1,69 @@
+# Mini para automação
+
+## Executar scripts
+
+Na pasta do projeto, use
+
+    python mini.py run automacao/paralelo.mini
+    python mini.py run automacao/backup.mini -- pasta_origem pasta_destino
+
+Os argumentos após -- chegam à função args() como list[string]. Use exit(código) para encerrar o processo com um código de 0 a 255. eprint escreve uma mensagem na saída de erro.
+
+O exemplo de backup copia arquivos .txt e pula destinos existentes. Confira os caminhos antes de executá-lo.
+
+## Arquivos e processos
+
+- cwd(), join_path(a, b), path_name(p) e path_parent(p) trabalham com caminhos.
+- file_exists(p) e file_is_file(p) consultam o sistema de arquivos.
+- glob_files(padrão) lista caminhos que correspondem ao padrão.
+- list_dir(p), make_dir(p) e copy_file(origem, destino) retornam Result.
+- read_text(p), write_text(p, texto) e try_read_text(p) trabalham com UTF-8.
+- env(nome) retorna Option[string].
+- run_process(lista_de_argumentos) retorna Result[string, string]. A execução usa argumentos separados, sem shell, e tem limite de 30 segundos. Em caso de sucesso, retorna stdout. Em caso de falha, retorna a mensagem de erro.
+
+Exemplo
+
+    let saida: Result[string, string] = run_process(["python", "--version"])
+    if is_ok(saida) {
+        print(trim(unwrap(saida)))
+    } else {
+        eprint(unwrap_err(saida))
+        exit(1)
+    }
+
+copy_file pode sobrescrever um destino existente. Verifique file_exists antes de copiar quando precisar preservar o arquivo.
+
+## Paralelismo
+
+parallel_map("funcao", lista) aplica uma função Mini de um parâmetro a cada elemento. Os resultados mantêm a ordem de entrada. Cada tarefa recebe uma cópia das variáveis globais. Alterações nessas cópias não voltam ao programa principal.
+
+A implementação usa até oito threads por chamada, até 256 elementos e duas camadas de chamadas paralelas. Efeitos externos, como gravação em arquivos, podem ocorrer em qualquer ordem. O ganho de desempenho depende da tarefa e do interpretador Python.
+
+## Interface C
+
+Uma declaração extern especifica a biblioteca, o símbolo e os tipos da função C. O mapeamento usa int64_t para int, double para float, _Bool para bool e ponteiro para bytes UTF-8 terminados em zero para string.
+
+    extern fn soma(a: int, b: int) -> int from "./mathmini.dll" as "soma_i64"
+
+O exemplo automacao/mathmini.c fornece uma função compatível. Compile a biblioteca compartilhada com o compilador C do seu sistema e ajuste o caminho em automacao/ffi.mini. A assinatura precisa corresponder exatamente à função C. O código C controla a memória dos ponteiros retornados. A interface não oferece ponteiros arbitrários, estruturas C ou gerenciamento automático dessa memória.
+
+## Registro de pacotes
+
+O registro incluído serve módulos de um arquivo. Para experimentar localmente, defina MINI_REGISTRY_TOKEN no ambiente e execute
+
+    python mini.py registry serve --directory registro --port 8765
+
+Em outro terminal, com o mesmo token para publicar
+
+    python mini.py registry publish http://127.0.0.1:8765 matematica.mini 1.0.0
+
+Em um projeto criado com mini.py init, instale com
+
+    python caminho/para/mini.py registry install http://127.0.0.1:8765 matematica 1.0.0
+
+O servidor escuta apenas em 127.0.0.1. Para uso remoto, é necessário hospedar o serviço com TLS e controle de acesso apropriados. O cliente exige HTTPS para endereços fora de localhost. Não há registro público configurado.
+
+## Código nativo
+
+O backend C aceita int, float, bool e string, funções e controle de fluxo. Strings com byte nulo, listas, estruturas e funções externas ainda exigem a máquina virtual. Use --emit-c para inspecionar o C ou --native para invocar um compilador C instalado.
+

@@ -1,0 +1,2 @@
+let nome: string = "Mini isolado"
+print(nome)

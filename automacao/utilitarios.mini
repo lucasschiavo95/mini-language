@@ -1,0 +1,6 @@
+fn dobro(x: int) -> int {
+    return x * 2
+}
+
+print(parallel_map("dobro", [1, 2, 3]))
+print(path_name(join_path("pasta", "arquivo.txt")))

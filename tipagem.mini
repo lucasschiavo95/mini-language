@@ -1,0 +1,15 @@
+# Variável dinâmica
+let valor = 10
+valor = 3.5
+print(valor)
+
+# Variável com tipo declarado
+let idade: int = 20
+idade = idade + 1
+print(idade)
+
+let ativo: bool = true
+if ativo {
+    print(1)
+}
+

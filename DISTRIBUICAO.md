@@ -1,0 +1,44 @@
+# Instalação e distribuição
+
+## Instalar a partir do código
+
+Na pasta do projeto, execute
+
+    python -m pip install .
+
+Depois execute
+
+    mini --version
+    mini run automacao/paralelo.mini
+
+O comando usa o diretório atual para resolver caminhos. Se o comando não estiver no PATH, use o ambiente virtual abaixo ou consulte o diretório de scripts da instalação Python.
+
+## Instalação isolada
+
+    python -m venv .venv
+
+No Windows
+
+    .\.venv\Scripts\python.exe -m pip install .
+    .\.venv\Scripts\mini.exe --version
+
+No Linux ou macOS
+
+    .venv/bin/python -m pip install .
+    .venv/bin/mini --version
+
+Os scripts em instaladores oferecem instalação no ambiente de usuário. Algumas distribuições Linux exigem um ambiente virtual para instalar pacotes Python.
+
+## Gerar e instalar o wheel
+
+    python -m pip wheel . --no-deps --no-build-isolation -w dist
+    python -m pip install CAMINHO_DO_WHEEL
+
+O pacote é Python puro e usa apenas a biblioteca padrão. O backend de build também usa a biblioteca padrão.
+
+## Atualizar e remover
+
+Use python -m pip install --upgrade CAMINHO_DO_WHEEL para atualizar e python -m pip uninstall mini-script-runtime para remover.
+
+O registro de módulos é opcional. Consulte GUIA_AUTOMACAO.md.
+
