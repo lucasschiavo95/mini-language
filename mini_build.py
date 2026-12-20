@@ -16,6 +16,7 @@ METADATA = (
     "Name: mini-script-runtime\n"
     f"Version: {VERSION}\n"
     "Summary: Compilador e máquina virtual Mini para automação\n"
+    "License: MIT\n"
     "Requires-Python: >=3.10\n"
     "Provides-Extra: signatures\n"
     'Requires-Dist: cryptography>=41; extra == "signatures"\n'
@@ -54,6 +55,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
     entries = metadata_files()
     for path in package_files():
         entries[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    entries[f"{DIST}/licenses/LICENSE"] = (ROOT / "LICENSE").read_bytes()
     for path in resources():
         entries["mini_runtime/resources/" + path.relative_to(ROOT).as_posix()] = path.read_bytes()
     record_name = f"{DIST}/RECORD"
@@ -82,7 +84,7 @@ def build_sdist(sdist_directory, config_settings=None):
     destination.mkdir(parents=True, exist_ok=True)
     files = set(package_files() + resources())
     for pattern in ("*.py", "*.toml", "*.cmd", "*.sandbox", "sandbox-policy.json",
-                    ".gitignore", ".gitattributes", ".dockerignore", ".coveragerc", ".github/workflows/*.yml",
+                    "LICENSE", ".gitignore", ".gitattributes", ".dockerignore", ".coveragerc", ".github/workflows/*.yml",
                     "tools/*.py", "tests/**/*.py", "tests/fixtures/**/*.md", "tests/fixtures/**/*.mini", "tests/fixtures/**/*.mbc", "sandbox_examples/*.mini",
                     "reports/benchmarks/*.json", "reports/history/*.json"):
         files.update(ROOT.glob(pattern))

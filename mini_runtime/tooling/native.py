@@ -361,6 +361,9 @@ class NativeEmitter:
                 expression = f"dict_get_option({args[0]}, {box(types[0], args[1])})"
             elif node.name == "keys":
                 expression = f"dict_key_list({args[0]})"
+            elif node.name in ("starts_with", "ends_with"):
+                helper = "text_starts_with" if node.name == "starts_with" else "text_ends_with"
+                expression = f"{helper}({args[0]}, {args[1]})"
             elif node.name == "range":
                 start, end = ("INT64_C(0)", args[0]) if len(args) == 1 else args
                 expression = f"range_list({start}, {end})"

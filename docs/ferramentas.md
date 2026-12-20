@@ -63,7 +63,8 @@ O relatório local fica em `reports/ci/ci-report.json`.
 
 A CI também mede cobertura de linhas e ramificações com coverage.py.
 O relatório JSON é publicado como artefato. Para medir localmente, instale
-`coverage>=7,<8` em um ambiente virtual e execute
+`coverage>=7.10,<8` em um ambiente virtual e execute
 
     python -m coverage run -m unittest discover
+    python -m coverage combine
     python -m coverage report

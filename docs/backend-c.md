@@ -12,8 +12,9 @@ Use um compilador C instalado para gerar um executável.
 O backend aceita valores escalares, strings UTF-8, listas tipadas,
 dicionários, estruturas, funções genéricas especializadas, Option, Result,
 argumentos nomeados e parte das funções externas primitivas.
-Comparações de coleções e estruturas e parte da automação da VM ainda
-não são suportadas. Concorrência e operações de biblioteca exigem a VM.
+Comparações de coleções e estruturas tipadas são suportadas. Parte da
+automação da VM ainda exige a VM, assim como concorrência e algumas
+operações de biblioteca.
 Alguns formatos de impressão de valores compostos também são limitados.
 O compilador rejeita operações sem suporte.
 

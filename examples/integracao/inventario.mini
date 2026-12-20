@@ -1,0 +1,21 @@
+# Gera uma lista de nomes de arquivos de um diretório.
+let parametros = args()
+if len(parametros) != 2 {
+    eprint("Uso: inventario.mini DIRETORIO SAIDA")
+    exit(2)
+}
+let itens = list_dir(parametros[0])
+if is_ok(itens) == false {
+    eprint(unwrap_err(itens))
+    exit(1)
+}
+let arquivos: list[string] = []
+for item in unwrap(itens) {
+    if file_is_file(item) {
+        append(arquivos, path_name(item))
+    }
+}
+if write_text(parametros[1], join_text(arquivos, "\n")) == false {
+    eprint("Não foi possível gravar o inventário")
+    exit(1)
+}

@@ -32,6 +32,7 @@ Para código local confiável, `--unsafe` libera acesso irrestrito.
 - [Política de versões e releases](docs/versoes.md)
 - [Changelog](CHANGELOG.md)
 - [Segurança](SECURITY.md)
+- [Licença MIT](LICENSE)
 
 Exemplos estão em [examples/](examples/README.md). Relatórios históricos
 e saídas de validação ficam em [reports/](reports/README.md).

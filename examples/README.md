@@ -3,6 +3,7 @@
 - `linguagem/` reúne exemplos de sintaxe, funções e módulos.
 - `automacao/` mostra arquivos, processos, tarefas e integração C.
 - `nativo/` contém fontes Mini e exemplos de código C.
+- `integracao/` contém scripts de relatório e inventário de arquivos.
 
 Execute os comandos a partir da raiz do projeto, por exemplo
 

@@ -9,6 +9,16 @@ PRELUDE = r"""
 #include <math.h>
 #include <limits.h>
 #include <string.h>
+
+static bool text_starts_with(const char *text, const char *prefix) {
+    size_t n = strlen(prefix);
+    return strlen(text) >= n && memcmp(text, prefix, n) == 0;
+}
+
+static bool text_ends_with(const char *text, const char *suffix) {
+    size_t n = strlen(suffix), length = strlen(text);
+    return length >= n && memcmp(text + length - n, suffix, n) == 0;
+}
 #include <stddef.h>
 #include <setjmp.h>
 

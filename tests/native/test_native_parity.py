@@ -69,6 +69,11 @@ try {
     def test_temporary_strings(self):
         self.compare('let x = "Olá"; for n in range(4) { print((x + " ") + "!") }')
 
+    def test_text_predicates(self):
+        self.compare('print(starts_with("ação", "aç")); print(ends_with("ação", "ão")); '
+                     'print(starts_with("", "")); print(ends_with("a", "long")); '
+                     'print(ends_with("😀", "😀"))')
+
     def test_scratch_unwinding(self):
         self.compare("""
 let xs = [1, 2]
