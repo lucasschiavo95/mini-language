@@ -14,7 +14,8 @@ O formato de bytecode tem versão independente. O runtime atual lê versões
 compatibilidade com regras numéricas ou de segurança posteriores.
 Novas instruções exigem incremento da versão do formato.
 
-Os testes de compatibilidade usam exemplos sintéticos do subconjunto comum.
+Os testes de compatibilidade incluem um arquivo gerado pelo compilador 1.2.0
+e exemplos sintéticos do subconjunto comum.
 Antes de cada release, acrescente casos reais de versões anteriores quando
 houver mudanças no formato ou na semântica.
 
@@ -28,6 +29,6 @@ O fluxo não publica no PyPI.
 
 Para verificar a geração localmente
 
-    python -m tools.build_release --tag v2.0.0
+    python -m tools.build_release --tag v2.1.0
 
 Os arquivos são gravados em `dist/`. Confira as somas antes de distribuir.

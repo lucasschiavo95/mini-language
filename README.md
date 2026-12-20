@@ -1,4 +1,4 @@
-# Mini 2.0
+# Mini 2.1
 
 Mini é uma linguagem tipada para automação e scripts, com compilador,
 máquina virtual e backend C parcial. Requer Python 3.10 ou superior.
@@ -31,6 +31,7 @@ Para código local confiável, `--unsafe` libera acesso irrestrito.
 - [Contribuição](docs/contribuicao.md)
 - [Política de versões e releases](docs/versoes.md)
 - [Changelog](CHANGELOG.md)
+- [Segurança](SECURITY.md)
 
 Exemplos estão em [examples/](examples/README.md). Relatórios históricos
 e saídas de validação ficam em [reports/](reports/README.md).

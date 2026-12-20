@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Não publicado
+## 2.1.0
 
 - Funções de texto `starts_with`, `ends_with`, `split_text` e `join_text`
   na VM.
@@ -8,6 +8,7 @@
 - Testes adicionais de bytecode inválido, permissões e compatibilidade.
 - Política de versões e fluxo de release por tag com wheel, arquivo fonte
   e somas SHA-256.
+- Teste com bytecode real do Mini 1.2.0, integração de relatório e cobertura na CI.
 
 Os novos nomes de funções são reservados. Revise scripts que já declarem
 funções com esses nomes antes de atualizar.

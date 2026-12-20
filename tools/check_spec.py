@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.0 specification."""
+"""Executable examples for the Mini 2.1 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.0"
+SPEC_VERSION = "2.1"
 CASES = [
     ('const n = 4; print(n + 1)', ["5"], None),
     ('const n = 4; n = 5', None, "constante"),

@@ -1,4 +1,4 @@
-# Especificação do Mini 2.0
+# Especificação do Mini 2.1
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão

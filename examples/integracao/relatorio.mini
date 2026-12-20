@@ -1,0 +1,24 @@
+# Converte linhas nome,valor em um relatório de texto.
+let parametros = args()
+if len(parametros) != 2 {
+    eprint("Uso: relatorio.mini ENTRADA SAIDA")
+    exit(2)
+}
+let linhas = split_text(read_text(parametros[0]), "\n")
+if not is_ok(linhas) {
+    eprint(unwrap_err(linhas))
+    exit(1)
+}
+let saida: list[string] = []
+for linha in unwrap(linhas) {
+    let limpa = trim(linha)
+    if len(limpa) > 0 {
+        let campos = split_text(limpa, ",")
+        if not is_ok(campos) {
+            eprint(unwrap_err(campos))
+            exit(1)
+        }
+        append(saida, join_text(unwrap(campos), " | "))
+    }
+}
+write_text(parametros[1], join_text(saida, "\n"))

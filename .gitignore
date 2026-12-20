@@ -11,4 +11,8 @@ mini_packages/
 
 reports/ci/
 reports/logs/
+reports/coverage/
+.coverage
+.coverage.*
 *.log
+!tests/fixtures/bytecode/*.mbc

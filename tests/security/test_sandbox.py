@@ -33,7 +33,8 @@ class SandboxTests(unittest.TestCase):
     def test_isolated_python_bootstrap(self):
         result = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "sandbox_entry.py"), "--version"],
                                 capture_output=True, text=True, timeout=30, check=True)
-        self.assertIn("Mini 2.0.0", result.stdout)
+        from mini_runtime import __version__
+        self.assertIn(f"Mini {__version__}", result.stdout)
 
 
 if __name__ == "__main__":

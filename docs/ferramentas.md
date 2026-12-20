@@ -60,3 +60,10 @@ O job Linux também constrói e testa o contêiner. O fluxo de segurança
 executa verificações agendadas. Docker é necessário para testar o
 isolamento do contêiner localmente.
 O relatório local fica em `reports/ci/ci-report.json`.
+
+A CI também mede cobertura de linhas e ramificações com coverage.py.
+O relatório JSON é publicado como artefato. Para medir localmente, instale
+`coverage>=7,<8` em um ambiente virtual e execute
+
+    python -m coverage run -m unittest discover
+    python -m coverage report

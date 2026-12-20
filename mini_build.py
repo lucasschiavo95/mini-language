@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 NAME = "mini_script_runtime"
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 DIST = f"{NAME}-{VERSION}.dist-info"
 METADATA = (
     "Metadata-Version: 2.1\n"
@@ -82,8 +82,8 @@ def build_sdist(sdist_directory, config_settings=None):
     destination.mkdir(parents=True, exist_ok=True)
     files = set(package_files() + resources())
     for pattern in ("*.py", "*.toml", "*.cmd", "*.sandbox", "sandbox-policy.json",
-                    ".gitignore", ".gitattributes", ".dockerignore", ".github/workflows/*.yml",
-                    "tools/*.py", "tests/**/*.py", "sandbox_examples/*.mini",
+                    ".gitignore", ".gitattributes", ".dockerignore", ".coveragerc", ".github/workflows/*.yml",
+                    "tools/*.py", "tests/**/*.py", "tests/fixtures/**/*.md", "tests/fixtures/**/*.mini", "tests/fixtures/**/*.mbc", "sandbox_examples/*.mini",
                     "reports/benchmarks/*.json", "reports/history/*.json"):
         files.update(ROOT.glob(pattern))
     prefix = f"{NAME}-{VERSION}"
