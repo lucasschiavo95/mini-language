@@ -46,5 +46,12 @@ O pacote é Python puro e usa apenas a biblioteca padrão. O backend de build ta
 
 Use python -m pip install --upgrade CAMINHO_DO_WHEEL para atualizar e python -m pip uninstall mini-script-runtime para remover.
 
-O registro de módulos é opcional. Consulte GUIA_AUTOMACAO.md.
+O registro de módulos é opcional. Consulte [automação](automacao.md).
 
+
+## Requisitos e compatibilidade
+
+A VM requer Python 3.10 ou superior. A CI cobre Windows, Linux e macOS
+com Python 3.10 a 3.13. O backend C exige um compilador C e depende da ABI
+da plataforma. A interface FFI exige assinaturas compatíveis com a biblioteca.
+O formato de bytecode é versionado. Consulte a [especificação](especificacao.md).

@@ -65,5 +65,22 @@ O servidor escuta apenas em 127.0.0.1. Para uso remoto, é necessário hospedar 
 
 ## Código nativo
 
-O backend C aceita int, float, bool e string, funções e controle de fluxo. Strings com byte nulo, listas, estruturas e funções externas ainda exigem a máquina virtual. Use --emit-c para inspecionar o C ou --native para invocar um compilador C instalado.
+Consulte [backend C](backend-c.md) para os recursos suportados e [segurança](seguranca.md) para permissões e assinaturas.
 
+
+## Tarefas
+
+`spawn("funcao", argumento)` inicia uma função de um parâmetro.
+`join_task` espera o resultado e `cancel_task` solicita cancelamento
+cooperativo. A VM verifica cancelamento entre instruções. Operações
+bloqueantes podem demorar a retornar. Os efeitos externos continuam
+compartilhados. Consulte [segurança](seguranca.md) para limites.
+
+## Dependências
+
+Um módulo pode declarar dependências exatas no arquivo auxiliar
+`modulo.mini.json`. O registro resolve dependências transitivas, rejeita
+ciclos e conflitos e fixa hashes em `mini.lock`. Versione `mini.json` e
+`mini.lock`. Use `mini pkg verify` para verificar e `mini pkg sync` para
+restaurar pacotes ausentes. `mini pkg lock` recria o lockfile após revisão.
+Para registros remotos, configure assinaturas conforme [segurança](seguranca.md).

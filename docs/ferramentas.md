@@ -1,0 +1,58 @@
+# Ferramentas e validação
+
+## Editor e depuração
+
+Abra a pasta `vscode` no VS Code e pressione F5 para iniciar a extensão
+de desenvolvimento. Configure `mini.pythonPath` e `mini.launcherPath`
+quando necessário. O LSP oferece conclusão, navegação, referências,
+renomeação e diagnósticos de documentos abertos. A renomeação é limitada
+pelos símbolos que o servidor consegue resolver.
+
+Alterações incrementais usam posições UTF-16. Documentos abertos ainda não
+salvos participam dos diagnósticos. Quando a sintaxe está incompleta, a
+conclusão pode usar declarações obtidas dos tokens.
+
+    mini debug automacao/lotes.mini --break 6
+    mini debug automacao/lotes.mini
+    python mini.py debug-adapter
+
+No terminal, use `s` para avançar, `c` para continuar, `vars` para
+listar variáveis, `p nome` para consultar e `q` para sair. O depurador
+do terminal acompanha a VM principal. O adaptador DAP integra o editor.
+
+## Compilação incremental
+
+    python mini.py build exemplo.mini -o exemplo.mbc --incremental
+
+O cache `.mini-cache` fica ao lado do arquivo de entrada. Mudanças no
+código, dependências ou opções geram outra chave. Entradas corrompidas
+são recompiladas. O compilador ainda resolve módulos para descobrir
+dependências antes de consultar o cache.
+
+## Testes e desempenho
+
+    python -m unittest discover
+    python ci_verify.py
+    python -m tools.check_spec
+    python -m tools.run_native_tests
+    python -m tools.check_conformance
+    python -m tools.audit_native_memory
+    python -m tools.fuzz --cases 3000 --seed 20261217
+    python -m tools.fuzz_semantics --cases 1000 --seed 20261217
+    python bench.py --repeat 3
+    python -m tools.profile_performance --size 1500 --repeat 3
+
+O fuzzing de entrada exercita o parser e o carregador de bytecode sem
+executar bytecode corrompido. Os testes semânticos comparam resultados
+gerados com e sem otimização. Os benchmarks medem compilação e execução
+separadamente. Tempos variam conforme a máquina e a carga.
+O verificador de bytecode confere a pilha, os escopos e os iteradores nos
+caminhos alcançáveis e rejeita saltos e estados inválidos.
+
+## Integração contínua
+
+O fluxo `.github/workflows/ci.yml` testa Windows, Linux e macOS com Python
+3.10 a 3.13. Valida o wheel em ambiente virtual e publica relatórios JSON.
+O job Linux também constrói e testa o contêiner. O fluxo de segurança
+executa verificações agendadas. Docker é necessário para testar o
+isolamento do contêiner localmente.

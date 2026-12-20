@@ -1,0 +1,84 @@
+# Linguagem Mini
+
+O Mini é uma linguagem de scripts com tipagem estática por padrão na CLI.
+Use `mini check arquivo.mini` para verificar um programa. A interface
+`main.py` mantém um modo dinâmico quando `--typed` não é informado.
+
+## Valores e expressões
+
+Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
+Strings usam aspas duplas e escapes JSON. Comentários começam com `#`.
+Comandos terminam em quebra de linha ou ponto e vírgula. Operadores lógicos
+usam curto-circuito. Consulte a [especificação](especificacao.md) para as
+regras numéricas e a gramática.
+
+## Variáveis e controle de fluxo
+
+```mini
+const limite: int = 3
+let total = 0
+for n in range(limite) {
+    total = total + n
+}
+if total > 0 {
+    print(total)
+}
+```
+
+Blocos criam escopos locais. `const` impede a reatribuição do vínculo.
+Há também `while`, `break`, `continue` e `return`.
+
+## Funções e tipos genéricos
+
+```mini
+fn identidade[T](valor: T) -> T {
+    return valor
+}
+print(identidade(42))
+```
+
+Os tipos genéricos são inferidos pelos argumentos. Parâmetros e retornos
+de funções exigem tipos na verificação estática. Estruturas usam `struct`
+e têm tipos nominais. Argumentos posicionais precedem os nomeados.
+
+\u0060\u0060\u0060mini
+fn soma(a: int, b: int) -> int {
+    return a + b
+}
+print(soma(b: 2, a: 1))
+\u0060\u0060\u0060
+
+## Coleções e erros
+
+Listas usam `list[T]` e dicionários usam `dict[K, V]`. Use `append`
+ou atribuição por índice para alterar coleções. `get` retorna uma
+`Option` para chaves ausentes. `freeze` cria uma cópia imutável profunda
+de listas e dicionários com valores primitivos. `thaw` cria uma cópia
+mutável independente.
+
+```mini
+let resultado: Result[int, string] = parse_int("42")
+if is_ok(resultado) {
+    print(unwrap(resultado))
+} else {
+    print(unwrap_err(resultado))
+}
+```
+
+`Option[T]` usa `Some` ou `Nothing`. `Result[T, E]` usa `Ok`
+ou `Err`. `try`, `catch` e `finally` tratam erros de execução.
+O bloco `finally` também executa em saídas por `return`, `break` e
+`continue`.
+
+## Conversões e biblioteca
+
+`to_int`, `to_float` e `to_string` retornam `Result`.
+Conversões numéricas rejeitam booleanos e valores não finitos.
+`len`, `keys`, `upper`, `lower`, `trim`, `sqrt` e `abs` oferecem
+operações básicas. `json_parse` retorna `Result`, enquanto `json_get`,
+`json_as_string` e `json_as_int` retornam `Option`.
+Veja [automação](automacao.md) para arquivos, processos e integração C.
+
+`now_utc` retorna uma data ISO 8601 em UTC. `date_add_days` e
+`date_diff_seconds` retornam `Result`. Datas sem fuso são interpretadas
+como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.

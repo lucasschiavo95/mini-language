@@ -1,0 +1,86 @@
+# Especificação do Mini 2.0
+
+Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
+implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
+da especificação e testes de regressão. O bytecode tem versionamento próprio.
+
+## Regras verificáveis
+
+- `int` é assinado de 64 bits. Overflow gera erro em execução.
+- `float` é binário de 64 bits e deve ser finito. Divisão por zero gera erro.
+- Operações numéricas exigem operandos do mesmo tipo. A divisão retorna float.
+- `const` impede reatribuição do vínculo. `freeze` cria uma cópia imutável
+  profunda de listas e dicionários de valores primitivos. `thaw` cria uma cópia
+  mutável independente.
+- A CLI nega acesso a arquivos, rede, processos, ambiente e FFI por padrão.
+  `--policy` concede capacidades específicas. `--unsafe` libera acesso irrestrito.
+- O backend C aceita um subconjunto da linguagem e não aplica as políticas da VM.
+  A geração nativa exige `--unsafe`.
+
+Alterações incompatíveis exigem uma nova versão da especificação e casos de
+regressão. O formato de bytecode tem versionamento próprio. Arquivos antigos
+podem falhar se violarem as regras numéricas atuais.
+
+## Léxico
+
+Arquivos usam UTF-8. Identificadores usam letras ASCII, dígitos e
+sublinhado e não podem começar com dígito. Comentários começam com `#`.
+Strings usam aspas duplas e escapes JSON. Números decimais usam ponto.
+
+## Gramática resumida
+
+```ebnf
+    programa     = { separador | declaracao | comando } ;
+    declaracao   = funcao | estrutura | externo | importacao ;
+    funcao       = "fn" nome [ tipos_genericos ] "(" [ parametros ] ")"
+                   [ "->" tipo ] bloco ;
+    estrutura    = "struct" nome "{" { campo separador } [ campo ] "}" ;
+    campo        = nome ":" tipo ;
+    externo      = "extern" "fn" nome "(" [ parametros ] ")" "->" tipo
+                   "from" string [ "as" string ] ;
+    importacao   = "import" nome ;
+    tipos_genericos = "[" nome { "," nome } "]" ;
+    parametros   = parametro { "," parametro } ;
+    parametro    = nome ":" tipo ;
+    tipo         = nome [ "[" tipo { "," tipo } "]" ] ;
+    bloco        = "{" { separador | comando } "}" ;
+    comando      = declaracao | ("let" | "const") nome [ ":" tipo ] "=" expressao
+                 | destino "=" expressao | "print" "(" expressao ")"
+                 | "if" expressao bloco [ "else" bloco ]
+                 | "while" expressao bloco | "for" nome "in" expressao bloco
+                 | "try" bloco ( "catch" nome bloco [ "finally" bloco ]
+                              | "finally" bloco )
+                 | "break" | "continue" | "return" expressao | expressao ;
+    destino      = nome | expressao "[" expressao "]" ;
+    chamada      = nome_qualificado "(" [ argumentos ] ")" ;
+    argumentos   = argumento { "," argumento } ;
+    argumento    = [ nome ":" ] expressao ;
+    separador    = quebra_de_linha | ";" ;
+```
+
+Expressões incluem literais, nomes, chamadas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação, soma e subtração, multiplicação e divisão, negação e acesso por índice ou campo.
+
+## Tipos e execução
+
+Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
+Coleções usam `list[T]` e `dict[K, V]`. Tarefas usam `Task[T]`.
+Estruturas têm tipos nominais. A CLI verifica tipos por padrão.
+Anotações explícitas também são verificadas em execução.
+
+Argumentos são avaliados da esquerda para a direita. Argumentos nomeados
+vêm após os posicionais. `and` e `or` usam curto-circuito.
+Laços percorrem uma cópia dos elementos de listas e strings ou das chaves
+de dicionários. `break` e `continue` afetam o laço mais próximo.
+Blocos criam escopos locais. `catch` recebe a mensagem do erro em uma
+variável local. `finally` executa ao sair do bloco.
+
+`import` carrega módulos locais ou pacotes instalados. `extern` declara
+funções C com tipos primitivos e exige uma assinatura compatível com a ABI.
+Erros de execução incluem posição e chamadas quando disponíveis.
+
+## Compatibilidade
+
+O runtime lê bytecode nas versões 1, 2 e 3 e grava na versão 3.
+Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
+exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
+plataformas e [segurança](seguranca.md) para limites de execução.

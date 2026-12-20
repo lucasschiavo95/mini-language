@@ -1,0 +1,94 @@
+# Segurança e isolamento
+
+A CLI e a VM negam por padrão acesso a arquivos, rede, processos, ambiente
+e FFI. `--policy` recebe um arquivo JSON com capacidades específicas.
+`--unsafe` e `Limits(policy=None)` liberam acesso irrestrito. Use-os apenas
+com código confiável.
+
+## Política
+
+```json
+{
+  "read": ["entrada", "saida"],
+  "write": ["saida"],
+  "hosts": [],
+  "commands": [],
+  "libraries": [],
+  "env": [],
+  "timeout": 10
+}
+```
+
+Os caminhos são relativos ao arquivo da política. Listas vazias negam a
+operação correspondente. Hosts são nomes exatos e permitem qualquer porta.
+Redirecionamentos HTTP são verificados novamente. Comandos são comparados
+pelo executável resolvido. Bibliotecas FFI exigem o nome exato declarado.
+
+    mini --policy politica.json run tarefa.mini
+
+A leitura de fontes e módulos durante a compilação fica fora dessa política.
+Caminhos podem mudar entre a verificação e o acesso. Comandos autorizados
+herdam capacidades do sistema, e FFI executa código nativo. DNS, proxies e
+argumentos de comandos exigem controles externos. A política da VM não
+substitui isolamento do sistema operacional. Executáveis C não a aplicam.
+
+## Limites da VM
+
+Por padrão, a VM permite 100.000 instruções, 200 chamadas aninhadas,
+32 tarefas, 8 workers por chamada paralela e 100.000 elementos em `range`.
+O orçamento de instruções é compartilhado com tarefas. As opções globais
+vêm antes do comando.
+
+    mini --max-steps 1000000 --max-depth 100 run exemplo.mini
+    mini --max-tasks 4 --workers 2 --max-range 10000 run exemplo.mini
+    mini --max-string-length 100000 --max-int-bits 64 --max-collection-items 10000 run exemplo.mini
+
+`--max-steps 0` desativa o limite de instruções. O encerramento solicita
+cancelamento e aguarda até dois segundos. Operações bloqueantes podem
+continuar até retornar. O cancelamento não desfaz efeitos externos.
+Processos têm timeout de até 30 segundos e limite de 1 MB por fluxo.
+HTTP limita a resposta a 1 MB e usa timeout de socket. Descendentes de
+processos podem continuar após o encerramento do filho direto.
+
+## Contêiner
+
+    docker build -f Dockerfile.sandbox -t mini-sandbox:2.0 .
+    python sandbox_run.py --timeout 30 caminho/script.mini
+    python sandbox_run.py --project-dir caminho/projeto caminho/projeto/main.mini
+
+Por padrão, apenas o arquivo do script é montado. `--project-dir` expõe todo
+o diretório informado para leitura. O contêiner limita CPU, memória e processos
+e desabilita a rede. Para código hostil, use uma VM dedicada e mantenha o host
+atualizado. O isolamento depende do Docker e do kernel.
+
+## Pacotes assinados
+
+Instale a dependência opcional com `python -m pip install ".[signatures]"`.
+Gere chaves Ed25519 em local seguro.
+
+    python -m mini_runtime.tooling.signatures privada.pem publica.pem
+
+O comando imprime a impressão digital. Copie a chave pública confiável para
+o projeto e registre a impressão em `mini.trust.json`, por exemplo
+`{"<impressão digital>": "publica.pem"}`. Proteja a chave privada. O arquivo
+gerado não tem senha. Confirme a impressão por um canal independente.
+
+    python -m mini_runtime.tooling.registry publish http://127.0.0.1:8765 modulo.mini 1.0.0 --signing-key privada.pem
+    python -m mini_runtime.tooling.registry install http://127.0.0.1:8765 modulo 1.0.0
+
+A publicação exige `MINI_REGISTRY_TOKEN`. A assinatura cobre nome, versão,
+hash e dependências. Instalações remotas exigem assinatura confiável.
+`--allow-unsigned` permite explicitamente pacotes sem assinatura. O lockfile
+fixa o hash e a assinatura. Pacotes locais adicionados com `pkg add` dependem
+da confiança no arquivo local.
+
+## Validação
+
+    python -m tools.check_spec
+    python -m tools.fuzz --cases 20000 --seed 20261217
+    python -m tools.fuzz_semantics --cases 5000 --seed 20261217
+    python -m tools.audit_native_memory
+
+Bytecode carregado é verificado estruturalmente. Isso não torna seguro
+executar código desconhecido sem isolamento. Para código hostil, use uma
+VM dedicada e mantenha o host atualizado.
