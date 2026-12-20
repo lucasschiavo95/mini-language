@@ -285,6 +285,49 @@ static bool list_append(MiniList *l, MiniValue value) {
     l->items[l->len++] = value;
     return true;
 }
+static MiniVariant *text_split(const char *text, const char *separator) {
+    MiniValue error = {0};
+    if (!*separator) {
+        error.s = "Separador vazio";
+        return variant_new(3, error);
+    }
+    size_t width = strlen(separator), count = 1;
+    const char *cursor = text, *next;
+    while ((next = strstr(cursor, separator)) != NULL) {
+        if (++count > 1000000) {
+            error.s = "Limite de tamanho de coleção atingido";
+            return variant_new(3, error);
+        }
+        cursor = next + width;
+    }
+    MiniList *list = list_new(count);
+    cursor = text;
+    for (size_t i = 0; i < count; ++i) {
+        next = strstr(cursor, separator);
+        list->items[i].s = text_piece(cursor, next ? (size_t)(next - cursor) : strlen(cursor));
+        if (next) cursor = next + width;
+    }
+    MiniValue result = {0};
+    result.p = list;
+    return variant_new(2, result);
+}
+static const char *text_join(MiniList *list, const char *separator) {
+    size_t total = 0, width = strlen(separator);
+    for (size_t i = 0; i < list->len; ++i) {
+        size_t n = strlen(list->items[i].s);
+        if (n > SIZE_MAX - total || (i && width > SIZE_MAX - total - n)) fail("string overflow");
+        total += n + (i ? width : 0);
+    }
+    if (total == SIZE_MAX) fail("string overflow");
+    char *result = mini_alloc(total + 1), *out = result;
+    for (size_t i = 0; i < list->len; ++i) {
+        if (i) { memcpy(out, separator, width); out += width; }
+        size_t n = strlen(list->items[i].s);
+        memcpy(out, list->items[i].s, n); out += n;
+    }
+    *out = 0;
+    return result;
+}
 static size_t list_index(MiniList *l, int64_t i) {
     if (i < 0) i += (int64_t)l->len;
     if (i < 0 || (uint64_t)i >= l->len) fail("index out of bounds");

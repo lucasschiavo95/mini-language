@@ -22,6 +22,12 @@ def arithmetic(op, left, right):
         if right == 0:
             raise ValueError("divisão por zero")
         return check_number(float(left) / float(right))
-    result = {"ADD": lambda: left + right, "SUB": lambda: left - right,
-              "MUL": lambda: left * right}[op]()
+    if op == "ADD":
+        result = left + right
+    elif op == "SUB":
+        result = left - right
+    elif op == "MUL":
+        result = left * right
+    else:
+        raise ValueError(f"Operação numérica desconhecida: {op}")
     return check_number(result)

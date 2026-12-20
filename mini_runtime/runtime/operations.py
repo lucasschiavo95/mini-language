@@ -1,5 +1,7 @@
 """Shared bytecode operators."""
 import operator
+from mini_runtime.runtime.numeric import arithmetic, check_number
+from mini_runtime.runtime.runtime_values import boolean
 
 BINARY = {
     "ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "DIV": operator.truediv,
@@ -12,12 +14,10 @@ OPERATOR_OPS = {*BINARY, "NEG", "NOT", "CHECK_BOOL"}
 
 
 def execute_operator(op, stack):
-    from mini_runtime.runtime.runtime_values import boolean
     if op == "NEG":
         value = stack.pop()
         if type(value) not in (int, float):
             raise ValueError("Negação aritmética exige número")
-        from mini_runtime.runtime.numeric import check_number
         stack.append(check_number(-value))
     elif op == "NOT":
         stack.append(not boolean(stack.pop()))
@@ -35,7 +35,6 @@ def execute_operator(op, stack):
         elif type(left) not in (int, float) or type(right) not in (int, float):
             raise ValueError("Operação exige números ou duas strings para +")
         if type(left) in (int, float) and type(right) in (int, float):
-            from mini_runtime.runtime.numeric import arithmetic, check_number
             if type(left) is not type(right):
                 raise ValueError("números de tipos diferentes exigem conversão explícita")
             if op in ("ADD", "SUB", "MUL", "DIV"):

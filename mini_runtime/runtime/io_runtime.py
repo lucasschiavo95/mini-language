@@ -9,12 +9,32 @@ from mini_runtime.runtime.policy import open_url
 MAX_OUTPUT = 1_000_000
 
 
-def read_text_limited(path, limit):
-    with open(path, encoding="utf-8") as stream:
+def read_text_limited(path, limit, policy=None):
+    from io import TextIOWrapper
+    from mini_runtime.runtime.secure_files import open_scoped
+    stream = TextIOWrapper(open_scoped(path, "read", policy), encoding="utf-8") if policy else open(path, encoding="utf-8")
+    with stream:
         text = stream.read(limit + 1)
     if len(text) > limit:
         raise ValueError("Limite de tamanho de string atingido")
     return text
+
+
+def write_text_scoped(path, text, policy):
+    from mini_runtime.runtime.secure_files import open_scoped
+    with open_scoped(path, "write", policy) as stream:
+        stream.write(text.encode("utf-8"))
+
+
+def copy_file_scoped(source, target, policy):
+    import shutil
+    from mini_runtime.runtime.secure_files import open_scoped
+    with open_scoped(source, "read", policy) as src:
+        with open_scoped(target, "write", policy, truncate=False) as dst:
+            if os.path.samestat(os.fstat(src.fileno()), os.fstat(dst.fileno())):
+                raise ValueError("Origem e destino são o mesmo arquivo")
+            os.ftruncate(dst.fileno(), 0)
+            shutil.copyfileobj(src, dst)
 
 
 def process(argv, timeout=30, cancel=None, policy=None):

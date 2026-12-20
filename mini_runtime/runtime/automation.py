@@ -82,7 +82,11 @@ def call(name, values, context):
             Path(values[0]).mkdir(parents=True, exist_ok=True)
             return Variant("Ok", True)
         if name == "copy_file":
-            shutil.copy2(values[0], values[1])
+            if policy:
+                from mini_runtime.runtime.io_runtime import copy_file_scoped
+                copy_file_scoped(values[0], values[1], policy)
+            else:
+                shutil.copy2(values[0], values[1])
             return Variant("Ok", True)
         if name == "run_process":
             if not values[0]:

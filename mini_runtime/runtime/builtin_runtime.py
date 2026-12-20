@@ -93,7 +93,7 @@ def builtin_call(name, args, context=None):
         try:
             if name == "try_read_text":
                 from mini_runtime.runtime.io_runtime import read_text_limited
-                result = read_text_limited(value, budget.limits.max_string_length if budget else 16_777_216)
+                result = read_text_limited(value, budget.limits.max_string_length if budget else 16_777_216, policy)
             elif name == "parse_int":
                 result = int(value)
             else:
@@ -148,8 +148,12 @@ def builtin_call(name, args, context=None):
         try:
             if name == "read_text":
                 from mini_runtime.runtime.io_runtime import read_text_limited
-                return read_text_limited(value, budget.limits.max_string_length if budget else 16_777_216)
-            Path(value).write_text(args[1], encoding="utf-8")
+                return read_text_limited(value, budget.limits.max_string_length if budget else 16_777_216, policy)
+            if policy:
+                from mini_runtime.runtime.io_runtime import write_text_scoped
+                write_text_scoped(value, args[1], policy)
+            else:
+                Path(value).write_text(args[1], encoding="utf-8")
             return True
         except OSError as error:
             raise ValueError(f"Falha de arquivo: {error}") from None

@@ -1,4 +1,5 @@
 import os
+import json
 import random
 import shutil
 import subprocess
@@ -73,6 +74,18 @@ try {
         self.compare('print(starts_with("ação", "aç")); print(ends_with("ação", "ão")); '
                      'print(starts_with("", "")); print(ends_with("a", "long")); '
                      'print(ends_with("😀", "😀"))')
+
+    def test_generated_text_split_join(self):
+        rng = random.Random(20261218)
+        quote = lambda value: json.dumps(value, ensure_ascii=False)
+        statements = ['let empty: list[string] = []; print(join_text(empty, ","))',
+                      'print(is_ok(split_text("abc", "")))',
+                      'print(unwrap_err(split_text("abc", "")))']
+        for _ in range(80):
+            separator = rng.choice([",", "ç", "😀", "::"])
+            value = separator.join(rng.choices(["", "a", "ação", "😀", "xyz"], k=rng.randrange(1, 7)))
+            statements.append(f"print(join_text(unwrap(split_text({quote(value)}, {quote(separator)})), {quote('|')}))")
+        self.compare("; ".join(statements))
 
     def test_scratch_unwinding(self):
         self.compare("""

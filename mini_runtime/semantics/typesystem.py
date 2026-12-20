@@ -134,6 +134,14 @@ def value_type(value):
 def matches(value, annotation, bindings=None):
     if annotation is None or annotation == "?":
         return True
+    if annotation == "int":
+        return type(value) is int
+    if annotation == "float":
+        return type(value) is float
+    if annotation == "bool":
+        return type(value) is bool
+    if annotation == "string":
+        return type(value) is str
     bindings = bindings if bindings is not None else {}
     base, args = split_type(annotation)
     if base == "Frozen" and len(args) == 1:
@@ -189,6 +197,8 @@ def builtin_call(name, args, context=None):
 def substitute(name, bindings):
     if name is None:
         return None
+    if not bindings:
+        return name
     if name in bindings:
         return bindings[name]
     base, args = split_type(name)

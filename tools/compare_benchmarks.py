@@ -1,0 +1,37 @@
+"""Compare two Mini benchmark JSON reports from the same environment."""
+import argparse
+import json
+from pathlib import Path
+
+
+def compare(before, after):
+    if any(before.get(key) != after.get(key) for key in ("python", "platform", "repeat")):
+        raise ValueError("Use a mesma versão do Python, plataforma e número de repetições")
+    if before["workloads"].keys() != after["workloads"].keys():
+        raise ValueError("Os relatórios devem conter as mesmas cargas")
+    rows = {}
+    for name, old in before["workloads"].items():
+        new = after["workloads"][name]
+        rows[name] = {}
+        for metric in ("compile_ms_median", "run_ms_median"):
+            if old[metric] <= 0 or new[metric] < 0:
+                raise ValueError("Tempo inválido")
+            rows[name][metric] = {"before": old[metric], "after": new[metric],
+                                  "change_percent": round((new[metric] / old[metric] - 1) * 100, 2)}
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("before", type=Path)
+    parser.add_argument("after", type=Path)
+    args = parser.parse_args()
+    try:
+        reports = [json.loads(path.read_text(encoding="utf-8")) for path in (args.before, args.after)]
+        print(json.dumps(compare(*reports), indent=2, ensure_ascii=False))
+    except (OSError, ValueError, KeyError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()

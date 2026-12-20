@@ -16,10 +16,11 @@ O checker verifica tipos antes de o compiler gerar bytecode. A VM executa esse b
 | `tools` | Verificação de CI, publicação e ferramentas de desenvolvimento |
 | `tests` | Testes automatizados |
 
-O backend C separa a geração de código em `tooling/native.py`, o runtime
-embutido em `tooling/native_runtime.py` e a invocação do compilador em
-`tooling/native_build.py`. A interface `emit_c` e `build` permanece disponível
-em `tooling/native.py`.
+O backend C coordena a geração em `tooling/native.py`. Expressões, comandos
+e conversões de tipos ficam em `native_expr.py`, `native_statements.py` e
+`native_types.py`. O runtime está em `native_runtime.py` e a invocação
+do compilador em `native_build.py`. A interface `emit_c` e `build`
+permanece disponível em `tooling/native.py`.
 
 O parser usa `ast_nodes.py` para representar a árvore e `expressions.py` para a gramática de expressões.
 A VM delega instruções de coleções a `collections_ops.py` e operadores a `operations.py`.

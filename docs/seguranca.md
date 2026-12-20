@@ -27,7 +27,13 @@ pelo executável resolvido. Bibliotecas FFI exigem o nome exato declarado.
     mini --policy politica.json run tarefa.mini
 
 A leitura de fontes e módulos durante a compilação fica fora dessa política.
-Caminhos podem mudar entre a verificação e o acesso. Comandos autorizados
+Leituras e escritas de arquivos regulares verificam o arquivo aberto.
+Em sistemas POSIX, a abertura restrita percorre diretórios sem seguir links
+simbólicos após resolver o caminho. No Windows, o destino do handle é
+verificado antes de ler ou truncar. A criação de um arquivo no Windows
+pode ocorrer antes dessa verificação se um diretório for trocado durante
+o acesso. Operações de diretório e consultas ainda exigem cuidados com
+mudanças concorrentes. Comandos autorizados
 herdam capacidades do sistema, e FFI executa código nativo. DNS, proxies e
 argumentos de comandos exigem controles externos. A política da VM não
 substitui isolamento do sistema operacional. Executáveis C não a aplicam.

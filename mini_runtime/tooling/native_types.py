@@ -1,0 +1,39 @@
+"""C type and value conversion helpers."""
+from mini_runtime.semantics.typesystem import split_type
+
+def c_string(value):
+    if "\0" in value:
+        raise ValueError("Nome de biblioteca ou símbolo contém byte nulo")
+    return '"' + "".join(f"\\{b:03o}" for b in value.encode("utf-8")) + '"'
+
+
+def ctype(name):
+    if name == "any":
+        raise ValueError("Tipo desconhecido: any")
+    types = {"int": "int64_t", "float": "double", "bool": "bool", "string": "const char *"}
+    base, args = split_type(name)
+    if base == "Frozen" and len(args) == 1:
+        return ctype(args[0])
+    if base == "list" and len(args) == 1:
+        return "MiniList *"
+    if base == "dict" and len(args) == 2:
+        return "MiniDict *"
+    if base in ("Option", "Result"):
+        return "MiniVariant *"
+    if not args and base.isidentifier() and base not in types and base not in ("json",):
+        return f"mini_{base} *"
+    if name not in types:
+        raise ValueError(f"Tipo não suportado pelo backend C: {name}")
+    return types[name]
+
+
+def member_field(kind):
+    return {"int": "i", "float": "f", "bool": "b", "string": "s"}.get(kind, "p")
+
+
+def unbox(kind, expression):
+    return f"(({ctype(kind)})({expression}.{member_field(kind)}))"
+
+
+def box(kind, expression):
+    return f"((MiniValue){{.{member_field(kind)} = {expression}}})"

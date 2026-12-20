@@ -19,6 +19,11 @@ class Policy:
     env: tuple = ()
     timeout: float = 30.0
 
+    def __post_init__(self):
+        # Pin allowed roots when the policy is created.
+        for name in ("read", "write"):
+            object.__setattr__(self, name, tuple(str(Path(root).resolve()) for root in getattr(self, name)))
+
     @classmethod
     def load(cls, filename):
         path = Path(filename).resolve()
@@ -46,7 +51,7 @@ class Policy:
     def path(self, value, mode):
         target = Path(value).resolve()
         roots = getattr(self, mode)
-        if not any(target.is_relative_to(Path(root).resolve()) for root in roots):
+        if not any(target.is_relative_to(Path(root)) for root in roots):
             raise ValueError(f"Permissão de {mode} negada: {value}")
         return target
 

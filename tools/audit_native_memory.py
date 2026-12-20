@@ -16,6 +16,8 @@ let kept: list[Box] = []
 for i in range(3000) {
     let b = make("''' + "a" * 512 + '''")
     if i < 4 { append(kept, b) }
+    let parts = unwrap(split_text("a,ação,b", ","))
+    assert(join_text(parts, "|") == "a|ação|b")
     try { print(1 / 0) } catch e { }
 }
 assert(len(kept) == 4)

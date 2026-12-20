@@ -68,3 +68,18 @@ O relatório JSON é publicado como artefato. Para medir localmente, instale
     python -m coverage run -m unittest discover
     python -m coverage combine
     python -m coverage report
+
+## Comparação de desempenho
+
+Gere relatórios na mesma máquina, com a mesma versão do Python e o mesmo
+número de repetições. Na revisão anterior, execute
+
+    python bench.py --repeat 7 --output antes.json
+
+Na revisão atual, execute
+
+    python bench.py --repeat 7 --output depois.json
+    python -m tools.compare_benchmarks antes.json depois.json
+
+Os resultados variam com a carga do sistema. Repita as medições antes de
+concluir que houve ganho ou regressão.
