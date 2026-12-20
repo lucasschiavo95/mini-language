@@ -95,7 +95,7 @@ class ProductionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "total") as error:
                 prepare("import mathmod; print(mathmod.f())", root, typed=True)
             import os
-            self.assertIn(os.path.normcase(str(module)), os.path.normcase(str(error.exception)))
+            self.assertIn(os.path.normcase(str(module.resolve())), os.path.normcase(str(error.exception)))
 
     def test_nested_alias_incremental_validation(self):
         source = 'struct Box { items: list[int] }; let b = Box([1]); let x = b.items; append(x, "bad")'

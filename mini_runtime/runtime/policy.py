@@ -46,7 +46,7 @@ class Policy:
     def path(self, value, mode):
         target = Path(value).resolve()
         roots = getattr(self, mode)
-        if not any(target.is_relative_to(Path(root)) for root in roots):
+        if not any(target.is_relative_to(Path(root).resolve()) for root in roots):
             raise ValueError(f"Permissão de {mode} negada: {value}")
         return target
 

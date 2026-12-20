@@ -17,7 +17,9 @@ def build(c_source, output):
         if Path(compiler).stem.lower() == "cl":
             command = [compiler, "/nologo", "/std:c11", str(source), f"/Fe:{output}"]
         else:
-            command = [compiler, "-std=c11", str(source), "-o", str(output), "-lm"]
+            command = [compiler, "-std=c11", str(source), "-o", str(output)]
+            if sys.platform != "win32":
+                command.append("-lm")
             if sys.platform.startswith("linux"):
                 command.append("-ldl")
         try:
