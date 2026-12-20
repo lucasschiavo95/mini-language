@@ -1,0 +1,54 @@
+# Arquitetura do Mini
+
+## Fluxo
+
+O lexer produz tokens, o parser constrói a árvore sintática e o linker resolve imports.
+O checker verifica tipos antes de o compiler gerar bytecode. A VM executa esse bytecode.
+
+## Pacotes
+
+| Diretório | Responsabilidade |
+| --- | --- |
+| `mini_runtime/frontend` | Tokens, AST, expressões, comandos, linker e compilador |
+| `mini_runtime/semantics` | Tipos e verificação estática |
+| `mini_runtime/runtime` | VM, operadores, coleções, tarefas, funções embutidas e permissões |
+| `mini_runtime/tooling` | Bytecode, depurador, LSP, registro e backend C |
+| `tools` | Verificação de CI, publicação e ferramentas de desenvolvimento |
+| `tests` | Testes automatizados |
+
+O backend C separa a geração de código em `tooling/native.py`, o runtime
+embutido em `tooling/native_runtime.py` e a invocação do compilador em
+`tooling/native_build.py`. A interface `emit_c` e `build` permanece disponível
+em `tooling/native.py`.
+
+O parser usa `ast_nodes.py` para representar a árvore e `expressions.py` para a gramática de expressões.
+A VM delega instruções de coleções a `collections_ops.py` e operadores a `operations.py`.
+Escopos e validação de mutações ficam em `runtime_values.py`.
+
+Os argumentos mutáveis de `parallel_map` são copiados para cada tarefa.
+Efeitos externos continuam compartilhados com o sistema operacional.
+
+## Compatibilidade
+
+Os lançadores `mini.py` e `main.py` continuam disponíveis na raiz.
+Os módulos de compatibilidade na raiz encaminham imports antigos aos pacotes.
+O comando instalado `mini` usa `mini_runtime.entry`.
+
+## Verificação e editor
+
+`tooling/bytecode_verifier.py` verifica o estado da pilha, dos escopos e dos
+iteradores nos caminhos alcançáveis ao carregar bytecode. A verificação estrutural
+não substitui as políticas de execução ou o isolamento do sistema operacional.
+
+`tooling/symbols.py` resolve símbolos por escopo para o servidor LSP.
+`frontend/diagnostics.py` reúne a localização e a apresentação dos erros.
+As funções da biblioteca padrão ficam em `runtime/stdlib`, separadas por função.
+
+## Instalação e verificação
+
+    python install.py
+    python -m unittest discover
+    python ci_verify.py
+
+O instalador cria `.venv` por padrão. Use `--venv CAMINHO` para escolher outro diretório
+ou `--user` para instalar no ambiente de usuário do Python.

@@ -1,0 +1,195 @@
+import os
+import random
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.tooling.native import build, emit_c
+from mini_runtime.tooling.runner import prepare
+from tests.test_toolchain import output
+
+
+@unittest.skipUnless(any(shutil.which(c) for c in ("clang", "gcc", "cc", "cl")), "compilador C indisponível")
+class NativeParityTests(unittest.TestCase):
+    def compare(self, source):
+        expected = output(prepare(source, ".", typed=True))
+        with tempfile.TemporaryDirectory() as directory:
+            exe = Path(directory) / ("program.exe" if os.name == "nt" else "program")
+            build(emit_c(parse_source(source)), exe)
+            result = subprocess.run([str(exe)], capture_output=True, encoding="utf-8", check=True)
+            self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_exceptions_and_control_flow(self):
+        self.compare("""
+fn fail() -> float { return 1 / 0 }
+fn f() -> int {
+    try { return 7 } finally { print(1) }
+}
+try { print(fail()) } catch e { print(2) } finally { print(3) }
+for n in range(4) {
+    try {
+        if n == 1 { continue }
+        if n == 2 { break }
+        print(n)
+    } finally { print(4) }
+}
+print(f())
+""")
+
+    def test_collections_and_named_calls(self):
+        self.compare("""
+struct P { n: int }
+fn twice(n: int) -> int { return n * 2 }
+let xs: list[P] = [P(n: 2), P(n: 3)]
+let d: dict[string, int] = {}
+d["a"] = 4
+for p in xs { print(twice(n: p.n)) }
+print(d["a"])
+""")
+
+    def test_float_formatting(self):
+        self.compare("print(1.0); print(0.1); print(0.00001); print(10000000000000000.0); print(1 / 3); print(-0.0)")
+
+    def test_nested_error_handlers(self):
+        self.compare("""
+try {
+    try { print(1 / 0) } catch e { print(1 / 0) } finally { print(1) }
+} catch e { print(2) } finally { print(3) }
+""")
+
+    def test_generated_arithmetic(self):
+        rng = random.Random(20261217)
+        expressions = [f"({rng.randrange(-20, 21)} {rng.choice(['+', '-', '*'])} {rng.randrange(-20, 21)})"
+                       for _ in range(100)]
+        self.compare("; ".join(f"print({expr})" for expr in expressions))
+
+    def test_temporary_strings(self):
+        self.compare('let x = "Olá"; for n in range(4) { print((x + " ") + "!") }')
+
+    def test_scratch_unwinding(self):
+        self.compare("""
+let xs = [1, 2]
+for a in xs {
+    try {
+        for b in xs { print(1 / 0) }
+    } catch e { print(a) } finally { print(9) }
+}
+for n in xs { if n == 1 { break } }
+print(8)
+""")
+
+    def test_gc_keeps_nested_roots(self):
+        self.compare('''
+struct Box { value: string }
+fn make(x: string) -> Box { return Box(x + x) }
+fn build(x: string) -> list[Box] {
+    let result: list[Box] = []
+    for n in range(2500) { append(result, make(x)) }
+    return result
+}
+let xs = build("''' + "a" * 512 + '''")
+print(len(xs))
+print(len(xs[0].value))
+print(len(xs[2499].value))
+''')
+
+    def test_gc_reclaims_unreachable_allocations(self):
+        source = '''
+fn make(x: string) -> string { return x + x }
+for n in range(5000) {
+    let size = len(make("''' + "a" * 512 + '''"))
+}
+'''
+        generated = emit_c(parse_source(source))
+        before, after = generated.rsplit("return 0;", 1)
+        generated = ('#define MINI_GC_STATS\n' + before
+                     + 'printf("GC:%zu:%zu\\n", mini_gc_runs, mini_gc_reclaimed); return 0;'
+                     + after)
+        with tempfile.TemporaryDirectory() as directory:
+            exe = Path(directory) / ("program.exe" if os.name == "nt" else "program")
+            build(generated, exe)
+            result = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
+        _, runs, reclaimed = result.stdout.strip().split(":")
+        self.assertGreater(int(runs), 0)
+        self.assertGreater(int(reclaimed), 1_000_000)
+
+    def test_generics_variants_and_unicode(self):
+        self.compare('''
+fn identity[T](x: T) -> T { let y: T = x; return y }
+let a = identity(42)
+let b = identity("Olá")
+print(a)
+print(b)
+print(unwrap(Some(7)))
+print(value_or(Nothing(), 9))
+let r: Result[int, string] = Err("erro")
+print(unwrap_err(r))
+print(is_ok(Ok(1)))
+let d = {"a": 3}
+print(value_or(get(d, "a"), 0))
+print(value_or(get(d, "b"), 0))
+let xs = range(2, 5)
+print(xs[0])
+print("á😀"[-1])
+for c in "á😀" { print(c) }
+''')
+
+    def test_compound_display(self):
+        self.compare('''
+struct Point { x: int; label: string }
+print(Point(3, "abc"))
+print([1, 2, 3])
+print(["a", "b"])
+print({"a": 1, "b": 2})
+print([true, false])
+print(Some("hello"))
+print(Err("bad"))
+print([[1, 2], [3]])
+''')
+
+    def test_composite_equality(self):
+        self.compare('''
+struct Point { x: int; label: string }
+let a = {"first": [1, 2], "second": [3]}
+let b = {"second": [3], "first": [1, 2]}
+print(a == b)
+print(a != {"first": [1, 4], "second": [3]})
+print(Point(1, "a") == Point(1, "a"))
+print(Point(1, "a") != Point(2, "a"))
+print(Some([1, 2]) == Some([1, 2]))
+print(Ok(1) != Err("bad"))
+''')
+
+    def test_numeric_and_constants(self):
+        self.compare('''
+const minimum = -9223372036854775808
+const maximum = 9223372036854775807
+print(minimum)
+print(maximum)
+try { print(maximum + 1) } catch e { print("overflow") }
+try { print(-minimum) } catch e { print("overflow") }
+try { print(1 / 0) } catch e { print("zero") }
+print(7 / 2)
+''')
+
+    def test_float_overflow(self):
+        self.compare('let x = ' + '9' * 155 + '.0; try { print(x * x) } catch e { print("overflow") }')
+
+    def test_frozen_snapshots(self):
+        self.compare('''
+let xs: list[list[int]] = [[1, 2]]
+let f = freeze(xs)
+xs[0][0] = 9
+print(f)
+print(f[0][1])
+let copy = thaw(f)
+copy[0][0] = 8
+print(f[0][0])
+for row in f { print(row[0]) }
+let d = freeze({"a": [1], "b": [2]})
+print(d["a"][0])
+print(d == freeze({"b": [2], "a": [1]}))
+''')

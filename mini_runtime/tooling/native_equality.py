@@ -1,0 +1,75 @@
+"""Generate type-directed equality functions for native composite values."""
+from mini_runtime.semantics.typesystem import split_type
+
+
+class EqualityHelpers:
+    def __init__(self, structs, ctype, unbox):
+        self.structs = structs
+        self.ctype = ctype
+        self.unbox = unbox
+        self.names = {}
+
+    def compare(self, kind, left, right, trail):
+        base, args = split_type(kind)
+        if base == "Frozen":
+            return self.compare(args[0], left, right, trail)
+        if kind == "string":
+            return f"(strcmp({left}, {right}) == 0)"
+        if kind in ("int", "float", "bool"):
+            return f"({left} == {right})"
+        if kind == "?":
+            raise ValueError("Comparação nativa exige tipos completos")
+        name = self.names.setdefault(kind, f"mini_equal_{len(self.names)}")
+        return f"{name}({left}, {right}, {trail})"
+
+    def emit(self):
+        definitions = []
+        index = 0
+        while index < len(self.names):
+            kind, name = list(self.names.items())[index]
+            index += 1
+            base, args = split_type(kind)
+            lines = [f"static bool {name}({self.ctype(kind)} a, {self.ctype(kind)} b, const MiniEqualPair *trail) {{",
+                     "    if (a == b) return true;",
+                     "    for (const MiniEqualPair *p = trail; p; p = p->prev)",
+                     '        if (p->a == a && p->b == b) fail("cyclic comparison");',
+                     "    MiniEqualPair pair = {a, b, trail};"]
+            if base in ("list", "dict"):
+                lines.append("    if (a->len != b->len) return false;")
+                lines.append("    for (size_t i = 0; i < a->len; ++i) {")
+                if base == "list":
+                    left = self.unbox(args[0], "a->items[i]")
+                    right = self.unbox(args[0], "b->items[i]")
+                else:
+                    lines.append("        size_t j = dict_find(b, a->items[i].key);")
+                    lines.append("        if (j == b->len) return false;")
+                    left = self.unbox(args[1], "a->items[i].value")
+                    right = self.unbox(args[1], "b->items[j].value")
+                condition = self.compare(args[-1], left, right, "&pair")
+                lines.extend([f"        if (!{condition}) return false;", "    }"])
+            elif base in ("Option", "Result"):
+                lines.append("    if (a->tag != b->tag) return false;")
+                tags = [(1, args[0])] if base == "Option" else [(2, args[0]), (3, args[1])]
+                lines.append("    if (a->tag == 0) return true;")
+                for tag, inner in tags:
+                    if inner == "?":
+                        lines.append(f'    if (a->tag == {tag}) fail("unknown variant type");')
+                    else:
+                        condition = self.compare(inner, self.unbox(inner, "a->value"),
+                                                 self.unbox(inner, "b->value"), "&pair")
+                        lines.append(f"    if (a->tag == {tag}) return {condition};")
+                lines.append('    fail("invalid variant");')
+            elif kind in self.structs:
+                for field, field_type in self.structs[kind].items():
+                    condition = self.compare(field_type, f"a->f_{field}", f"b->f_{field}", "&pair")
+                    lines.append(f"    if (!{condition}) return false;")
+            else:
+                raise ValueError(f"Comparação nativa não suportada para {kind}")
+            lines.extend(["    return true;", "}"])
+            definitions.extend(lines)
+        if not self.names:
+            return []
+        prototypes = [f"static bool {name}({self.ctype(kind)} a, {self.ctype(kind)} b, const MiniEqualPair *trail);"
+                      for kind, name in self.names.items()]
+        return ["typedef struct MiniEqualPair { const void *a, *b; const struct MiniEqualPair *prev; } MiniEqualPair;",
+                *prototypes, *definitions]

@@ -1,0 +1,21 @@
+name: Mini security checks
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "21 4 * * 1"
+permissions:
+  contents: read
+jobs:
+  fuzz-and-spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[signatures]"
+      - run: python -m unittest tests.test_security_priorities
+      - run: python -m tools.check_spec
+      - run: python -m tools.fuzz --cases 20000 --seed 20261217
+      - run: python -m tools.fuzz_semantics --cases 5000 --seed 20261217
+      - run: python -m tools.audit_native_memory

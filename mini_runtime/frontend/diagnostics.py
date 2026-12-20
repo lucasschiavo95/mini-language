@@ -1,0 +1,46 @@
+"""Source locations shared by the CLI and language server."""
+from pathlib import Path
+
+
+class SourceError(ValueError):
+    def __init__(self, message, token):
+        self.message = message
+        self.token = token
+        prefix = f"{token.source}: " if token.source else ""
+        super().__init__(f"{prefix}Linha {token.line}, coluna {token.col}: {message}")
+
+
+def source_text(token, fallback=None):
+    if token and token.source:
+        try:
+            from mini_runtime.frontend.source import read_source
+            return read_source(Path(token.source))
+        except (OSError, ValueError):
+            return None
+    return fallback
+
+
+def render(error, source=None):
+    token = getattr(error, "token", None)
+    text = source_text(token, source)
+    if not token or text is None:
+        return str(error)
+    lines = text.splitlines()
+    if not 1 <= token.line <= len(lines):
+        return str(error)
+    line = lines[token.line - 1]
+    start = max(0, token.col - 1)
+    width = max(1, min(len(token.value), len(line) - start))
+    padding = "".join("\t" if c == "\t" else " " for c in line[:start])
+    return f"{error}\n  {line}\n  {padding}{'^' * width}"
+
+
+def lsp_range(source, token):
+    lines = source.splitlines()
+    line = max(0, token.line - 1)
+    prefix = lines[line][:max(0, token.col - 1)] if line < len(lines) else ""
+    width = token.value if token.kind not in ("EOF", "NEWLINE") else ""
+    units = lambda text: len(text.encode("utf-16-le")) // 2
+    start = units(prefix)
+    return {"start": {"line": line, "character": start},
+            "end": {"line": line, "character": start + max(1, units(width))}}

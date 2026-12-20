@@ -1,0 +1,40 @@
+"""Executable examples for the Mini 2.0 specification."""
+import contextlib
+import io
+
+from mini_runtime.runtime.vm import execute
+from mini_runtime.tooling.runner import prepare
+
+SPEC_VERSION = "2.0"
+CASES = [
+    ('const n = 4; print(n + 1)', ["5"], None),
+    ('const n = 4; n = 5', None, "constante"),
+    ('print(1 + 2.0)', None, "conversão explícita"),
+    ('try { print(9223372036854775807 + 1) } catch e { print("overflow") }', ["overflow"], None),
+    ('let xs = [1]; let f = freeze(xs); xs[0] = 2; print(f[0])', ["1"], None),
+    ('let f = freeze([1]); f[0] = 2', None, "atribuição por índice"),
+    ('print(unwrap(to_int("42")))', ["42"], None),
+]
+
+
+def check_case(source, expected, error):
+    output = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(output):
+            execute(prepare(source, ".", typed=True, optimize=True))
+    except ValueError as failure:
+        if error and error in str(failure):
+            return
+        raise AssertionError(f"Erro inesperado: {failure}") from failure
+    if error or output.getvalue().splitlines() != expected:
+        raise AssertionError(f"Resultado inesperado: {output.getvalue()!r}")
+
+
+def main():
+    for source, expected, error in CASES:
+        check_case(source, expected, error)
+    print(f"Especificação {SPEC_VERSION}: {len(CASES)} casos passaram.")
+
+
+if __name__ == "__main__":
+    main()

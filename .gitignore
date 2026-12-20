@@ -6,6 +6,7 @@ build/
 dist/
 .venv/
 mini_packages/
+.mini-cache/
 
 
 ci-report.json

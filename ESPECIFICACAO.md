@@ -4,6 +4,17 @@
 
 Esta especificação descreve a linguagem fonte e a execução na máquina virtual. O backend C cobre um subconjunto e informa erro para recursos não suportados.
 
+## Regras numéricas e constantes
+
+`int` é um inteiro assinado de 64 bits. Overflow gera erro. `float` usa
+valores binários de 64 bits finitos. Divisão por zero e resultados não finitos
+geram erro. Operações e comparações numéricas exigem operandos do mesmo tipo.
+A divisão de inteiros retorna float após converter os operandos para float.
+
+`const nome = expressão` declara um vínculo que não pode ser reatribuído.
+O conteúdo de coleções referenciadas continua mutável. Um vínculo local pode
+sombrear uma constante de um escopo externo.
+
 ## Léxico
 
 Arquivos usam UTF-8. Identificadores usam letras ASCII, dígitos e sublinhado e não podem começar com dígito. Comentários começam com # e terminam no fim da linha. Strings usam aspas duplas e escapes JSON. Números decimais usam ponto.
@@ -24,10 +35,12 @@ Arquivos usam UTF-8. Identificadores usam letras ASCII, dígitos e sublinhado e 
     parametro    = nome [ ":" tipo ] ;
     tipo         = nome [ "[" tipo { "," tipo } "]" ] ;
     bloco        = "{" { separador | comando } "}" ;
-    comando      = declaracao | "let" nome [ ":" tipo ] "=" expressao
+    comando      = declaracao | ("let" | "const") nome [ ":" tipo ] "=" expressao
                  | destino "=" expressao | "print" "(" expressao ")"
                  | "if" expressao bloco [ "else" bloco ]
                  | "while" expressao bloco | "for" nome "in" expressao bloco
+                 | "try" bloco ( "catch" nome bloco [ "finally" bloco ]
+                              | "finally" bloco )
                  | "break" | "continue" | "return" expressao | expressao ;
     destino      = nome | expressao "[" expressao "]" ;
     chamada      = nome_qualificado "(" [ argumentos ] ")" ;
@@ -51,13 +64,19 @@ Blocos criam escopos locais. For percorre uma cópia dos elementos de uma lista 
 
 Erros de execução informam posição e chamadas Mini envolvidas. Result permite representar falhas esperadas em operações de biblioteca.
 
+Catch recebe a mensagem do erro em uma variável local. Finally executa ao
+sair do bloco, inclusive durante return, break e continue.
+
 ## Módulos e interoperabilidade
 
 Import carrega funções de arquivos .mini ou de pacotes instalados com hash registrado em mini.json. Extern declara funções C com tipos primitivos e ABI compatível. A interface C exige assinaturas corretas.
 
 ## Limites de implementação
 
-A máquina virtual limita instruções e profundidade de chamadas. Range limita o número de elementos. O backend C suporta valores escalares, strings sem byte nulo, funções, laços while e for sobre range. Coleções, estruturas e chamadas externas usam a máquina virtual.
+A máquina virtual limita instruções e profundidade de chamadas. Range limita
+o número de elementos. O backend C aceita valores escalares, listas,
+dicionários, estruturas, funções externas primitivas e laços. Consulte
+GUIA_14.md para as limitações restantes.
 
 
 

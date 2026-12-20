@@ -27,7 +27,13 @@ No Linux ou macOS
     .venv/bin/python -m pip install .
     .venv/bin/mini --version
 
-Os scripts em instaladores oferecem instalação no ambiente de usuário. Algumas distribuições Linux exigem um ambiente virtual para instalar pacotes Python.
+O instalador Python cria e usa um ambiente virtual por padrão.
+
+    python install.py
+    python install.py --venv CAMINHO
+
+Use `python install.py --user` para instalar no ambiente de usuário quando o sistema permitir.
+Algumas distribuições Linux exigem um ambiente virtual para instalar pacotes Python.
 
 ## Gerar e instalar o wheel
 

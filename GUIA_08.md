@@ -56,7 +56,8 @@ Erros de execução incluem a posição no código e os nomes das chamadas que l
 
     python mini.py run automacao/lotes.mini
 
-Os novos comandos funcionam na máquina virtual. O backend C ainda não gera código para coleções, for ou argumentos nomeados.
+Os comandos também têm suporte parcial no backend C. Consulte GUIA_14.md
+para os tipos e operações disponíveis.
 
 
 

@@ -38,7 +38,8 @@ Use is_some e is_ok para consultar variantes. unwrap extrai o valor de Some ou O
         print(unwrap_err(r))
     }
 
-Esses recursos permitem tratar falhas explicitamente. A linguagem ainda não possui try/catch.
+Esses recursos permitem tratar falhas explicitamente. Para erros de execução,
+use try, catch e finally conforme os exemplos em GUIA_14.md.
 
 ## Funções genéricas
 
@@ -63,7 +64,9 @@ O mesmo T precisa representar tipos compatíveis em todos os argumentos. Operaç
 
 O verificador estático é opcional na interface antiga e padrão em mini.py. Os tipos são nominais para estruturas. Funções e estruturas são declaradas no nível principal. Módulos locais exportam funções. Não há classes ou herança. parallel_map executa funções com cópias do ambiente global. Declarações extern permitem chamadas C com tipos primitivos.
 
-A máquina virtual limita instruções e profundidade de chamadas. O backend C aceita int, float, bool e string, com inteiros de 64 bits. O formato .mbc é versionado e contém instruções para a máquina virtual.
+A máquina virtual limita instruções e profundidade de chamadas. O backend C aceita
+tipos primitivos, listas, dicionários e estruturas, com inteiros de 64 bits.
+O formato .mbc é versionado e contém instruções para a máquina virtual.
 
 
 

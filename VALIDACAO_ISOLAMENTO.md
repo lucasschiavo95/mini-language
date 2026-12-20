@@ -14,7 +14,7 @@ O relatório local fica em ci-report.json. O script cria um ambiente virtual tem
 
 Requer Docker com suporte a contêineres Linux. Na pasta do projeto
 
-    docker build -f Dockerfile.sandbox -t mini-sandbox:1.2 .
+    docker build -f Dockerfile.sandbox -t mini-sandbox:2.0 .
     python sandbox_smoke.py
     python sandbox_run.py sandbox_examples/hello.mini
 

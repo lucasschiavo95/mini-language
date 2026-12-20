@@ -8,6 +8,25 @@ function activate(context) {
     const process = cp.spawn(config.get("pythonPath") || "python", [launcher, "lsp"], { stdio: "pipe" });
     const diagnostics = vscode.languages.createDiagnosticCollection("mini");
     const output = vscode.window.createOutputChannel("Mini");
+    context.subscriptions.push(vscode.debug.registerDebugAdapterDescriptorFactory("mini", {
+        createDebugAdapterDescriptor() {
+            const settings = vscode.workspace.getConfiguration("mini");
+            const executable = settings.get("launcherPath") || path.resolve(context.extensionPath, "..", "mini.py");
+            return new vscode.DebugAdapterExecutable(settings.get("pythonPath") || "python", [executable, "debug-adapter"]);
+        }
+    }));
+    context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider("mini", {
+        resolveDebugConfiguration(folder, config) {
+            if (!config.type && !config.request && !config.name) {
+                config.type = "mini";
+                config.request = "launch";
+                config.name = "Depurar Mini";
+            }
+            if (!config.program) config.program = vscode.window.activeTextEditor?.document.uri.fsPath;
+            if (!config.program) return undefined;
+            return config;
+        }
+    }));
     let buffer = Buffer.alloc(0), nextId = 1;
     const pending = new Map();
 
@@ -69,7 +88,11 @@ function activate(context) {
             context.subscriptions.push(vscode.workspace.onDidChangeTextDocument(e => {
                 if (e.document.languageId === "mini") notify("textDocument/didChange", {
                     textDocument: { ...doc(e.document), version: e.document.version },
-                    contentChanges: [{ text: e.document.getText() }]
+                    contentChanges: e.contentChanges.map(c => ({
+                        range: { start: { line: c.range.start.line, character: c.range.start.character },
+                                 end: { line: c.range.end.line, character: c.range.end.character } },
+                        text: c.text
+                    }))
                 });
             }));
             context.subscriptions.push(vscode.workspace.onDidCloseTextDocument(d => {

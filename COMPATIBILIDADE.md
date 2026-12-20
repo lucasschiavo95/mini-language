@@ -1,10 +1,15 @@
 # Compatibilidade do Mini
 
-A versão do runtime é 1.2.0. O formato de bytecode atual é a versão 2.
+A versão do runtime é 2.0.0. O formato de bytecode atual é a versão 3.
 
 ## Política
 
-O runtime lê bytecode nas versões 1 e 2. Arquivos novos são gravados na versão 2. Runtimes anteriores não conseguem executar instruções adicionadas na versão 2.
+O runtime lê bytecode nas versões 1, 2 e 3. Arquivos novos são gravados na versão 3. Runtimes anteriores não reconhecem a instrução CONST.
+
+Mini 2.0 nega capacidades de sistema por padrão. Scripts que acessam o sistema
+precisam de uma política ou de `--unsafe`. As regras numéricas da versão 2.0
+também rejeitam operações mistas entre int e float. Consulte
+[ESPECIFICACAO_2_0.md](ESPECIFICACAO_2_0.md) para o contrato atual.
 
 Programas fonte usam UTF-8. A interface mini executa com verificação estática por padrão. A interface main.py mantém o modo dinâmico quando --typed não é informado.
 

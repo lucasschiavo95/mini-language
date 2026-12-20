@@ -1,4 +1,4 @@
-"""Dependency-free PEP 517 backend for the pure Python Mini distribution."""
+"""Dependency-free PEP 517 backend for the Mini package."""
 import base64
 import csv
 import hashlib
@@ -7,10 +7,9 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parent
 NAME = "mini_script_runtime"
-VERSION = "1.2.0"
+VERSION = "2.0.0"
 DIST = f"{NAME}-{VERSION}.dist-info"
 METADATA = (
     "Metadata-Version: 2.1\n"
@@ -18,6 +17,8 @@ METADATA = (
     f"Version: {VERSION}\n"
     "Summary: Compilador e máquina virtual Mini para automação\n"
     "Requires-Python: >=3.10\n"
+    "Provides-Extra: signatures\n"
+    'Requires-Dist: cryptography>=41; extra == "signatures"\n'
     "Description-Content-Type: text/markdown\n\n"
 )
 WHEEL = "Wheel-Version: 1.0\nGenerator: mini_build\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
@@ -25,18 +26,19 @@ ENTRY = "[console_scripts]\nmini = mini_runtime.entry:main\n"
 
 
 def metadata_files():
-    return {f"{DIST}/METADATA": (METADATA + (ROOT / "README.md").read_text(encoding="utf-8")).encode(),
+    return {f"{DIST}/METADATA": (METADATA + (ROOT / "README.md").read_text(encoding="utf-8-sig")).encode(),
             f"{DIST}/WHEEL": WHEEL.encode(), f"{DIST}/entry_points.txt": ENTRY.encode(),
             f"{DIST}/top_level.txt": b"mini_runtime\n"}
 
 
-def runtime_files():
-    files = [p for p in ROOT.glob("*.py") if not p.name.startswith("test_")
-             and p.name not in ("setup.py", "mini_build.py")]
-    for pattern in ("*.md", "*.mini", "automacao/*.mini", "automacao/*.c",
-                    "vscode/*.json", "vscode/*.js", "vscode/syntaxes/*.json"):
-        files.extend(ROOT.glob(pattern))
-    return sorted(set(files))
+def package_files():
+    return sorted(p for p in (ROOT / "mini_runtime").rglob("*.py") if "__pycache__" not in p.parts)
+
+
+def resources():
+    patterns = ("*.md", "*.mini", "automacao/*.mini", "automacao/*.c", "vscode/*.json",
+                "vscode/*.js", "vscode/syntaxes/*.json")
+    return sorted({p for pattern in patterns for p in ROOT.glob(pattern) if p.is_file()})
 
 
 def prepare_metadata_for_build_wheel(metadata_directory, config_settings=None):
@@ -50,8 +52,10 @@ def prepare_metadata_for_build_wheel(metadata_directory, config_settings=None):
 
 def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
     entries = metadata_files()
-    for path in runtime_files():
-        entries["mini_runtime/" + path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    for path in package_files():
+        entries[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    for path in resources():
+        entries["mini_runtime/resources/" + path.relative_to(ROOT).as_posix()] = path.read_bytes()
     record_name = f"{DIST}/RECORD"
     record = io.StringIO(newline="")
     writer = csv.writer(record, lineterminator="\n")
@@ -76,9 +80,10 @@ def build_sdist(sdist_directory, config_settings=None):
     filename = f"{NAME}-{VERSION}.tar.gz"
     destination = Path(sdist_directory)
     destination.mkdir(parents=True, exist_ok=True)
-    files = set(runtime_files())
-    for pattern in ("*.py", "*.toml", "*.in", "*.cmd", ".gitignore",
-                    "instaladores/*", ".github/workflows/*.yml"):
+    files = set(package_files() + resources())
+    for pattern in ("*.py", "*.toml", "*.cmd", "*.c", "*.sandbox", "sandbox-policy.json",
+                    ".gitignore", ".gitattributes", ".dockerignore", ".github/workflows/*.yml",
+                    "tools/*.py", "tests/*.py", "sandbox_examples/*.mini"):
         files.update(ROOT.glob(pattern))
     prefix = f"{NAME}-{VERSION}"
     with tarfile.open(destination / filename, "w:gz") as archive:

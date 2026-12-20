@@ -1,0 +1,30 @@
+"""Bound source input and syntax-tree complexity before compilation."""
+from dataclasses import fields, is_dataclass
+
+MAX_SOURCE_BYTES = 2_000_000
+MAX_TREE_DEPTH = 128
+MAX_TREE_NODES = 100_000
+
+
+def read_source(path):
+    with open(path, "rb") as stream:
+        data = stream.read(MAX_SOURCE_BYTES + 1)
+    if len(data) > MAX_SOURCE_BYTES:
+        raise ValueError("Código fonte excede o limite de 2 MB")
+    return data.decode("utf-8-sig")
+
+
+def validate_tree(root):
+    pending = [(root, 0)]
+    count = 0
+    while pending:
+        value, depth = pending.pop()
+        if depth > MAX_TREE_DEPTH:
+            raise ValueError("Código fonte excede a profundidade máxima")
+        if isinstance(value, (list, tuple)):
+            pending.extend((item, depth + 1) for item in value)
+        elif is_dataclass(value):
+            count += 1
+            if count > MAX_TREE_NODES:
+                raise ValueError("Código fonte excede o limite de nós")
+            pending.extend((getattr(value, field.name), depth + 1) for field in fields(value))

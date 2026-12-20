@@ -1,4 +1,9 @@
 *
-!*.py
+!mini.py
+!sandbox_entry.py
 !sandbox-policy.json
 !Dockerfile.sandbox
+!mini_runtime/
+!mini_runtime/**
+mini_runtime/**/__pycache__/
+mini_runtime/**/*.pyc

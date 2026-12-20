@@ -5,10 +5,28 @@
   "publisher": "local",
   "engines": { "vscode": "^1.85.0" },
   "main": "./extension.js",
-  "activationEvents": ["onLanguage:mini"],
+  "activationEvents": ["onLanguage:mini", "onDebug:mini"],
   "contributes": {
     "languages": [{ "id": "mini", "aliases": ["Mini"], "extensions": [".mini"] }],
     "grammars": [{ "language": "mini", "scopeName": "source.mini", "path": "./syntaxes/mini.json" }],
+    "breakpoints": [{ "language": "mini" }],
+    "debuggers": [{
+      "type": "mini",
+      "label": "Mini",
+      "languages": ["mini"],
+      "configurationAttributes": {
+        "launch": {
+          "required": ["program"],
+          "properties": {
+            "program": { "type": "string", "description": "Arquivo Mini a executar" },
+            "stopOnEntry": { "type": "boolean", "default": true },
+            "allowSystemAccess": { "type": "boolean", "default": false, "description": "Permitir acesso irrestrito ao sistema" }
+          }
+        }
+      },
+      "initialConfigurations": [{ "type": "mini", "request": "launch", "name": "Depurar Mini",
+        "program": "${file}", "stopOnEntry": true }]
+    }],
     "configuration": {
       "title": "Mini",
       "properties": {
