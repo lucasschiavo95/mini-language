@@ -46,7 +46,7 @@ def call(name, values, context):
     from mini_runtime.runtime.policy import check_builtin
     budget = (context or {}).get('_budget')
     policy = budget.limits.policy if budget else None
-    check_builtin(name, values, policy)
+    checked_path = check_builtin(name, values, policy)
     if name == "exit":
         if not 0 <= values[0] <= 255:
             raise ValueError("Código de saída deve estar entre 0 e 255")
@@ -84,7 +84,7 @@ def call(name, values, context):
         if name == "copy_file":
             if policy:
                 from mini_runtime.runtime.io_runtime import copy_file_scoped
-                copy_file_scoped(values[0], values[1], policy)
+                copy_file_scoped(*checked_path, policy, resolved=True)
             else:
                 shutil.copy2(values[0], values[1])
             return Variant("Ok", True)

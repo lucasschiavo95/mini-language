@@ -1,6 +1,7 @@
 import os
 import json
 import random
+import re
 import shutil
 import subprocess
 import tempfile
@@ -86,6 +87,16 @@ try {
             value = separator.join(rng.choices(["", "a", "ação", "😀", "xyz"], k=rng.randrange(1, 7)))
             statements.append(f"print(join_text(unwrap(split_text({quote(value)}, {quote(separator)})), {quote('|')}))")
         self.compare("; ".join(statements))
+
+    def test_generated_collections_functions_and_exceptions(self):
+        from tools.fuzz_semantics import generated_program
+        rng = random.Random(20261220)
+        programs = []
+        for index in range(24):
+            source = generated_program(rng, index)
+            source = re.sub(r"\b(xs|d|calc|divide|x|y)\b", lambda match: f"{match[0]}_{index}", source)
+            programs.append(source)
+        self.compare("; ".join(programs))
 
     def test_scratch_unwinding(self):
         self.compare("""

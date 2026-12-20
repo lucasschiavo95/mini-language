@@ -4,38 +4,40 @@ from pathlib import Path
 
 
 def _windows_final_path(fd):
-    import ctypes
     import msvcrt
-    from ctypes import wintypes
-
-    function = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
-    function.argtypes = (wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD)
-    function.restype = wintypes.DWORD
-    handle = msvcrt.get_osfhandle(fd)
-    size = function(handle, None, 0, 0)
-    if not size:
-        raise OSError(ctypes.get_last_error(), "Não foi possível verificar o arquivo")
-    buffer = ctypes.create_unicode_buffer(size + 1)
-    length = function(handle, buffer, len(buffer), 0)
-    if not length or length >= len(buffer):
-        raise OSError(ctypes.get_last_error(), "Não foi possível verificar o arquivo")
-    value = buffer.value
-    if value.startswith("\\\\?\\UNC\\"):
-        value = "\\\\" + value[8:]
-    elif value.startswith("\\\\?\\"):
-        value = value[4:]
-    return Path(value)
+    from mini_runtime.runtime.windows_files import _api, final_path
+    return final_path(_api()[0], msvcrt.get_osfhandle(fd))
 
 
 def _allowed(path, roots):
     return any(path.is_relative_to(Path(root)) for root in roots)
 
 
-def open_scoped(value, mode, policy, *, truncate=True):
+def open_scoped(value, mode, policy, *, truncate=True, resolved=False):
     """Return a binary stream. Validate before reading or truncating its handle."""
     if mode not in ("read", "write"):
         raise ValueError("Modo de arquivo inválido")
-    path = policy.path(value, mode)
+    if resolved:
+        path = Path(value)
+        if not path.is_absolute() or ".." in path.parts or not _allowed(path, getattr(policy, mode)):
+            raise ValueError(f"Permissão de {mode} negada: {value}")
+    else:
+        path = policy.path(value, mode)
+    if os.name == "nt":
+        import stat
+        from mini_runtime.runtime.windows_files import open_windows
+        stream = open_windows(path, mode)
+        try:
+            if not _allowed(_windows_final_path(stream.fileno()), getattr(policy, mode)):
+                raise ValueError(f"Permissão de {mode} negada: {value}")
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError("Acesso exige arquivo regular")
+            if mode == "write" and truncate:
+                os.ftruncate(stream.fileno(), 0)
+            return stream
+        except BaseException:
+            stream.close()
+            raise
     flags = os.O_RDONLY if mode == "read" else os.O_WRONLY | os.O_CREAT
     flags |= getattr(os, "O_BINARY", 0)
     flags |= getattr(os, "O_NONBLOCK", 0)
@@ -52,10 +54,6 @@ def open_scoped(value, mode, policy, *, truncate=True):
                 fd = os.open(path.name, flags | os.O_NOFOLLOW, 0o666, dir_fd=directory)
             finally:
                 os.close(directory)
-        elif os.name == "nt":
-            fd = os.open(path, flags, 0o666)
-            if not _allowed(_windows_final_path(fd), getattr(policy, mode)):
-                raise ValueError(f"Permissão de {mode} negada: {value}")
         else:
             raise ValueError("Acesso restrito a arquivos indisponível nesta plataforma")
         import stat

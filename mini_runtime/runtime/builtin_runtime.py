@@ -37,7 +37,7 @@ def builtin_call(name, args, context=None):
     if name == "http_get" and (type(value) is not str or urlparse(value).scheme not in ("http", "https")):
         return Variant("Err", "URL deve usar http ou https")
     from mini_runtime.runtime.policy import check_builtin
-    check_builtin(name, args, policy)
+    checked_path = check_builtin(name, args, policy)
     if name == "json_parse":
         if type(value) is not str:
             raise ValueError("json_parse exige string")
@@ -93,7 +93,8 @@ def builtin_call(name, args, context=None):
         try:
             if name == "try_read_text":
                 from mini_runtime.runtime.io_runtime import read_text_limited
-                result = read_text_limited(value, budget.limits.max_string_length if budget else 16_777_216, policy)
+                result = read_text_limited(checked_path if policy else value, budget.limits.max_string_length if budget else 16_777_216,
+                                           policy, resolved=bool(policy))
             elif name == "parse_int":
                 result = int(value)
             else:
@@ -148,10 +149,11 @@ def builtin_call(name, args, context=None):
         try:
             if name == "read_text":
                 from mini_runtime.runtime.io_runtime import read_text_limited
-                return read_text_limited(value, budget.limits.max_string_length if budget else 16_777_216, policy)
+                return read_text_limited(checked_path if policy else value, budget.limits.max_string_length if budget else 16_777_216,
+                                         policy, resolved=bool(policy))
             if policy:
                 from mini_runtime.runtime.io_runtime import write_text_scoped
-                write_text_scoped(value, args[1], policy)
+                write_text_scoped(checked_path, args[1], policy, resolved=True)
             else:
                 Path(value).write_text(args[1], encoding="utf-8")
             return True

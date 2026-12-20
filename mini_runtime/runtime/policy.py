@@ -2,6 +2,7 @@
 import glob
 import fnmatch
 import json
+import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -74,6 +75,11 @@ class Policy:
             raise ValueError("Permissão de rede negada")
 
     def command(self, command):
+        if os.path.isabs(command) and command in self.commands:
+            actual = Path(command).resolve()
+            if not actual.is_file() or not os.access(actual, os.X_OK):
+                raise ValueError("Executável não encontrado")
+            return str(actual)
         actual = shutil.which(command)
         if not actual:
             raise ValueError("Executável não encontrado")
@@ -115,12 +121,11 @@ def check_builtin(name, args, policy):
     if name in ("read_text", "try_read_text", "file_exists", "file_is_file", "list_dir", "write_text", "make_dir", "copy_file", "http_get", "env") and (not args or type(args[0]) is not str):
         raise ValueError(f"{name} exige string")
     if name in ("read_text", "try_read_text", "file_exists", "file_is_file", "list_dir"):
-        policy.path(args[0], "read")
+        return policy.path(args[0], "read")
     elif name in ("write_text", "make_dir"):
-        policy.path(args[0], "write")
+        return policy.path(args[0], "write")
     elif name == "copy_file":
-        policy.path(args[0], "read")
-        policy.path(args[1], "write")
+        return policy.path(args[0], "read"), policy.path(args[1], "write")
     elif name == "glob_files":
         return  # The automation implementation performs the bounded directory scan.
     elif name == "http_get":
