@@ -55,7 +55,9 @@ def main():
                        str(source), f"/Fe:{executable}"]
         else:
             command = [compiler, "-std=c11", "-g", "-O1", "-fsanitize=address,undefined",
-                       "-fno-omit-frame-pointer", str(source), "-o", str(executable), "-lm"]
+                       "-fno-omit-frame-pointer", str(source), "-o", str(executable)]
+            if sys.platform != "win32":
+                command.append("-lm")
             if os.sys.platform.startswith("linux"):
                 command.append("-ldl")
         subprocess.run(command, cwd=root, check=True, timeout=120)
