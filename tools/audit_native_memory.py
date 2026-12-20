@@ -30,19 +30,21 @@ assert(snapshot[1][0] == 3)
 
 
 def main():
-    compiler = next((path for name in ("clang", "gcc", "cc", "cl")
+    # MSVC's developer environment also exposes its ASan runtime DLL on PATH.
+    if os.name == "nt" and not shutil.which("cl"):
+        vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
+        if vswhere.is_file():
+            result = subprocess.run([str(vswhere), "-latest", "-products", "*", "-requires",
+                                     "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                                     "-property", "installationPath"], capture_output=True, text=True, check=True)
+            devcmd = Path(result.stdout.strip()) / "Common7/Tools/VsDevCmd.bat"
+            if result.stdout.strip() and devcmd.is_file():
+                command = f'call "{devcmd}" -arch=x64 && "{sys.executable}" -m tools.audit_native_memory'
+                return subprocess.call(command, shell=True, executable=os.environ.get("COMSPEC", "cmd.exe"))
+    names = ("cl", "clang", "gcc", "cc") if os.name == "nt" else ("clang", "gcc", "cc", "cl")
+    compiler = next((path for name in names
                      if (path := shutil.which(name))), None)
     if not compiler:
-        if os.name == "nt":
-            vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
-            if vswhere.is_file():
-                result = subprocess.run([str(vswhere), "-latest", "-products", "*", "-requires",
-                                         "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-                                         "-property", "installationPath"], capture_output=True, text=True, check=True)
-                devcmd = Path(result.stdout.strip()) / "Common7/Tools/VsDevCmd.bat"
-                if result.stdout.strip() and devcmd.is_file():
-                    command = f'call "{devcmd}" -arch=x64 && "{sys.executable}" -m tools.audit_native_memory'
-                    return subprocess.call(command, shell=True, executable=os.environ.get("COMSPEC", "cmd.exe"))
         print("Compilador C com sanitizador indisponível.")
         return 1
     with tempfile.TemporaryDirectory() as directory:
@@ -52,7 +54,7 @@ def main():
         source.write_text(emit_c(parse_source(SOURCE)), encoding="utf-8")
         if Path(compiler).stem.lower() == "cl":
             command = [compiler, "/nologo", "/std:c11", "/fsanitize=address", "/Zi",
-                       str(source), f"/Fe:{executable}"]
+                       str(source), f"/Fe:{executable}", "/link", "/INCREMENTAL:NO"]
         else:
             command = [compiler, "-std=c11", "-g", "-O1", "-fsanitize=address,undefined",
                        "-fno-omit-frame-pointer", str(source), "-o", str(executable)]
