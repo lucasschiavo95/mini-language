@@ -1,5 +1,20 @@
 # Alterações do Mini
 
+## 2.2.0
+
+- Amplia o backend C com operações de texto, incluindo divisão e junção.
+- Reforça o acesso a arquivos e diretórios sob políticas de permissão e o
+  encerramento de processos filhos no Windows e em sistemas POSIX.
+- Separa responsabilidades do verificador, da VM e das políticas e amplia
+  testes de segurança, geração de casos e benchmarks.
+- Publica automaticamente versões ainda sem tag após a CI de `main` aprovar
+  o mesmo commit.
+
+As restrições de acesso podem rejeitar caminhos anteriormente aceitos. No
+Windows, o acesso restrito a diretórios exige caminhos locais com unidade.
+As políticas e o controle de processos não substituem o isolamento do sistema
+operacional para executar código não confiável.
+
 ## 2.1.0
 
 - Funções de texto `starts_with`, `ends_with`, `split_text` e `join_text`

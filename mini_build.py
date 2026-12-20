@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 NAME = "mini_script_runtime"
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 DIST = f"{NAME}-{VERSION}.dist-info"
 METADATA = (
     "Metadata-Version: 2.1\n"

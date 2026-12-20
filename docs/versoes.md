@@ -1,7 +1,8 @@
 # Política de versões
 
 O Mini usa versões `MAJOR.MINOR.PATCH`. A versão do pacote está em
-`pyproject.toml` e `mini_build.py` e deve coincidir em ambos.
+`pyproject.toml`, `mini_build.py` e `mini_runtime/__init__.py` e deve coincidir
+nos três arquivos.
 
 - MAJOR permite mudanças incompatíveis na sintaxe, semântica ou CLI pública.
 - MINOR adiciona recursos compatíveis com o contrato documentado.
@@ -22,13 +23,15 @@ houver mudanças no formato ou na semântica.
 ## Publicação
 
 Atualize as versões, execute os testes e revise as notas da versão.
-Uma tag `vMAJOR.MINOR.PATCH` dispara o fluxo de release. A tag precisa
-corresponder à versão do pacote. O fluxo valida a instalação, gera wheel,
+Após a CI aprovar um push em `main`, o fluxo publica a versão do pacote se
+a tag correspondente ainda não existir. Também é possível disparar o fluxo
+com uma tag `vMAJOR.MINOR.PATCH` correspondente à versão do pacote e a um
+commit com a CI de `main` aprovada. O fluxo valida a instalação, gera wheel,
 arquivo fonte e somas SHA-256 e cria uma release no GitHub.
 O fluxo não publica no PyPI.
 
 Para verificar a geração localmente
 
-    python -m tools.build_release --tag v2.1.0
+    python -m tools.build_release --tag v2.2.0
 
 Os arquivos são gravados em `dist/`. Confira as somas antes de distribuir.

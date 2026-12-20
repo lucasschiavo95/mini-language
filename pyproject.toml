@@ -5,7 +5,7 @@ backend-path = ["."]
 
 [project]
 name = "mini-script-runtime"
-version = "2.1.0"
+version = "2.2.0"
 description = "Compilador e máquina virtual Mini para automação"
 readme = "README.md"
 license = {file = "LICENSE"}

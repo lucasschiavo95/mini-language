@@ -2,22 +2,68 @@ name: Mini release
 on:
   push:
     tags: ["v*"]
+  workflow_run:
+    workflows: ["Mini CI"]
+    types: [completed]
 permissions:
   contents: read
+concurrency:
+  group: mini-release
+  cancel-in-progress: false
 jobs:
   release:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python ci_verify.py
-      - run: python -m tools.check_spec
-      - run: python -m tools.build_release --tag "$GITHUB_REF_NAME"
-      - name: Publish GitHub release
+      - name: Determine release version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(python -c 'import mini_build; print(mini_build.VERSION)')"
+          if [ "$EVENT_NAME" = push ] && [ "$REF_NAME" != "$tag" ]; then
+            echo "A tag não corresponde à versão do pacote." >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = workflow_run ] && gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Require successful main CI for this commit
+        if: steps.version.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.whl dist/*.tar.gz dist/SHA256SUMS --verify-tag --generate-notes
+          COMMIT_SHA: ${{ steps.version.outputs.sha }}
+        run: python -m tools.check_release_ci "$COMMIT_SHA"
+      - if: steps.version.outputs.skip != 'true'
+        run: python ci_verify.py
+      - if: steps.version.outputs.skip != 'true'
+        run: python -m tools.check_spec
+      - if: steps.version.outputs.skip != 'true'
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: python -m tools.build_release --tag "$RELEASE_TAG"
+      - name: Publish GitHub release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          COMMIT_SHA: ${{ steps.version.outputs.sha }}
+        run: gh release create "$RELEASE_TAG" dist/*.whl dist/*.tar.gz dist/SHA256SUMS --target "$COMMIT_SHA" --generate-notes

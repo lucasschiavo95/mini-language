@@ -9,6 +9,20 @@ from mini_runtime.runtime.scoped_directories import exists_scoped, list_scoped, 
 
 
 class ScopedDirectoryTests(unittest.TestCase):
+    def test_rejects_unscoped_and_ambiguous_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            allowed = root / "allowed"
+            allowed.mkdir()
+            for target in (root / "outside", allowed / ".." / "outside", Path("relative")):
+                with self.subTest(target=target), self.assertRaises(ValueError):
+                    make_scoped(target, (allowed,))
+            with self.assertRaises(ValueError):
+                list_scoped(Path("relative"))
+            with self.assertRaises(ValueError):
+                exists_scoped(allowed / ".." / "outside")
+            self.assertFalse((root / "outside").exists())
+
     def test_create_list_and_query(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

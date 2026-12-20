@@ -5,8 +5,16 @@ from pathlib import Path
 import stat
 
 
+def _absolute_path(path):
+    path = Path(path)
+    if not path.is_absolute() or ".." in path.parts:
+        raise ValueError("Acesso restrito exige caminho absoluto sem ..")
+    return path
+
+
 @contextmanager
 def _posix_directory(path, create=False, roots=()):
+    path = _absolute_path(path)
     if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
         raise ValueError("Acesso restrito a diretórios indisponível")
     fd = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY)
@@ -32,6 +40,7 @@ def _posix_directory(path, create=False, roots=()):
 
 
 def list_scoped(path):
+    path = _absolute_path(path)
     if os.name == "nt":
         from mini_runtime.runtime.windows_directories import list_directory
         return list_directory(path)
@@ -42,6 +51,10 @@ def list_scoped(path):
 
 
 def make_scoped(path, roots):
+    path = _absolute_path(path)
+    roots = tuple(_absolute_path(root) for root in roots)
+    if not any(path.is_relative_to(root) for root in roots):
+        raise ValueError("Diretório fora das raízes de escrita")
     if os.name == "nt":
         from mini_runtime.runtime.windows_directories import make_directory
         make_directory(path, roots)
@@ -54,6 +67,7 @@ def make_scoped(path, roots):
 
 def kind_scoped(path):
     """Return a file mode without following a substituted final link."""
+    path = _absolute_path(path)
     if os.name == "nt":
         from mini_runtime.runtime.windows_directories import file_mode
         return file_mode(path)
