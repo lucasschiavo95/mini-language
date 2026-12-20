@@ -12,8 +12,8 @@ Alterações incrementais usam posições UTF-16. Documentos abertos ainda não
 salvos participam dos diagnósticos. Quando a sintaxe está incompleta, a
 conclusão pode usar declarações obtidas dos tokens.
 
-    mini debug automacao/lotes.mini --break 6
-    mini debug automacao/lotes.mini
+    mini debug examples/automacao/lotes.mini --break 6
+    mini debug examples/automacao/lotes.mini
     python mini.py debug-adapter
 
 No terminal, use `s` para avançar, `c` para continuar, `vars` para
@@ -22,7 +22,7 @@ do terminal acompanha a VM principal. O adaptador DAP integra o editor.
 
 ## Compilação incremental
 
-    python mini.py build exemplo.mini -o exemplo.mbc --incremental
+    python mini.py build examples/linguagem/exemplo.mini -o exemplo.mbc --incremental
 
 O cache `.mini-cache` fica ao lado do arquivo de entrada. Mudanças no
 código, dependências ou opções geram outra chave. Entradas corrompidas
@@ -56,3 +56,4 @@ O fluxo `.github/workflows/ci.yml` testa Windows, Linux e macOS com Python
 O job Linux também constrói e testa o contêiner. O fluxo de segurança
 executa verificações agendadas. Docker é necessário para testar o
 isolamento do contêiner localmente.
+O relatório local fica em `reports/ci/ci-report.json`.

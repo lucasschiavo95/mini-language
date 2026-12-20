@@ -11,7 +11,7 @@ from mini_runtime.semantics.checker import check
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.optimizer import fold
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 def compile_typed(source, optimize=False):
@@ -110,7 +110,7 @@ print(n)
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "debug.mini"
             source.write_text("let x: int = 42\nprint(x)\n", encoding="utf-8")
-            launcher = Path(__file__).resolve().parents[1] / "mini.py"
+            launcher = Path(__file__).resolve().parents[2] / "mini.py"
             result = subprocess.run([sys.executable, str(launcher), "debug", str(source), "--break", "2"],
                                     input="p x\nc\n", capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)

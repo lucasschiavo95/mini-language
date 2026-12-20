@@ -30,6 +30,12 @@ Efeitos externos continuam compartilhados com o sistema operacional.
 
 ## Compatibilidade
 
+Os pequenos módulos na raiz, como `compiler.py`, `parser.py`, `vm.py`,
+`typesystem.py` e `bytecode.py`, encaminham imports antigos aos pacotes
+atuais. Novos módulos devem importar diretamente de `mini_runtime`.
+Os lançadores da raiz preservam comandos como `python mini.py` e
+`python ci_verify.py`.
+
 Os lançadores `mini.py` e `main.py` continuam disponíveis na raiz.
 Os módulos de compatibilidade na raiz encaminham imports antigos aos pacotes.
 O comando instalado `mini` usa `mini_runtime.entry`.

@@ -9,4 +9,6 @@ mini_packages/
 .mini-cache/
 
 
-ci-report.json
+reports/ci/
+reports/logs/
+*.log

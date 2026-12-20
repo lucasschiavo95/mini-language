@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from mini_runtime.tooling.runner import prepare
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 class IncrementalTests(unittest.TestCase):

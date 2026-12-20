@@ -11,7 +11,7 @@ from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.tooling.runner import prepare
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.vm import execute
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 class QualityPriorityTests(unittest.TestCase):

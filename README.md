@@ -7,14 +7,14 @@ máquina virtual e backend C parcial. Requer Python 3.10 ou superior.
 
 Na pasta do projeto
 
-    python mini.py run automacao/paralelo.mini
-    python mini.py check exemplo.mini
+    python mini.py run examples/automacao/paralelo.mini
+    python mini.py check examples/linguagem/exemplo.mini
     python mini.py repl
 
 Para scripts que acessam o sistema, configure uma política de permissões.
 O acesso é negado por padrão.
 
-    python mini.py --policy politica.json run automacao/backup.mini -- origem destino
+    python mini.py --policy politica.json run examples/automacao/backup.mini -- origem destino
 
 Para instalar o comando global `mini`, consulte [instalação](docs/instalacao.md).
 Para código local confiável, `--unsafe` libera acesso irrestrito.
@@ -29,6 +29,9 @@ Para código local confiável, `--unsafe` libera acesso irrestrito.
 - [Arquitetura](docs/arquitetura.md)
 - [Ferramentas, editor e testes](docs/ferramentas.md)
 - [Contribuição](docs/contribuicao.md)
+
+Exemplos estão em [examples/](examples/README.md). Relatórios históricos
+e saídas de validação ficam em [reports/](reports/README.md).
 
 ## Verificação
 

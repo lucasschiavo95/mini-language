@@ -3,7 +3,7 @@ import unittest
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 class ScalarUpdateTests(unittest.TestCase):

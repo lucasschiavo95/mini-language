@@ -4,8 +4,8 @@
 
 Na pasta do projeto, use
 
-    python mini.py run automacao/paralelo.mini
-    python mini.py run automacao/backup.mini -- pasta_origem pasta_destino
+    python mini.py run examples/automacao/paralelo.mini
+    python mini.py run examples/automacao/backup.mini -- pasta_origem pasta_destino
 
 Os argumentos após -- chegam à função args() como list[string]. Use exit(código) para encerrar o processo com um código de 0 a 255. eprint escreve uma mensagem na saída de erro.
 
@@ -45,7 +45,7 @@ Uma declaração extern especifica a biblioteca, o símbolo e os tipos da funç�
 
     extern fn soma(a: int, b: int) -> int from "./mathmini.dll" as "soma_i64"
 
-O exemplo automacao/mathmini.c fornece uma função compatível. Compile a biblioteca compartilhada com o compilador C do seu sistema e ajuste o caminho em automacao/ffi.mini. A assinatura precisa corresponder exatamente à função C. O código C controla a memória dos ponteiros retornados. A interface não oferece ponteiros arbitrários, estruturas C ou gerenciamento automático dessa memória.
+O exemplo examples/automacao/mathmini.c fornece uma função compatível. Compile a biblioteca compartilhada com o compilador C do seu sistema e ajuste o caminho em examples/automacao/ffi.mini. A assinatura precisa corresponder exatamente à função C. O código C controla a memória dos ponteiros retornados. A interface não oferece ponteiros arbitrários, estruturas C ou gerenciamento automático dessa memória.
 
 ## Registro de pacotes
 
@@ -55,7 +55,7 @@ O registro incluído serve módulos de um arquivo. Para experimentar localmente,
 
 Em outro terminal, com o mesmo token para publicar
 
-    python mini.py registry publish http://127.0.0.1:8765 matematica.mini 1.0.0
+    python mini.py registry publish http://127.0.0.1:8765 examples/linguagem/matematica.mini 1.0.0
 
 Em um projeto criado com mini.py init, instale com
 

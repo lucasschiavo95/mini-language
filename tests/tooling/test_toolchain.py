@@ -83,7 +83,7 @@ class ToolchainTests(unittest.TestCase):
             source = path / "programa.mini"
             binary = path / "programa.mbc"
             source.write_text("print(6 * 7)", encoding="utf-8")
-            main = Path(__file__).resolve().parents[1] / "main.py"
+            main = Path(__file__).resolve().parents[2] / "main.py"
             subprocess.run([sys.executable, str(main), "-f", str(source), "-o", str(binary),
                             "--typed", "--optimize"], check=True, capture_output=True)
             result = subprocess.run([sys.executable, str(main), "-f", str(binary)],

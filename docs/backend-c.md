@@ -4,8 +4,8 @@ O backend C suporta um subconjunto da VM. A geração exige `--unsafe`
 e o executável resultante não aplica políticas nem limites da VM.
 Use um compilador C instalado para gerar um executável.
 
-    python main.py --unsafe -f nativo.mini --emit-c nativo.c
-    python main.py --unsafe -f nativo.mini --native programa.exe
+    python main.py --unsafe -f examples/nativo/nativo.mini --emit-c programa.c
+    python main.py --unsafe -f examples/nativo/nativo.mini --native programa.exe
 
 ## Recursos e limites
 

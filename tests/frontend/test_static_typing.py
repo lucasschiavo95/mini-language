@@ -6,7 +6,7 @@ import unittest
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.semantics.checker import check
 from mini_runtime.tooling.runner import prepare
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 class StaticTypingTests(unittest.TestCase):

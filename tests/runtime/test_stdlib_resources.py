@@ -1,6 +1,6 @@
 import unittest
 
-from tests.test_mini import run
+from tests.frontend.test_basics import run
 
 
 class ResourceTests(unittest.TestCase):

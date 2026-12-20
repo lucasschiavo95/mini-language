@@ -36,8 +36,8 @@ def package_files():
 
 
 def resources():
-    patterns = ("*.md", "*.mini", "automacao/*.mini", "automacao/*.c", "vscode/*.json",
-                "vscode/*.js", "vscode/syntaxes/*.json")
+    patterns = ("*.md", "docs/**/*.md", "examples/**/*.md", "examples/**/*.mini", "examples/**/*.c", "reports/README.md",
+                "vscode/*.json", "vscode/*.js", "vscode/syntaxes/*.json")
     return sorted({p for pattern in patterns for p in ROOT.glob(pattern) if p.is_file()})
 
 
@@ -81,9 +81,10 @@ def build_sdist(sdist_directory, config_settings=None):
     destination = Path(sdist_directory)
     destination.mkdir(parents=True, exist_ok=True)
     files = set(package_files() + resources())
-    for pattern in ("*.py", "*.toml", "*.cmd", "*.c", "*.sandbox", "sandbox-policy.json",
+    for pattern in ("*.py", "*.toml", "*.cmd", "*.sandbox", "sandbox-policy.json",
                     ".gitignore", ".gitattributes", ".dockerignore", ".github/workflows/*.yml",
-                    "tools/*.py", "tests/*.py", "sandbox_examples/*.mini"):
+                    "tools/*.py", "tests/**/*.py", "sandbox_examples/*.mini",
+                    "reports/benchmarks/*.json", "reports/history/*.json"):
         files.update(ROOT.glob(pattern))
     prefix = f"{NAME}-{VERSION}"
     with tarfile.open(destination / filename, "w:gz") as archive:

@@ -9,7 +9,7 @@ Na pasta do projeto, execute
 Depois execute
 
     mini --version
-    mini run automacao/paralelo.mini
+    mini run examples/automacao/paralelo.mini
 
 O comando usa o diretório atual para resolver caminhos. Se o comando não estiver no PATH, use o ambiente virtual abaixo ou consulte o diretório de scripts da instalação Python.
 

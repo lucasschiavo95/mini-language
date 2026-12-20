@@ -9,7 +9,7 @@ from mini_runtime.semantics.checker import check
 from mini_runtime.runtime.numeric import INT_MIN, INT_MAX, arithmetic
 from mini_runtime.tooling.bytecode import load, save
 from mini_runtime.tooling.runner import prepare
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 class SafetyRulesTests(unittest.TestCase):

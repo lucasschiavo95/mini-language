@@ -7,7 +7,7 @@ from pathlib import Path
 
 from mini_runtime.semantics.checker import check
 from mini_runtime.frontend.compiler import Compiler, parse_source
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.policy import Policy
 
@@ -41,7 +41,7 @@ class StandardLibraryTests(unittest.TestCase):
                                  Limits(policy=policy)), ["oi"])
 
     def test_lsp_initialize_and_diagnostics(self):
-        launcher = Path(__file__).resolve().parents[1] / "mini.py"
+        launcher = Path(__file__).resolve().parents[2] / "mini.py"
         messages = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
             {"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {

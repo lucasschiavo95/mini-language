@@ -11,7 +11,7 @@ from pathlib import Path
 from mini_runtime.semantics.checker import check
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.tooling.registry import handler, install, publish, validate
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 from mini_runtime.runtime.vm import execute
 from mini_runtime.runtime.limits import Limits
 
@@ -39,7 +39,7 @@ class AutomationTests(unittest.TestCase):
         self.assertEqual(output(Compiler().program(nodes), Limits(policy=None)), ["42"])
 
     def test_arguments(self):
-        launcher = Path(__file__).resolve().parents[1] / "mini.py"
+        launcher = Path(__file__).resolve().parents[2] / "mini.py"
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "args.mini"
             source.write_text("print(args()[0])", encoding="utf-8")
@@ -90,8 +90,8 @@ class AutomationTests(unittest.TestCase):
 
 class BackupExampleTests(unittest.TestCase):
     def test_backup_preserves_existing_files(self):
-        launcher = Path(__file__).resolve().parents[1] / "mini.py"
-        example = launcher.parent / "automacao" / "backup.mini"
+        launcher = Path(__file__).resolve().parents[2] / "mini.py"
+        example = launcher.parent / "examples" / "automacao" / "backup.mini"
         with tempfile.TemporaryDirectory() as tmp:
             source, target = Path(tmp) / "origem", Path(tmp) / "destino"
             source.mkdir()

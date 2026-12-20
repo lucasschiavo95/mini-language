@@ -14,7 +14,7 @@ from mini_runtime.tooling.lsp import diagnostics
 from mini_runtime.tooling.symbols import Symbols, cursor_key
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def frame(message):

@@ -9,7 +9,7 @@ from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.semantics.checker import check
 from mini_runtime.cli import format_source, initialize, package_add
 from mini_runtime.frontend.modules import link
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 class LanguageTests(unittest.TestCase):
@@ -67,8 +67,8 @@ print(value_or(vazio, 7))
             self.assertEqual(output(Compiler().program(nodes)), ["8"])
 
     def test_automation_examples_check(self):
-        root = Path(__file__).resolve().parents[1]
-        for path in sorted((root / "automacao").glob("*.mini")):
+        root = Path(__file__).resolve().parents[2]
+        for path in sorted((root / "examples" / "automacao").glob("*.mini")):
             result = subprocess.run([sys.executable, str(root / "mini.py"), "check", str(path)],
                                     capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(result.returncode, 0, f"{path}: {result.stderr}")

@@ -7,7 +7,7 @@ import sys
 
 
 def main():
-    command = [sys.executable, "-m", "unittest", "tests.test_native_parity", "tests.test_mini_extensions"]
+    command = [sys.executable, "-m", "unittest", "tests.native.test_native_parity", "tests.native.test_extensions"]
     conformance = [sys.executable, "-m", "tools.check_conformance"]
     if any(shutil.which(name) for name in ("clang", "gcc", "cc", "cl")):
         status = subprocess.call(command)
@@ -22,7 +22,7 @@ def main():
                 devcmd = Path(result.stdout.strip()) / "Common7/Tools/VsDevCmd.bat"
                 if devcmd.is_file():
                     line = (f'call "{devcmd}" -arch=x64 && "{sys.executable}" -m unittest '
-                            f'tests.test_native_parity tests.test_mini_extensions && '
+                            f'tests.native.test_native_parity tests.native.test_extensions && '
                             f'"{sys.executable}" -m tools.check_conformance')
                     return subprocess.call(line, shell=True, executable=os.environ.get("COMSPEC", "cmd.exe"))
     print("Compilador C não encontrado.", file=sys.stderr)

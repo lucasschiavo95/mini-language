@@ -2,7 +2,7 @@
 import unittest
 
 from mini_runtime.tooling.runner import prepare
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 class RuntimeIsolationTests(unittest.TestCase):

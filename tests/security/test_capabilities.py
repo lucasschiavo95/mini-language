@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.semantics.checker import check
 from mini_runtime.tooling.runner import prepare
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 class SecurityPriorityTests(unittest.TestCase):
@@ -38,7 +38,7 @@ for row in snapshot { print(row[1]) }
             data.write_text("ok", encoding="utf-8")
             script = root / "test.mini"
             script.write_text('print(read_text("' + data.as_posix() + '"))', encoding="utf-8")
-            launcher = Path(__file__).resolve().parents[1] / "mini.py"
+            launcher = Path(__file__).resolve().parents[2] / "mini.py"
             command = [sys.executable, str(launcher)]
             denied = subprocess.run([*command, "run", str(script)], capture_output=True, text=True)
             self.assertNotEqual(denied.returncode, 0)

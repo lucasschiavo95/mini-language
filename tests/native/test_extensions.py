@@ -10,7 +10,7 @@ from mini_runtime.semantics.checker import check
 from mini_runtime.tooling.bytecode import load, save
 from mini_runtime.tooling.native import build, emit_c
 from mini_runtime.tooling.workspace import Workspace, apply_changes
-from tests.test_toolchain import output
+from tests.tooling.test_toolchain import output
 
 
 class ExtensionTests(unittest.TestCase):

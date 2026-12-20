@@ -39,9 +39,9 @@ Por padrão, a VM permite 100.000 instruções, 200 chamadas aninhadas,
 O orçamento de instruções é compartilhado com tarefas. As opções globais
 vêm antes do comando.
 
-    mini --max-steps 1000000 --max-depth 100 run exemplo.mini
-    mini --max-tasks 4 --workers 2 --max-range 10000 run exemplo.mini
-    mini --max-string-length 100000 --max-int-bits 64 --max-collection-items 10000 run exemplo.mini
+    mini --max-steps 1000000 --max-depth 100 run examples/linguagem/exemplo.mini
+    mini --max-tasks 4 --workers 2 --max-range 10000 run examples/linguagem/exemplo.mini
+    mini --max-string-length 100000 --max-int-bits 64 --max-collection-items 10000 run examples/linguagem/exemplo.mini
 
 `--max-steps 0` desativa o limite de instruções. O encerramento solicita
 cancelamento e aguarda até dois segundos. Operações bloqueantes podem
