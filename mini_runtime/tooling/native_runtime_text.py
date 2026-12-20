@@ -1,0 +1,89 @@
+"""C runtime source fragment."""
+SOURCE = r"""static int64_t text_len(const char *s) {
+    int64_t n = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; ++p)
+        if ((*p & 0xc0) != 0x80) ++n;
+    return n;
+}
+static size_t utf8_width(unsigned char c) {
+    return c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
+}
+static const char *text_piece(const char *s, size_t width) {
+    char *piece = mini_alloc(width + 1);
+    (((MiniAllocation *)piece) - 1)->info.scan = false;
+    memcpy(piece, s, width);
+    return piece;
+}
+static const char *text_at(const char *s, int64_t index) {
+    int64_t length = text_len(s);
+    if (index < 0) index += length;
+    if (index < 0 || index >= length) fail("index out of bounds");
+    while (index--) s += utf8_width((unsigned char)*s);
+    return text_piece(s, utf8_width((unsigned char)*s));
+}
+static const char *text_add(const char *a, const char *b) {
+    size_t n = strlen(a), m = strlen(b);
+    if (m > SIZE_MAX - n - 1) fail("string overflow");
+    char *out = mini_alloc(n + m + 1);
+    (((MiniAllocation *)out) - 1)->info.scan = false;
+    if (!out) fail("out of memory");
+    memcpy(out, a, n);
+    memcpy(out + n, b, m + 1);
+    return out;
+}
+static const char *text_copy(const char *source) {
+    size_t size = strlen(source) + 1;
+    char *copy = mini_alloc(size);
+    (((MiniAllocation *)copy) - 1)->info.scan = false;
+    memcpy(copy, source, size);
+    return copy;
+}
+static double root(double a) { if (a < 0) fail("negative square root"); return sqrt(a); }
+static void print_float_inline(double value) {
+    if (isnan(value)) { fputs("nan", stdout); return; }
+    if (isinf(value)) { fputs(value < 0 ? "-inf" : "inf", stdout); return; }
+    char scientific[64], digits[32];
+    double magnitude = fabs(value);
+    for (int precision = 0; precision <= 16; ++precision) {
+        snprintf(scientific, sizeof(scientific), "%.*e", precision, magnitude);
+        if (strtod(scientific, NULL) == magnitude) break;
+    }
+    char *exponent = strchr(scientific, 'e');
+    if (!exponent) fail("float formatting error");
+    int power = atoi(exponent + 1), count = 0;
+    for (char *p = scientific; p < exponent; ++p)
+        if (*p != '.') digits[count++] = *p;
+    digits[count] = 0;
+    if (signbit(value)) putchar('-');
+    if (power < -4 || power >= 16) {
+        putchar(digits[0]);
+        if (count > 1) { putchar('.'); fputs(digits + 1, stdout); }
+        printf("e%+03d", power);
+    } else if (power < 0) {
+        fputs("0.", stdout);
+        for (int i = -1; i > power; --i) putchar('0');
+        fputs(digits, stdout);
+    } else if (power + 1 >= count) {
+        fputs(digits, stdout);
+        for (int i = count; i < power + 1; ++i) putchar('0');
+        fputs(".0", stdout);
+    } else {
+        fwrite(digits, 1, power + 1, stdout);
+        putchar('.'); fputs(digits + power + 1, stdout);
+    }
+}
+static void print_float(double value) { print_float_inline(value); putchar('\n'); }
+static void print_repr_text(const char *s) {
+    char quote = strchr(s, '\'') && !strchr(s, '"') ? '"' : '\'';
+    putchar(quote);
+    for (const unsigned char *p = (const unsigned char *)s; *p; ++p) {
+        if (*p == (unsigned char)quote || *p == '\\') { putchar('\\'); putchar(*p); }
+        else if (*p == '\n') fputs("\\n", stdout);
+        else if (*p == '\r') fputs("\\r", stdout);
+        else if (*p == '\t') fputs("\\t", stdout);
+        else if (*p < 32 || *p == 127) printf("\\x%02x", (unsigned)*p);
+        else putchar(*p);
+    }
+    putchar(quote);
+}
+"""

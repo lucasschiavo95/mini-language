@@ -22,9 +22,23 @@ e conversões de tipos ficam em `native_expr.py`, `native_statements.py` e
 do compilador em `native_build.py`. A interface `emit_c` e `build`
 permanece disponível em `tooling/native.py`.
 
+O runtime C é montado em `native_runtime.py` a partir dos fragmentos
+`native_runtime_core.py`, `native_runtime_text.py` e
+`native_runtime_collections.py`, nessa ordem. O adaptador DAP delega
+mensagens a `dap_protocol.py` e requisições a `dap_requests.py`.
+
 O parser usa `ast_nodes.py` para representar a árvore e `expressions.py` para a gramática de expressões.
 A VM delega instruções de coleções a `collections_ops.py` e operadores a `operations.py`.
 Escopos e validação de mutações ficam em `runtime_values.py`.
+
+O verificador em `semantics/checker.py` coordena os módulos
+`checker_expressions.py`, `checker_statements.py` e
+`checker_declarations.py`. Escopos estáticos e sugestões ficam em
+`checker_scope.py`. A VM delega chamadas a `runtime/vm_calls.py`.
+
+A classe `Policy` em `runtime/policy.py` reúne permissões de arquivos,
+processos e rede nos módulos `policy_files.py`, `policy_access.py` e
+`policy_network.py`. A leitura da configuração fica em `policy_config.py`.
 
 Os argumentos mutáveis de `parallel_map` são copiados para cada tarefa.
 Efeitos externos continuam compartilhados com o sistema operacional.

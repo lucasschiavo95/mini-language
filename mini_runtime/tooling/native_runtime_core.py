@@ -1,0 +1,171 @@
+"""C runtime source fragment."""
+SOURCE = r"""
+#include <stdint.h>
+#include <inttypes.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <limits.h>
+#include <string.h>
+
+static bool text_starts_with(const char *text, const char *prefix) {
+    size_t n = strlen(prefix);
+    return strlen(text) >= n && memcmp(text, prefix, n) == 0;
+}
+
+static bool text_ends_with(const char *text, const char *suffix) {
+    size_t n = strlen(suffix), length = strlen(text);
+    return length >= n && memcmp(text + length - n, suffix, n) == 0;
+}
+#include <stddef.h>
+#include <setjmp.h>
+
+typedef struct MiniRoots { struct MiniRoots *prev; void * volatile *slots; size_t count; } MiniRoots;
+static MiniRoots *mini_roots = NULL;
+static void **mini_globals = NULL;
+static size_t mini_global_count = 0;
+typedef struct MiniHandler {
+    jmp_buf env; struct MiniHandler *prev; void *scratch_mark; MiniRoots *roots;
+} MiniHandler;
+static MiniHandler *mini_handler = NULL;
+static const char *mini_error = NULL;
+static void mini_unwind_scratch(void *mark);
+static void fail(const char *message) {
+    mini_error = message;
+    if (mini_handler) {
+        mini_unwind_scratch(mini_handler->scratch_mark);
+        mini_roots = mini_handler->roots;
+        longjmp(mini_handler->env, 1);
+    }
+    fprintf(stderr, "%s\n", message); exit(1);
+}
+static bool fail_assert(void) { fail("assert failed"); return false; }
+typedef union MiniAllocation MiniAllocation;
+union MiniAllocation {
+    struct {
+        MiniAllocation *prev, *next, *bucket_next, *work_next;
+        size_t size; bool marked, scan;
+    } info;
+    long double alignment;
+    void *pointer_alignment;
+    int64_t integer_alignment;
+};
+static MiniAllocation *mini_allocations = NULL;
+static MiniAllocation *mini_buckets[8192];
+static size_t mini_live = 0, mini_threshold = 1048576;
+#ifdef MINI_GC_STATS
+static size_t mini_gc_runs = 0, mini_gc_reclaimed = 0;
+#endif
+static size_t mini_bucket(uintptr_t address) {
+    return (size_t)((address >> 4) ^ (address >> 17)) % 8192;
+}
+static MiniAllocation *mini_lookup(uintptr_t address) {
+    if (!address) return NULL;
+    for (MiniAllocation *a = mini_buckets[mini_bucket(address)]; a; a = a->info.bucket_next)
+        if ((uintptr_t)(a + 1) == address) return a;
+    return NULL;
+}
+static void mini_release_all(void) {
+    while (mini_allocations) {
+        MiniAllocation *next = mini_allocations->info.next;
+        free(mini_allocations); mini_allocations = next;
+    }
+}
+static void *mini_alloc(size_t size) {
+    static bool initialized = false;
+    if (!initialized) { if (atexit(mini_release_all)) fail("cannot register cleanup"); initialized = true; }
+    if (size > SIZE_MAX - sizeof(MiniAllocation)) fail("allocation overflow");
+    MiniAllocation *a = calloc(1, sizeof(*a) + size);
+    if (!a) fail("out of memory");
+    a->info.size = size; a->info.next = mini_allocations;
+    a->info.scan = true;
+    size_t bucket = mini_bucket((uintptr_t)(a + 1));
+    a->info.bucket_next = mini_buckets[bucket]; mini_buckets[bucket] = a;
+    mini_live += size;
+    if (mini_allocations) mini_allocations->info.prev = a;
+    mini_allocations = a;
+    return a + 1;
+}
+static void mini_free(void *ptr) {
+    if (!ptr) return;
+    MiniAllocation *a = (MiniAllocation *)ptr - 1;
+    size_t bucket = mini_bucket((uintptr_t)ptr);
+    MiniAllocation **link = &mini_buckets[bucket];
+    while (*link && *link != a) link = &(*link)->info.bucket_next;
+    if (*link) *link = a->info.bucket_next;
+    mini_live -= a->info.size;
+    if (a->info.prev) a->info.prev->info.next = a->info.next;
+    else mini_allocations = a->info.next;
+    if (a->info.next) a->info.next->info.prev = a->info.prev;
+    free(a);
+}
+static void mini_mark(uintptr_t address, MiniAllocation **work) {
+    MiniAllocation *a = mini_lookup(address);
+    if (!a || a->info.marked) return;
+    a->info.marked = true; a->info.work_next = *work; *work = a;
+}
+static void mini_collect(void) {
+    if (mini_live < mini_threshold) return;
+#ifdef MINI_GC_STATS
+    ++mini_gc_runs;
+#endif
+    MiniAllocation *work = NULL;
+    for (size_t i = 0; i < mini_global_count; ++i) mini_mark((uintptr_t)mini_globals[i], &work);
+    for (MiniRoots *r = mini_roots; r; r = r->prev)
+        for (size_t i = 0; i < r->count; ++i) mini_mark((uintptr_t)r->slots[i], &work);
+    extern void *mini_scratch_root(void);
+    mini_mark((uintptr_t)mini_scratch_root(), &work);
+    while (work) {
+        MiniAllocation *a = work; work = a->info.work_next;
+        if (!a->info.scan) continue;
+        const unsigned char *bytes = (const unsigned char *)(a + 1);
+        for (size_t i = 0; i + sizeof(uintptr_t) <= a->info.size; i += sizeof(uintptr_t)) {
+            uintptr_t word; memcpy(&word, bytes + i, sizeof(word)); mini_mark(word, &work);
+        }
+    }
+    MiniAllocation *a = mini_allocations;
+    while (a) {
+        MiniAllocation *next = a->info.next;
+        if (a->info.marked) a->info.marked = false;
+        else {
+#ifdef MINI_GC_STATS
+            mini_gc_reclaimed += a->info.size;
+#endif
+            mini_free(a + 1);
+        }
+        a = next;
+    }
+    mini_threshold = mini_live > (SIZE_MAX / 2) ? SIZE_MAX : mini_live * 2;
+    if (mini_threshold < 1048576) mini_threshold = 1048576;
+}
+static void *mini_array(size_t n, size_t size) {
+    if (size && n > SIZE_MAX / size) fail("allocation overflow");
+    return mini_alloc(n * size);
+}
+static void *mini_resize(void *ptr, size_t size) {
+    void *next = mini_alloc(size);
+    if (ptr) {
+        size_t old = ((MiniAllocation *)ptr - 1)->info.size;
+        memcpy(next, ptr, old < size ? old : size);
+        mini_free(ptr);
+    }
+    return next;
+}
+static int64_t add_i(int64_t a, int64_t b) {
+    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) fail("integer overflow");
+    return a + b;
+}
+static int64_t sub_i(int64_t a, int64_t b) {
+    if ((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b)) fail("integer overflow");
+    return a - b;
+}
+static int64_t mul_i(int64_t a, int64_t b) {
+    if (a > 0 ? (b > 0 ? a > INT64_MAX / b : b < INT64_MIN / a) :
+        (a < 0 ? (b > 0 ? a < INT64_MIN / b : b < 0 && a < INT64_MAX / b) : false))
+        fail("integer overflow");
+    return a * b;
+}
+static double checked_f(double value) { if (!isfinite(value)) fail("non-finite float"); return value; }
+static double divide(double a, double b) { if (b == 0) fail("division by zero"); return checked_f(a / b); }
+"""

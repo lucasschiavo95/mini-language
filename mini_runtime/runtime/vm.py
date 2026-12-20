@@ -1,3 +1,4 @@
+from mini_runtime.runtime.vm_calls import CallDispatcher
 from mini_runtime.runtime.operations import BINARY, OPERATOR_OPS, execute_operator
 from mini_runtime.runtime.collections_ops import COLLECTION_OPS, execute_collection
 from mini_runtime.semantics.typesystem import BUILTINS, Record, builtin_call, bind_type, substitute, value_type
@@ -132,80 +133,8 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                     values = stack[-count:] if count else []
                     if count:
                         del stack[-count:]
-                    if op == "CALL_NAMED":
-                        from mini_runtime.frontend.callargs import argument_order
-                        if name in functions:
-                            params = functions[name].params
-                        elif name in externals:
-                            params = externals[name][0]
-                        elif name in structures:
-                            params = structures[name]
-                        else:
-                            raise ValueError("Argumentos nomeados exigem função ou estrutura declarada")
-                        values = [values[i] for i in argument_order(params, args[2])]
-                    if name == "spawn":
-                        stack.append(task_runtime.spawn(values, code.locations[index]))
-                        continue
-                    if name in ("join_task", "cancel_task"):
-                        stack.append(task_action(name, values))
-                        continue
-                    if name == "append":
-                        if len(values) != 2 or type(values[0]) is not list:
-                            raise ValueError("append exige lista e elemento")
-                        if len(values[0]) >= budget.limits.max_collection_items:
-                            raise ValueError("Limite de tamanho de coleção atingido")
-                        values[0].append(values[1])
-                        try:
-                            if type(values[1]) in (int, float, bool, str):
-                                validate_append(active_envs.values(), values[0], values[1])
-                            else:
-                                validate_collection_update(active_envs.values(), values[0], values[1])
-                        except ValueError:
-                            values[0].pop()
-                            raise
-                        stack.append(True)
-                        continue
-                    if name == "parallel_map":
-                        stack.append(task_runtime.parallel_map(values, code.locations[index]))
-                        continue
-                    if name in externals:
-                        from mini_runtime.runtime.ffi import invoke
-                        if budget.limits.policy:
-                            budget.limits.policy.library(externals[name][2])
-                        result = invoke(externals[name], values)
-                        budget.check_value(result)
-                        stack.append(result)
-                        continue
-                    if name in structures:
-                        fields = structures[name]
-                        if count != len(fields):
-                            raise ValueError(f"{name} espera {len(fields)} campos")
-                        for (field, annotation), value in zip(fields, values):
-                            check_type(field, value, annotation)
-                        stack.append(Record(name, dict(zip((f for f, _ in fields), values)), dict(fields)))
-                        continue
-                    if name in BUILTINS:
-                        result = builtin_call(name, values, builtin_context)
-                        budget.check_value(result)
-                        stack.append(result)
-                        continue
-                    if name not in functions:
-                        raise ValueError(f"Função não definida: {name}")
-                    function = functions[name]
-                    if count != len(function.params):
-                        raise ValueError(f"'{name}' espera {len(function.params)} argumentos, recebeu {count}")
-                    bindings = {}
-                    for (_, annotation), value in zip(function.params, values):
-                        if annotation and not bind_type(value_type(value), annotation, function.type_params, bindings):
-                            raise ValueError(f"Argumento exige {substitute(annotation, bindings)}, recebeu {value_type(value)}")
-                    for variable in function.type_params:
-                        bindings.setdefault(variable, "?")
-                    local = Environment(globals_)
-                    for (param, annotation), value in zip(function.params, values):
-                        local.declare(param, value, substitute(annotation, bindings))
-                    result = run(function.code, local, depth + 1, bindings)
-                    check_type(f"retorno de {name}", result, substitute(function.result_type, bindings))
-                    stack.append(result)
+                    labels = args[2] if op == "CALL_NAMED" else None
+                    stack.append(calls.invoke(name, values, count, labels, depth, code.locations[index]))
                 elif op == "RETURN":
                     raise _ReturnSignal(stack.pop())
                 elif op == "ESCAPE":
@@ -274,6 +203,8 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                 raise failure from None
         return None
 
+    calls = CallDispatcher(functions, structures, externals, globals_, budget, builtin_context,
+                           task_runtime, run, active_envs)
     try:
         run(instructions, globals_)
         return globals_.values
