@@ -73,7 +73,7 @@ def _check_reparse(kernel, handle):
         raise ValueError("Links e pontos de nova análise não são permitidos nesta abertura")
 
 
-def _relative(kernel, nt, parent, name, directory, write):
+def _relative(kernel, nt, parent, name, directory, write, create=False):
     if not name or name in (".", "..") or any(c in name for c in "\\/:\0") or name.endswith((" ", ".")):
         raise ValueError("Componente de caminho inválido")
     buffer = ctypes.create_unicode_buffer(name)
@@ -85,9 +85,10 @@ def _relative(kernel, nt, parent, name, directory, write):
     status = _IoStatus()
     handle = wintypes.HANDLE()
     # SYNCHRONIZE, READ_ATTRIBUTES and directory traversal or file data access.
-    access = 0x1000A1 if directory else (0x100082 if write else 0x100081)
-    options = 0x200000 | 0x20 | (0x1 if directory else 0x40)
-    disposition = 3 if write and not directory else 1  # OPEN_IF or OPEN
+    access = 0x1000A1 if directory is True else (0x100080 if directory is None else
+                                                 (0x100082 if write else 0x100081))
+    options = 0x200000 | 0x20 | (0x1 if directory is True else 0 if directory is None else 0x40)
+    disposition = 3 if create or (write and directory is False) else 1
     result = nt.NtCreateFile(ctypes.byref(handle), access, ctypes.byref(attrs), ctypes.byref(status),
                              None, 0x80, 3, disposition, options, None, 0)
     if result < 0:

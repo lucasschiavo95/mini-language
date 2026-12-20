@@ -220,6 +220,8 @@ class NativeExpressions:
             elif node.name in ("split_text", "join_text"):
                 helper = "text_split" if node.name == "split_text" else "text_join"
                 expression = f"{helper}({args[0]}, {args[1]})"
+            elif node.name == "trim":
+                expression = f"text_trim({args[0]})"
             elif node.name == "range":
                 start, end = ("INT64_C(0)", args[0]) if len(args) == 1 else args
                 expression = f"range_list({start}, {end})"

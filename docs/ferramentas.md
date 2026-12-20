@@ -87,3 +87,5 @@ concluir que houve ganho ou regressão.
 Os testes semânticos geram casos de aritmética, coleções, funções e exceções.
 Use `python -m tools.fuzz_semantics --cases 1000 --seed 20261220` para
 comparar execução otimizada e sem otimização com uma semente reproduzível.
+
+Para cargas maiores da VM, use `python -m tools.bench_vm --repeat 5`.

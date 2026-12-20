@@ -14,9 +14,11 @@ class FilePermissions:
         if any(char in str(path.parent) for char in "*?[]") or "**" in path.name:
             raise ValueError("Glob com diretórios ou recursão exige acesso irrestrito")
         parent = self.path(path.parent, "read")
+        from mini_runtime.runtime.scoped_directories import list_scoped
         result = []
-        for entry in parent.iterdir():
-            if fnmatch.fnmatchcase(entry.name, path.name):
+        for name in list_scoped(parent):
+            if fnmatch.fnmatchcase(name, path.name):
+                entry = parent / name
                 self.path(entry, "read")
-                result.append(str(path.parent / entry.name))
+                result.append(str(path.parent / name))
         return sorted(result)

@@ -33,8 +33,10 @@ simbólicos após resolver o caminho. No Windows, a abertura percorre diretório
 por handles, rejeita pontos de nova análise e cria o arquivo relativamente ao
 diretório verificado. Os handles permanecem abertos durante a operação.
 Acesso restrito a arquivos no Windows exige uma unidade local e rejeita
-caminhos UNC. Operações de diretório e consultas ainda exigem cuidados com
-mudanças concorrentes. Comandos autorizados
+caminhos UNC. Listagem, criação e consultas de diretórios usam os mesmos
+handles ou descritores ancorados. No POSIX, um diretório aberto pode ser
+renomeado por outro processo com permissões suficientes. Use isolamento do
+sistema operacional para diretórios controlados por terceiros. Comandos autorizados
 herdam capacidades do sistema, e FFI executa código nativo. DNS, proxies e
 argumentos de comandos exigem controles externos. A política da VM não
 substitui isolamento do sistema operacional. Executáveis C não a aplicam.
@@ -54,8 +56,10 @@ vêm antes do comando.
 cancelamento e aguarda até dois segundos. Operações bloqueantes podem
 continuar até retornar. O cancelamento não desfaz efeitos externos.
 Processos têm timeout de até 30 segundos e limite de 1 MB por fluxo.
-HTTP limita a resposta a 1 MB e usa timeout de socket. Descendentes de
-processos podem continuar após o encerramento do filho direto.
+HTTP limita a resposta a 1 MB e usa timeout de socket. No Windows, processos
+são associados a um Job Object antes de iniciar e encerrados ao fechar o job.
+No POSIX, o grupo de processos é encerrado ao terminar a operação. Processos
+que escapem do grupo no POSIX exigem isolamento externo.
 
 ## Contêiner
 

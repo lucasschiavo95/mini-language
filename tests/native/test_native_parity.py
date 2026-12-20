@@ -76,6 +76,11 @@ try {
                      'print(starts_with("", "")); print(ends_with("a", "long")); '
                      'print(ends_with("😀", "😀"))')
 
+    def test_unicode_trim(self):
+        values = ["", "  ação  ", "\t\n", "\u00a0😀\u3000", "\u2003a b\u202f",
+                  "\u001cabc\u0085", "é\u200b", "  a  b  "]
+        self.compare("; ".join(f"print(trim({json.dumps(value, ensure_ascii=False)}))" for value in values))
+
     def test_generated_text_split_join(self):
         rng = random.Random(20261218)
         quote = lambda value: json.dumps(value, ensure_ascii=False)
@@ -94,7 +99,7 @@ try {
         programs = []
         for index in range(24):
             source = generated_program(rng, index)
-            source = re.sub(r"\b(xs|d|calc|divide|x|y)\b", lambda match: f"{match[0]}_{index}", source)
+            source = re.sub(r"\b(xs|d|calc|divide|identity|x|y)\b", lambda match: f"{match[0]}_{index}", source)
             programs.append(source)
         self.compare("; ".join(programs))
 

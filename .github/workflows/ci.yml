@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m unittest -v tests.security.test_secure_files
+      - run: python -m unittest -v tests.security.test_secure_files tests.security.test_scoped_directories tests.security.test_process_tree
         env:
           MINI_REQUIRE_JUNCTION_TEST: "1"
   coverage:
@@ -54,6 +54,7 @@ jobs:
       - run: python fuzz.py --cases 100 --seed 20261217
       - run: python -m tools.fuzz_semantics --cases 200 --seed 20261220
       - run: python bench.py --repeat 1
+      - run: python -m tools.bench_vm --repeat 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

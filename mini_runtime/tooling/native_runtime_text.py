@@ -14,6 +14,34 @@ static const char *text_piece(const char *s, size_t width) {
     memcpy(piece, s, width);
     return piece;
 }
+static size_t text_space_width(const char *s) {
+    const unsigned char *p = (const unsigned char *)s;
+    uint32_t c = p[0];
+    size_t n = 1;
+    if (c >= 0xc2 && c <= 0xdf) { c &= 0x1f; n = 2; }
+    else if (c >= 0xe0 && c <= 0xef) { c &= 0x0f; n = 3; }
+    else if (c >= 0xf0 && c <= 0xf4) { c &= 0x07; n = 4; }
+    else if (c >= 0x80) return 0;
+    for (size_t i = 1; i < n; ++i) {
+        if ((p[i] & 0xc0) != 0x80) return 0;
+        c = (c << 6) | (p[i] & 0x3f);
+    }
+    if ((c >= 0x09 && c <= 0x0d) || (c >= 0x1c && c <= 0x20) ||
+        c == 0x85 || c == 0xa0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200a) ||
+        c == 0x2028 || c == 0x2029 || c == 0x202f || c == 0x205f || c == 0x3000)
+        return n;
+    return 0;
+}
+static const char *text_trim(const char *s) {
+    size_t width;
+    while ((width = text_space_width(s)) != 0) s += width;
+    const char *end = s, *p = s;
+    while (*p) {
+        if ((width = text_space_width(p)) != 0) p += width;
+        else { ++p; end = p; }
+    }
+    return text_piece(s, (size_t)(end - s));
+}
 static const char *text_at(const char *s, int64_t index) {
     int64_t length = text_len(s);
     if (index < 0) index += length;

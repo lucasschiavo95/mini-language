@@ -13,7 +13,7 @@ O backend aceita valores escalares, strings UTF-8, listas tipadas,
 dicionários, estruturas, funções genéricas especializadas, Option, Result,
 argumentos nomeados e parte das funções externas primitivas.
 Comparações de coleções e estruturas tipadas e as funções de texto
-`starts_with`, `ends_with`, `split_text` e `join_text` são suportadas. Parte da
+`starts_with`, `ends_with`, `split_text`, `join_text` e `trim` são suportadas. Parte da
 automação da VM ainda exige a VM, assim como concorrência e algumas
 operações de biblioteca.
 Alguns formatos de impressão de valores compostos também são limitados.

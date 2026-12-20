@@ -1,10 +1,23 @@
 """Isolated Mini task execution and parallel mapping."""
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from threading import Event
 
 from mini_runtime.frontend.compiler import Code
 from mini_runtime.runtime.tasks import Task
 from mini_runtime.semantics.typesystem import bind_type, substitute, value_type
+
+
+class _CombinedCancellation:
+    def __init__(self, parent):
+        self.parent = parent
+        self.local = Event()
+
+    def is_set(self):
+        return self.local.is_set() or bool(self.parent and self.parent.is_set())
+
+    def cancel(self):
+        self.local.set()
 
 
 class TaskRuntime:
@@ -56,13 +69,25 @@ class TaskRuntime:
         if not items:
             return []
 
+        cancellation = _CombinedCancellation(self.cancel_event)
+
         def worker(item):
+            if cancellation.is_set():
+                raise ValueError("Tarefa cancelada")
             # Copy the argument as well as the globals so workers cannot mutate the caller's data.
             snapshot, argument = deepcopy((self.state, item))
-            return self._invoke(target, argument, token, snapshot, self.cancel_event)
+            return self._invoke(target, argument, token, snapshot, cancellation)
 
-        with ThreadPoolExecutor(max_workers=min(self.budget.limits.max_workers, len(items))) as pool:
-            return list(pool.map(worker, items))
+        pool = ThreadPoolExecutor(max_workers=min(self.budget.limits.max_workers, len(items)))
+        try:
+            futures = [pool.submit(worker, item) for item in items]
+            # Observe results and errors in input order.
+            return [future.result() for future in futures]
+        except BaseException:
+            cancellation.cancel()
+            raise
+        finally:
+            pool.shutdown(wait=True, cancel_futures=True)
 
 
 def task_action(name, values):

@@ -63,6 +63,9 @@ def call(name, values, context):
     if name == "path_parent":
         return str(Path(values[0]).parent)
     if name == "file_is_file":
+        if policy:
+            from mini_runtime.runtime.scoped_directories import exists_scoped
+            return exists_scoped(checked_path, regular=True)
         return Path(values[0]).is_file()
     if name == "env":
         value = os.environ.get(values[0])
@@ -70,6 +73,9 @@ def call(name, values, context):
     if name == "join_path":
         return str(Path(values[0]) / values[1])
     if name == "file_exists":
+        if policy:
+            from mini_runtime.runtime.scoped_directories import exists_scoped
+            return exists_scoped(checked_path)
         return Path(values[0]).exists()
     if name == "glob_files":
         if policy:
@@ -77,9 +83,16 @@ def call(name, values, context):
         return sorted(glob.glob(values[0], recursive=True))
     try:
         if name == "list_dir":
+            if policy:
+                from mini_runtime.runtime.scoped_directories import list_scoped
+                return Variant("Ok", sorted(str(Path(values[0]) / entry) for entry in list_scoped(checked_path)))
             return Variant("Ok", sorted(str(p) for p in Path(values[0]).iterdir()))
         if name == "make_dir":
-            Path(values[0]).mkdir(parents=True, exist_ok=True)
+            if policy:
+                from mini_runtime.runtime.scoped_directories import make_scoped
+                make_scoped(checked_path, policy.write)
+            else:
+                Path(values[0]).mkdir(parents=True, exist_ok=True)
             return Variant("Ok", True)
         if name == "copy_file":
             if policy:

@@ -75,7 +75,8 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                 if cancel_event is not None and cancel_event.is_set():
                     raise ValueError("Tarefa cancelada")
                 budget.tick()
-                op, *args = code[pc]
+                instruction = code[pc]
+                op, args = instruction[0], instruction[1:]
                 if trace is not None:
                     trace(code.locations[index], op, env, depth, id(code), index)
                 pc += 1
