@@ -55,6 +55,24 @@ print(d["a"])
     def test_float_formatting(self):
         self.compare("print(1.0); print(0.1); print(0.00001); print(10000000000000000.0); print(1 / 3); print(-0.0)")
 
+    def test_primitive_conversions(self):
+        self.compare('''
+print(unwrap(to_string(-9223372036854775808)))
+print(unwrap(to_string(9223372036854775807)))
+print(unwrap(to_string(true)))
+print(unwrap(to_string(false)))
+print(unwrap(to_string("ação")))
+print(unwrap(to_int(-42)))
+print(unwrap(to_float(42)))
+print(unwrap(to_float(1.25)))
+print(unwrap_err(to_int(true)))
+print(unwrap_err(to_float(false)))
+''')
+
+    def test_unsupported_conversion_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "não é suportado"):
+            emit_c(parse_source('print(to_int("42"))'))
+
     def test_nested_error_handlers(self):
         self.compare("""
 try {

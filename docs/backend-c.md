@@ -16,6 +16,10 @@ Comparações de coleções e estruturas tipadas e as funções de texto
 `starts_with`, `ends_with`, `split_text`, `join_text` e `trim` são suportadas. Parte da
 automação da VM ainda exige a VM, assim como concorrência e algumas
 operações de biblioteca.
+As conversões `to_string` aceitam `int`, `bool` e `string`. `to_int` aceita
+`int` e `bool`, e `to_float` aceita `int`, `float` e `bool`. Para as duas
+últimas, `bool` produz `Err`, como na VM. Outras combinações são rejeitadas
+na compilação nativa.
 Alguns formatos de impressão de valores compostos também são limitados.
 O compilador rejeita operações sem suporte.
 

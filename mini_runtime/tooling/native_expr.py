@@ -1,7 +1,7 @@
 """Expression and display emission for the C backend."""
 from mini_runtime.frontend.parser import Binary, Call, Literal, Unary, Variable, ListLiteral, DictLiteral, Index, Member
 from mini_runtime.semantics.typesystem import split_type
-from mini_runtime.tooling.native_types import ctype, member_field, unbox, box
+from mini_runtime.tooling.native_types import ctype, member_field, unbox, box, c_string
 
 
 class NativeExpressions:
@@ -191,6 +191,21 @@ class NativeExpressions:
                 arg_types = [arg_types[i] for i in order]
             if node.name in self.checker.structs:
                 expression = f"new_{node.name}({', '.join(args)})"
+            elif node.name in ("to_string", "to_int", "to_float"):
+                source, value = arg_types[0], args[0]
+                if node.name == "to_string" and source in ("int", "bool", "string"):
+                    converted = {"int": f"integer_text({value})",
+                                 "bool": f'({value} ? "true" : "false")', "string": value}[source]
+                    expression = f"variant_new(2, {box('string', converted)})"
+                elif node.name in ("to_int", "to_float") and source == "bool":
+                    message = "bool não é inteiro" if node.name == "to_int" else "bool não é número"
+                    expression = f"variant_new(3, {box('string', c_string(message))})"
+                elif node.name == "to_int" and source == "int":
+                    expression = f"variant_new(2, {box('int', value)})"
+                elif node.name == "to_float" and source in ("int", "float"):
+                    expression = f"variant_new(2, {box('float', f'(double){value}')})"
+                else:
+                    raise ValueError(f"{node.name} de {source} não é suportado no backend C")
             elif node.name in ("freeze", "thaw"):
                 source = self.checker.expression(node.args[0], scope)
                 if node.name == "thaw":

@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def compare(before, after):
-    if any(before.get(key) != after.get(key) for key in ("python", "platform", "repeat")):
+    if any(before.get(key) != after.get(key) for key in ("python", "platform", "repeat", "warmup")):
         raise ValueError("Use a mesma versão do Python, plataforma e número de repetições")
     if before["workloads"].keys() != after["workloads"].keys():
         raise ValueError("Os relatórios devem conter as mesmas cargas")
@@ -13,7 +13,10 @@ def compare(before, after):
     for name, old in before["workloads"].items():
         new = after["workloads"][name]
         rows[name] = {}
-        for metric in ("compile_ms_median", "run_ms_median"):
+        metrics = ["compile_ms_median", "run_ms_median"]
+        if "run_ms_p95" in old or "run_ms_p95" in new:
+            metrics.append("run_ms_p95")
+        for metric in metrics:
             if old[metric] <= 0 or new[metric] < 0:
                 raise ValueError("Tempo inválido")
             rows[name][metric] = {"before": old[metric], "after": new[metric],

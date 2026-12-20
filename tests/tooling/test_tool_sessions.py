@@ -15,6 +15,16 @@ from mini_runtime.tooling.repl import interact
 
 
 class ToolSessionTests(unittest.TestCase):
+    def test_debugger_manage_breakpoints(self):
+        debugger = Debugger("print(1)\nprint(2)", breakpoints=(1,))
+        output = io.StringIO()
+        with patch("builtins.input", side_effect=["b 2", "b 99", "breaks", "d 1", "h", "c"]), \
+                contextlib.redirect_stderr(output):
+            debugger(Token("NAME", "print", 1, 1), "PRINT", Environment(), 0, 1, 0)
+        self.assertEqual(debugger.breakpoints, {2})
+        self.assertIn("1, 2", output.getvalue())
+        self.assertIn("linha válida", output.getvalue())
+
     def test_repl_state_reset_and_errors(self):
         output = io.StringIO()
         lines = [":help", "let x = 4", "print(x + 1)", "print(missing)",

@@ -1,6 +1,7 @@
 """Interactive line debugger for Mini programs."""
 import sys
 
+HELP = "s avançar, c continuar, vars listar, p nome consultar, b linha adicionar, d linha remover, breaks listar, h ajuda, q sair"
 
 class Debugger:
     def __init__(self, source, breakpoints=()):
@@ -35,6 +36,26 @@ class Debugger:
                 return
             if command in ("q", "quit"):
                 raise SystemExit(0)
+            if command in ("h", "help", "?"):
+                print(HELP, file=sys.stderr)
+                continue
+            if command == "breaks":
+                print("Pontos de parada:", ", ".join(map(str, sorted(self.breakpoints))) or "nenhum", file=sys.stderr)
+                continue
+            if command.startswith(("b ", "d ")):
+                action, number = command.split(maxsplit=1)
+                try:
+                    number = int(number)
+                    if not 1 <= number <= len(self.lines):
+                        raise ValueError
+                except ValueError:
+                    print("Informe uma linha válida do arquivo", file=sys.stderr)
+                    continue
+                if action == "b":
+                    self.breakpoints.add(number)
+                else:
+                    self.breakpoints.discard(number)
+                continue
             if command == "vars":
                 current = env
                 seen = set()
@@ -50,5 +71,5 @@ class Debugger:
                 except ValueError as error:
                     print(error, file=sys.stderr)
             else:
-                print("s avançar, c continuar, vars listar, p nome consultar, q sair", file=sys.stderr)
+                print(HELP, file=sys.stderr)
 

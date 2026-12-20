@@ -1,4 +1,4 @@
-# Mini 2.1
+# Mini 2.2
 
 Mini é uma linguagem tipada para automação e scripts, com compilador,
 máquina virtual e backend C parcial. Requer Python 3.10 ou superior.

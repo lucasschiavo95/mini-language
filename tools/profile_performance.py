@@ -5,7 +5,7 @@ import statistics
 from time import perf_counter
 from unittest.mock import patch
 
-from mini_runtime.runtime import collections_ops, vm
+from mini_runtime.runtime import collections_ops, vm_calls
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.runtime_values import validate_collection_update, validate_mutation, validate_scalar_update
 from mini_runtime.runtime.vm import execute
@@ -22,7 +22,7 @@ def main():
         parser.error("size deve estar entre 1 e 100000 e repeat entre 1 e 20")
     if args.case == "nested":
         source = f"let xs: list[list[int]] = []; for n in range({args.size}) {{ append(xs, [n]) }}"
-        module, attribute, optimized = vm, "validate_collection_update", validate_collection_update
+        module, attribute, optimized = vm_calls, "validate_collection_update", validate_collection_update
     else:
         source = (f"let xs = range({args.size}); for n in range({args.size}) "
                   "{ xs[n] = n + 1 }")

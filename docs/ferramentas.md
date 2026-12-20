@@ -22,6 +22,8 @@ conclusão pode usar declarações obtidas dos tokens.
 No terminal, use `s` para avançar, `c` para continuar, `vars` para
 listar variáveis, `p nome` para consultar e `q` para sair. O depurador
 do terminal acompanha a VM principal. O adaptador DAP integra o editor.
+Use `b linha` para adicionar um ponto de parada, `d linha` para removê-lo,
+`breaks` para listar os pontos e `h` para consultar os comandos.
 
 ## Compilação incremental
 
@@ -89,3 +91,6 @@ Use `python -m tools.fuzz_semantics --cases 1000 --seed 20261220` para
 comparar execução otimizada e sem otimização com uma semente reproduzível.
 
 Para cargas maiores da VM, use `python -m tools.bench_vm --repeat 5`.
+Esse benchmark descarta uma execução de aquecimento por padrão. Use
+`--warmup 2` para ajustar a quantidade. O relatório inclui a mediana e o
+percentil 95 do tempo de execução. Compare relatórios com o mesmo aquecimento.

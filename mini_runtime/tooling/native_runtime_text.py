@@ -14,6 +14,12 @@ static const char *text_piece(const char *s, size_t width) {
     memcpy(piece, s, width);
     return piece;
 }
+static const char *integer_text(int64_t value) {
+    char buffer[32];
+    int count = snprintf(buffer, sizeof(buffer), "%" PRId64, value);
+    if (count < 0 || (size_t)count >= sizeof(buffer)) fail("integer formatting error");
+    return text_piece(buffer, (size_t)count);
+}
 static size_t text_space_width(const char *s) {
     const unsigned char *p = (const unsigned char *)s;
     uint32_t c = p[0];
