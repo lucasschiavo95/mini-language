@@ -79,6 +79,22 @@ operações básicas. `json_parse` retorna `Result`, enquanto `json_get`,
 `json_as_string` e `json_as_int` retornam `Option`.
 Veja [automação](automacao.md) para arquivos, processos e integração C.
 
+## Texto para automação
+
+`starts_with(texto, prefixo)` e `ends_with(texto, sufixo)` retornam bool.
+`split_text(texto, separador)` retorna `Result[list[string], string]` e
+rejeita separadores vazios ou resultados acima do limite de coleção.
+`join_text(lista, separador)` retorna string e respeita o limite de tamanho.
+
+```mini
+let partes = split_text("um,dois", ",")
+if is_ok(partes) {
+    print(join_text(unwrap(partes), " / "))
+}
+```
+
+Essas funções estão disponíveis na VM. O backend C pode rejeitá-las.
+
 `now_utc` retorna uma data ISO 8601 em UTC. `date_add_days` e
 `date_diff_seconds` retornam `Result`. Datas sem fuso são interpretadas
 como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.

@@ -29,6 +29,8 @@ Para código local confiável, `--unsafe` libera acesso irrestrito.
 - [Arquitetura](docs/arquitetura.md)
 - [Ferramentas, editor e testes](docs/ferramentas.md)
 - [Contribuição](docs/contribuicao.md)
+- [Política de versões e releases](docs/versoes.md)
+- [Changelog](CHANGELOG.md)
 
 Exemplos estão em [examples/](examples/README.md). Relatórios históricos
 e saídas de validação ficam em [reports/](reports/README.md).

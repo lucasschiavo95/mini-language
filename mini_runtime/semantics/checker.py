@@ -66,7 +66,8 @@ class Checker:
             for arg in args:
                 self.validate_type(node, arg, variables)
         elif args or base not in {"int", "float", "bool", "string", "json", *self.structs, *variables}:
-            self.error(node, f"tipo desconhecido: {name}")
+            candidates = {"int", "float", "bool", "string", "json", *arities, *self.structs, *variables}
+            self.error(node, f"tipo desconhecido: {name}" + suggestion(name, candidates))
 
     def common(self, node, types, label):
         result = "?"
@@ -131,7 +132,7 @@ class Checker:
             value = self.expression(node.value, scope)
             fields = self.structs.get(value)
             if fields is None or node.name not in fields:
-                self.error(node, f"campo {node.name} não existe em {value}")
+                self.error(node, f"campo {node.name} não existe em {value}" + suggestion(node.name, fields or ()))
             return fields[node.name]
         if isinstance(node, Index):
             value = self.expression(node.value, scope)
@@ -224,7 +225,8 @@ class Checker:
                 except ValueError as error:
                     self.error(node, str(error))
             if node.name not in self.functions:
-                self.error(node, f"função não definida: {node.name}" + suggestion(node.name, self.functions))
+                candidates = {*self.functions, *self.structs, *BUILTINS}
+                self.error(node, f"função não definida: {node.name}" + suggestion(node.name, candidates))
             fn = self.functions[node.name]
             if len(node.args) != len(fn.params):
                 self.error(node, f"quantidade incorreta de argumentos em {node.name}")

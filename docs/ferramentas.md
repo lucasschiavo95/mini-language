@@ -8,6 +8,9 @@ quando necessário. O LSP oferece conclusão, navegação, referências,
 renomeação e diagnósticos de documentos abertos. A renomeação é limitada
 pelos símbolos que o servidor consegue resolver.
 
+Diagnósticos de tipos, campos e funções desconhecidos podem sugerir nomes
+próximos. A CLI mostra a posição e destaca o trecho quando disponível.
+
 Alterações incrementais usam posições UTF-16. Documentos abertos ainda não
 salvos participam dos diagnósticos. Quando a sintaxe está incompleta, a
 conclusão pode usar declarações obtidas dos tokens.
