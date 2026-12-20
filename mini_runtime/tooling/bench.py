@@ -11,6 +11,7 @@ from pathlib import Path
 from time import perf_counter
 
 from mini_runtime.runtime.limits import Limits
+from mini_runtime.runtime.policy import Policy
 from mini_runtime.tooling.runner import prepare
 from mini_runtime.runtime.vm import execute
 
@@ -49,6 +50,7 @@ def run_benchmarks(repeat=3):
     report = {"python": platform.python_version(), "platform": platform.platform(),
               "repeat": repeat, "workloads": {}}
     with tempfile.TemporaryDirectory(prefix="mini-bench-") as tmp:
+        policy = Policy(read=(tmp,), write=(tmp,), commands=(sys.executable,))
         for name, (source, expected) in WORKLOADS.items():
             compile_times, run_times = [], []
             argv = [str(Path(tmp) / "sample.txt")] if name == "file_io" else []
@@ -60,7 +62,7 @@ def run_benchmarks(repeat=3):
                 compiled = perf_counter()
                 output = io.StringIO()
                 with contextlib.redirect_stdout(output):
-                    execute(code, state={"argv": argv}, limits=Limits(max_steps=2_000_000))
+                    execute(code, state={"argv": argv}, limits=Limits(max_steps=2_000_000, policy=policy))
                 finished = perf_counter()
                 if output.getvalue().replace("\r\n", "\n") != expected:
                     raise ValueError(f"Resultado inesperado em {name}: {output.getvalue()!r}")
