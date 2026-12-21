@@ -9,6 +9,7 @@
 - Reduz a sincronização da contagem de instruções até o início de tarefas paralelas.
 - Amplia a recuperação de diagnósticos em declarações e a cobertura de segurança de arquivos.
 - Adiciona CSV e consultas de caminhos ao backend C, testes diferenciais e medição de memória.
+- Reconhece só letras de A a Z como unidade em consultas de caminhos no Windows, em qualquer versão do Python.
 
 ## 2.2.0
 

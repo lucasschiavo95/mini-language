@@ -1,6 +1,8 @@
 """CSV, command-line options and structured errors."""
 import csv
 import io
+import os
+from pathlib import PurePosixPath, PureWindowsPath
 
 NAMES = {"parse_csv", "format_csv", "parse_options", "options_help", "has_flag", "error_info", "result_context",
          "path_suffix", "path_stem", "path_is_absolute"}
@@ -18,6 +20,17 @@ SIGNATURES = {
 }
 
 
+def lexical_path(text, windows=os.name == "nt"):
+    """Parse a path without letting the Python version decide what a drive is."""
+    if not windows:
+        return PurePosixPath(text)
+    # Python 3.12+ accepts any character before ":" as a drive. Mini and its C
+    # backend accept only A-Z, so mark other prefixes as relative names.
+    if text[1:2] == ":" and not (text[0].isascii() and text[0].isalpha()):
+        text = "./" + text
+    return PureWindowsPath(text)
+
+
 def typecheck(name, types):
     from mini_runtime.semantics.typesystem import compatible, split_type
     if name == "result_context":
@@ -33,7 +46,6 @@ def typecheck(name, types):
 
 
 def call(name, values, budget=None):
-    from pathlib import Path
     from mini_runtime.semantics.typesystem import Variant
     limit = budget.limits.max_collection_items if budget else 1_000_000
     string_limit = budget.limits.max_string_length if budget else 16_777_216
@@ -53,7 +65,7 @@ def call(name, values, budget=None):
     if name == "has_flag":
         return values[1] in values[0]
     if name.startswith("path_"):
-        path = Path(values[0])
+        path = lexical_path(values[0])
         return {"path_suffix": path.suffix, "path_stem": path.stem,
                 "path_is_absolute": path.is_absolute()}[name]
     if name == "parse_csv":
