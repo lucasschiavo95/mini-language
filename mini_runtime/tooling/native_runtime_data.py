@@ -1,0 +1,142 @@
+"""C helpers for CSV and lexical paths."""
+
+SOURCE = r"""
+static MiniVariant *csv_error(const char *message) {
+    MiniValue v = {0}; v.s = message; return variant_new(3, v);
+}
+static void csv_add_field(MiniList *row, const char *field, size_t length) {
+    MiniValue v = {0}; v.s = text_piece(field, length); list_append(row, v);
+}
+static MiniVariant *csv_parse(const char *input) {
+    size_t n = strlen(input), used = 0, count = 0;
+    char *field = mini_alloc(n + 1);
+    MiniList *rows = list_new(0), *row = list_new(0);
+    int state = 0; /* 0 start, 1 unquoted, 2 quoted, 3 after quote */
+    bool started = false;
+    for (size_t i = 0; i < n; ++i) {
+        char c = input[i];
+        if (state == 2) {
+            if (c == '"') state = 3;
+            else field[used++] = c;
+            continue;
+        }
+        if (state == 3 && c == '"') { field[used++] = c; state = 2; continue; }
+        if (state == 0 && c == '"') { state = 2; started = true; continue; }
+        if (c == ',' || c == '\r' || c == '\n') {
+            bool newline = c != ',';
+            if (!newline || started || state != 0 || row->len) {
+                field[used] = 0;
+                if (text_len(field) > 131072) return csv_error("field larger than field limit (131072)");
+                csv_add_field(row, field, used);
+                if (++count > 1000000) return csv_error("Limite de tamanho de coleção atingido");
+            }
+            used = 0; state = 0;
+            if (newline) {
+                MiniValue v = {0}; v.p = row; list_append(rows, v);
+                if (++count > 1000000) return csv_error("Limite de tamanho de coleção atingido");
+                row = list_new(0); started = false;
+                if (c == '\r' && i + 1 < n && input[i + 1] == '\n') ++i;
+            } else started = true;
+            continue;
+        }
+        if (state == 3) return csv_error("',' expected after '\"'");
+        field[used++] = c; state = 1; started = true;
+    }
+    if (state == 2) return csv_error("unexpected end of data");
+    if (started || state != 0 || row->len) {
+        field[used] = 0;
+        if (text_len(field) > 131072) return csv_error("field larger than field limit (131072)");
+        csv_add_field(row, field, used);
+        MiniValue v = {0}; v.p = row; list_append(rows, v);
+        if (count + 2 > 1000000) return csv_error("Limite de tamanho de coleção atingido");
+    }
+    MiniValue result = {0}; result.p = rows; return variant_new(2, result);
+}
+static bool csv_quoted(const char *s, bool single) {
+    return (single && !*s) || strpbrk(s, ",\"\r\n") != NULL;
+}
+static const char *csv_format(MiniList *rows) {
+    size_t total = 0;
+    for (size_t i = 0; i < rows->len; ++i) {
+        MiniList *row = rows->items[i].p;
+        if (total > SIZE_MAX - 2) fail("string overflow");
+        total += 2;
+        for (size_t j = 0; j < row->len; ++j) {
+            const char *s = row->items[j].s;
+            size_t n = strlen(s), extra = (j != 0) + (csv_quoted(s, row->len == 1) ? 2 : 0);
+            for (const char *p = s; *p; ++p) if (*p == '"') ++extra;
+            if (n > SIZE_MAX - total || extra >= SIZE_MAX - total - n) fail("string overflow");
+            total += n + extra;
+        }
+    }
+    if (total == SIZE_MAX) fail("string overflow");
+    char *out = mini_alloc(total + 1), *p = out;
+    for (size_t i = 0; i < rows->len; ++i) {
+        MiniList *row = rows->items[i].p;
+        for (size_t j = 0; j < row->len; ++j) {
+            const char *s = row->items[j].s;
+            if (j) *p++ = ',';
+            bool quoted = csv_quoted(s, row->len == 1);
+            if (quoted) *p++ = '"';
+            while (*s) { if (*s == '"') *p++ = '"'; *p++ = *s++; }
+            if (quoted) *p++ = '"';
+        }
+        *p++ = '\r'; *p++ = '\n';
+    }
+    *p = 0; return out;
+}
+static bool path_separator(char c) {
+#ifdef _WIN32
+    return c == '/' || c == '\\';
+#else
+    return c == '/';
+#endif
+}
+static bool path_drive_letter(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+static const char *path_basename(const char *s, size_t *length) {
+    size_t start = 0, n = strlen(s);
+#ifdef _WIN32
+    if (n >= 2 && path_drive_letter(s[0]) && s[1] == ':') start = 2;
+    else if (n >= 2 && path_separator(s[0]) && path_separator(s[1])) {
+        size_t i = 2;
+        while (i < n && !path_separator(s[i])) ++i;
+        if (i < n && i > 2) {
+            ++i; size_t share = i;
+            while (i < n && !path_separator(s[i])) ++i;
+            if (i > share) start = i;
+        }
+    }
+#endif
+    while (n > start) {
+        while (n > start && path_separator(s[n - 1])) --n;
+        size_t begin = n;
+        while (begin > start && !path_separator(s[begin - 1])) --begin;
+        if (n == begin + 1 && s[begin] == '.') { n = begin; continue; }
+        *length = n - begin; return s + begin;
+    }
+    *length = 0; return s;
+}
+static const char *path_stem_text(const char *s, bool suffix) {
+    size_t n; const char *base = path_basename(s, &n);
+    size_t dot = n;
+    for (size_t i = 1; i < n; ++i) if (base[i] == '.') dot = i;
+    if (dot + 1 == n) dot = n;
+    return suffix ? text_piece(base + dot, n - dot) : text_piece(base, dot);
+}
+static bool path_absolute(const char *s) {
+#ifdef _WIN32
+    size_t n = strlen(s);
+    if (n >= 3 && path_drive_letter(s[0]) && s[1] == ':' && path_separator(s[2])) return true;
+    if (n >= 5 && path_separator(s[0]) && path_separator(s[1])) {
+        size_t i = 2;
+        while (i < n && !path_separator(s[i])) ++i;
+        return i > 2 && i + 1 < n && !path_separator(s[i + 1]);
+    }
+    return false;
+#else
+    return *s == '/';
+#endif
+}
+"""

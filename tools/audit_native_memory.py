@@ -18,6 +18,9 @@ for i in range(3000) {
     if i < 4 { append(kept, b) }
     let parts = unwrap(split_text("a,ação,b", ","))
     assert(join_text(parts, "|") == "a|ação|b")
+    let rows = unwrap(parse_csv("a,b"))
+    assert(format_csv(rows) == "a,b\\r\\n")
+    assert(path_stem("arquivo.csv") == "arquivo")
     try { print(1 / 0) } catch e { }
 }
 assert(len(kept) == 4)

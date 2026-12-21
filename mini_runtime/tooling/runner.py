@@ -117,7 +117,11 @@ def main():
                     print(f"Executável salvo em {args.native}")
                 return
             if args.check:
-                check(link(parse_source(source), directory))
+                from mini_runtime.semantics.checker import diagnose
+                from mini_runtime.frontend.diagnostics import render
+                errors = diagnose(link(parse_source(source), directory))
+                if errors:
+                    cli.exit(1, "\n".join(render(error, source) for error in errors) + "\n")
                 print("Tipos verificados.")
                 return
             code = prepare(source, directory, typed=args.typed, optimize=args.optimize, cache_dir=args.cache_dir)

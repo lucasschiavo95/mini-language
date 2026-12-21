@@ -134,6 +134,18 @@ class NativeExpressions:
             return self.temp(kind, name)
         if isinstance(node, Unary):
             value = self.expr(node.operand, scope, symbols)
+            if node.op == "?":
+                self.line(f'if ({value}->tag == 3) {{')
+                self.indent += 1
+                self.finalizers()
+                for resource in reversed(self.loop_resources):
+                    self.line(f"list_discard({resource});")
+                self.line("mini_roots = root_frame.prev;")
+                self.line(f"return {value};")
+                self.indent -= 1
+                self.line("}")
+                self.line(f'if ({value}->tag != 2) fail("expected Result");')
+                return self.temp(kind, unbox(kind, f"{value}->value"))
             if node.op == "not":
                 expression = f"!{value}"
             elif kind == "int":
@@ -241,6 +253,21 @@ class NativeExpressions:
             elif node.name in ("split_text", "join_text"):
                 helper = "text_split" if node.name == "split_text" else "text_join"
                 expression = f"{helper}({args[0]}, {args[1]})"
+            elif node.name == "result_context":
+                expression = f"result_context({args[0]}, {args[1]})"
+            elif node.name == "parse_csv":
+                expression = f"csv_parse({args[0]})"
+            elif node.name == "format_csv":
+                expression = f"csv_format({args[0]})"
+            elif node.name in ("path_stem", "path_suffix"):
+                expression = f"path_stem_text({args[0]}, {'true' if node.name == 'path_suffix' else 'false'})"
+            elif node.name == "path_is_absolute":
+                expression = f"path_absolute({args[0]})"
+            elif node.name == "error_info":
+                result = self.temp(kind, "dict_new('s')")
+                self.line(f"dict_put({result}, {box('string', c_string('code'))}, {box('string', args[0])});")
+                self.line(f"dict_put({result}, {box('string', c_string('message'))}, {box('string', args[1])});")
+                return result
             elif node.name == "trim":
                 expression = f"text_trim({args[0]})"
             elif node.name == "range":

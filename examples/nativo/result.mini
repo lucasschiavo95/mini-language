@@ -1,0 +1,10 @@
+fn numero(texto: string) -> Result[int, string] {
+    try {
+        let n = result_context(to_int(texto), "número")?
+        return Ok(n + 1)
+    } finally {
+        print("fim")
+    }
+}
+print(numero("41"))
+print(numero("erro"))

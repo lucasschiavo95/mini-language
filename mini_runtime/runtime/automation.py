@@ -10,6 +10,7 @@ from mini_runtime.semantics.typesystem import Variant
 
 
 SIGNATURES = {
+    "write_text_atomic": (["string", "string"], "Result[bool, string]"),
     "args": ([], "list[string]"),
     "exit": (["int"], "bool"),
     "eprint": (["string"], "bool"),
@@ -82,6 +83,10 @@ def call(name, values, context):
             return policy.glob(values[0])
         return sorted(glob.glob(values[0], recursive=True))
     try:
+        if name == "write_text_atomic":
+            from mini_runtime.runtime.atomic_files import write_atomic
+            write_atomic(checked_path if policy else values[0], values[1], restricted=bool(policy))
+            return Variant("Ok", True)
         if name == "list_dir":
             if policy:
                 from mini_runtime.runtime.scoped_directories import list_scoped

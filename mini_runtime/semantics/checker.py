@@ -14,6 +14,9 @@ class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
         self.global_scope = Scope()
         self.type_vars = set()
         self.loop_depth = 0
+        self.return_type = None
+        self.collect_errors = False
+        self.errors = []
 
     def error(self, node, message):
         token = node.token
@@ -24,6 +27,10 @@ class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
             hint = ""
             if (actual, expected) in (("int", "float"), ("float", "int")):
                 hint = f"; use to_{expected} e trate o Result"
+            elif actual == "string" and expected in ("int", "float"):
+                hint = f"; use parse_{expected} e trate o Result"
+            elif expected == "string" and actual in ("int", "float", "bool"):
+                hint = "; use to_string e trate o Result"
             self.error(node, f"esperado {expected}, recebido {actual}{hint}")
 
     def validate_type(self, node, name, variables=()):
@@ -78,3 +85,14 @@ class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
 
 def check(nodes):
     Checker().check(nodes)
+
+
+def diagnose(nodes):
+    """Collect independent statement errors where recovery is possible."""
+    checker = Checker()
+    checker.collect_errors = True
+    try:
+        checker.check(nodes)
+    except SourceError as error:
+        checker.errors.append(error)
+    return checker.errors

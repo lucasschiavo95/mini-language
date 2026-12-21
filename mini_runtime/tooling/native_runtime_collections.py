@@ -9,6 +9,13 @@ static MiniValue variant_value(MiniVariant *v, int required) {
     if (required == 3 ? v->tag != 3 : (v->tag != 1 && v->tag != 2)) fail("unwrap failed");
     return v->value;
 }
+static MiniVariant *result_context(MiniVariant *v, const char *context) {
+    if (v->tag == 2) return v;
+    if (v->tag != 3) fail("expected Result");
+    MiniValue error = {0};
+    error.s = text_add(text_add(context, ": "), v->value.s);
+    return variant_new(3, error);
+}
 struct MiniList { size_t len, cap; MiniValue *items; };
 static MiniList *list_new(size_t n) {
     MiniList *l = mini_alloc(sizeof(*l));

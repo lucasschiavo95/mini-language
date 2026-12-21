@@ -93,7 +93,25 @@ if is_ok(partes) {
 }
 ```
 
-Essas funções estão disponíveis na VM. O backend C pode rejeitá-las.
+Essas funções também são suportadas pelo backend C.
+
+## Result e propagação
+
+O operador postfixo `?` extrai o valor de um `Ok` ou retorna o mesmo
+`Err` da função atual. A função deve retornar `Result` com o mesmo tipo
+de erro. Blocos `finally` são executados durante a propagação.
+
+```mini
+fn numero(texto: string) -> Result[int, string] {
+    let n = result_context(to_int(texto), "número inválido")?
+    return Ok(n + 1)
+}
+print(numero("41"))
+```
+
+`result_context(resultado, mensagem)` acrescenta contexto a erros string.
+`error_info(codigo, mensagem)` cria um `dict[string, string]` para uso
+como erro estruturado em `Result[T, dict[string, string]]`.
 
 `now_utc` retorna uma data ISO 8601 em UTC. `date_add_days` e
 `date_diff_seconds` retornam `Result`. Datas sem fuso são interpretadas

@@ -60,6 +60,11 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto.
 
 Expressões incluem literais, nomes, chamadas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação, soma e subtração, multiplicação e divisão, negação e acesso por índice ou campo.
 
+O operador postfixo `?` tem a mesma precedência de acesso por índice e
+campo. Ele extrai um `Ok` ou retorna um `Err` da função atual.
+A função deve retornar `Result` com tipo de erro compatível.
+O retorno executa os blocos `finally` envolvidos.
+
 ## Tipos e execução
 
 Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
@@ -80,7 +85,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1, 2 e 3 e grava na versão 3.
+O runtime lê bytecode nas versões 1, 2, 3 e 4 e grava na versão 4.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

@@ -61,7 +61,12 @@ class Compiler:
             self.emit("LOAD", node.name)
         elif isinstance(node, Unary):
             self.expression(node.operand)
-            self.emit("NOT" if node.op == "not" else "NEG")
+            if node.op == "?":
+                if not self.in_function:
+                    raise SourceError("? fora de função", node.token)
+                self.emit("PROPAGATE")
+            else:
+                self.emit("NOT" if node.op == "not" else "NEG")
         elif isinstance(node, Binary) and node.op in ("and", "or"):
             self.expression(node.left)
             branch = self.emit("JUMP_IF_FALSE", None)

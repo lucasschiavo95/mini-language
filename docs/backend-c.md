@@ -13,9 +13,13 @@ O backend aceita valores escalares, strings UTF-8, listas tipadas,
 dicionários, estruturas, funções genéricas especializadas, Option, Result,
 argumentos nomeados e parte das funções externas primitivas.
 Comparações de coleções e estruturas tipadas e as funções de texto
-`starts_with`, `ends_with`, `split_text`, `join_text` e `trim` são suportadas. Parte da
+`starts_with`, `ends_with`, `split_text`, `join_text` e `trim` são suportadas.
+O operador `?`, `result_context` e `error_info` também são suportados. Parte da
 automação da VM ainda exige a VM, assim como concorrência e algumas
 operações de biblioteca.
+O backend C também suporta `parse_csv`, `format_csv`, `path_stem`,
+`path_suffix` e `path_is_absolute`. Caminhos seguem o sistema operacional
+do executável.
 As conversões `to_string`, `to_int` e `to_float` aceitam os quatro tipos
 primitivos. Conversões inválidas retornam `Err`. Para `to_int` e `to_float`,
 `bool` produz `Err`. Strings numéricas seguem a gramática decimal da VM.

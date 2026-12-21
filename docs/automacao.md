@@ -18,6 +18,8 @@ O exemplo de backup copia arquivos .txt e pula destinos existentes. Confira os c
 - glob_files(padrão) lista caminhos que correspondem ao padrão.
 - list_dir(p), make_dir(p) e copy_file(origem, destino) retornam Result.
 - read_text(p), write_text(p, texto) e try_read_text(p) trabalham com UTF-8.
+- write_text_atomic(p, texto) retorna Result[bool, string] e substitui o arquivo por renomeação no mesmo diretório. Exige permissão de escrita no destino.
+- path_suffix(p), path_stem(p) e path_is_absolute(p) examinam caminhos conforme o sistema operacional.
 - env(nome) retorna Option[string].
 - run_process(lista_de_argumentos) retorna Result[string, string]. A execução usa argumentos separados, sem shell, e tem limite de 30 segundos. Em caso de sucesso, retorna stdout. Em caso de falha, retorna a mensagem de erro.
 
@@ -32,6 +34,20 @@ Exemplo
     }
 
 copy_file pode sobrescrever um destino existente. Verifique file_exists antes de copiar quando precisar preservar o arquivo.
+
+## CSV e argumentos
+
+`parse_csv(texto)` retorna `Result[list[list[string]], string]` e aceita
+campos entre aspas. `format_csv(linhas)` produz texto CSV.
+`parse_options(args(), ["input", "output"])` aceita `--input valor` e
+`--input=valor`. Opções desconhecidas, repetidas ou sem valor retornam Err.
+As opções são opcionais e podem ser consultadas com `get`.
+`has_flag(args(), "--help")` permite tratar ajuda antes da análise.
+`options_help("programa", ["input", "output"])` gera uma linha de uso.
+
+Execute o exemplo com
+
+    python mini.py run examples/automacao/opcoes.mini -- --help
 
 ## Paralelismo
 

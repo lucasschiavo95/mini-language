@@ -35,7 +35,7 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
     from mini_runtime.runtime.limits import Budget, Limits
     owner = budget is None
     if owner:
-        budget = Budget(limits or Limits(max_steps=None if max_steps == 0 else max_steps))
+        budget = Budget(limits or Limits(max_steps=None if max_steps == 0 else max_steps), local=True)
     if state is None:
         state = {}
     globals_ = state.setdefault("globals", Environment())
@@ -46,6 +46,7 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
     task_runtime = TaskRuntime(globals_, functions, structures, externals, state.get("argv", []),
                                budget, task_depth, cancel_event)
     active_envs = {}
+    tick = budget.tick
 
     def run(code, env, depth=0, type_bindings=None):
         active_envs[depth] = env
@@ -74,7 +75,7 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
             try:
                 if cancel_event is not None and cancel_event.is_set():
                     raise ValueError("Tarefa cancelada")
-                budget.tick()
+                tick()
                 instruction = code[pc]
                 op, args = instruction[0], instruction[1:]
                 if trace is not None:
@@ -138,6 +139,14 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                     stack.append(calls.invoke(name, values, count, labels, depth, code.locations[index]))
                 elif op == "RETURN":
                     raise _ReturnSignal(stack.pop())
+                elif op == "PROPAGATE":
+                    from mini_runtime.semantics.typesystem import Variant
+                    value = stack.pop()
+                    if not isinstance(value, Variant) or value.tag not in ("Ok", "Err"):
+                        raise ValueError("? exige Result")
+                    if value.tag == "Err":
+                        raise _ReturnSignal(value)
+                    stack.append(value.value)
                 elif op == "ESCAPE":
                     raise _LoopSignal(args[0])
                 elif op == "LOOP_DISPATCH":

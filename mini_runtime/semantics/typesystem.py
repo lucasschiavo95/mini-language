@@ -170,7 +170,7 @@ def matches(value, annotation, bindings=None):
     return value_type(value) == annotation
 
 
-AUTOMATION = {"exit", "eprint", "args", "cwd", "path_name", "path_parent", "file_is_file", "env", "join_path", "file_exists", "list_dir", "glob_files",
+AUTOMATION = {"write_text_atomic", "exit", "eprint", "args", "cwd", "path_name", "path_parent", "file_is_file", "env", "join_path", "file_exists", "list_dir", "glob_files",
               "make_dir", "copy_file", "run_process"}
 
 from mini_runtime.runtime.stdlib import NAMES as SCRIPT_NAMES

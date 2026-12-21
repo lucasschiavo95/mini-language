@@ -11,7 +11,7 @@ nos três arquivos.
   nas notas da versão.
 
 O formato de bytecode tem versão independente. O runtime atual lê versões
-1, 2 e 3 e grava a versão 3. A leitura de um arquivo antigo não garante
+1, 2, 3 e 4 e grava a versão 4. A leitura de um arquivo antigo não garante
 compatibilidade com regras numéricas ou de segurança posteriores.
 Novas instruções exigem incremento da versão do formato.
 
@@ -32,6 +32,19 @@ O fluxo não publica no PyPI.
 
 Para verificar a geração localmente
 
-    python -m tools.build_release --tag v2.2.0
+    python -m tools.build_release --tag v2.3.0
 
 Os arquivos são gravados em `dist/`. Confira as somas antes de distribuir.
+
+## Verificação de consistência e desempenho
+
+    python -m tools.check_differential --cases 100 --seed 20261221
+    python -m tools.check_differential --cases 100 --native
+    python -m tools.bench_memory --repeat 3 --output memoria.json
+    python -m tools.bench_memory --repeat 3 --baseline memoria.json --max-increase 20
+
+A medição de memória registra alocações Python com `tracemalloc`. Ela não
+mede RSS nem a memória de executáveis C. Compare relatórios no mesmo ambiente.
+Para tempos, use `python -m tools.compare_benchmarks antes.json depois.json
+--max-increase 20` com relatórios gerados por `python bench.py --output`.
+Os limites são opcionais e devem considerar a variação da máquina.

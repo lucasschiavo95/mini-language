@@ -55,6 +55,7 @@ class TaskRuntime:
         result_type = substitute(fn.result_type, bindings) or "?"
         snapshot = deepcopy(self.state)
         value = deepcopy(value)
+        self.budget.share()
         return Task(result_type, lambda event: self._invoke(target, value, token, snapshot, event), self.budget)
 
     def parallel_map(self, values, token):
@@ -78,6 +79,7 @@ class TaskRuntime:
             snapshot, argument = deepcopy((self.state, item))
             return self._invoke(target, argument, token, snapshot, cancellation)
 
+        self.budget.share()
         pool = ThreadPoolExecutor(max_workers=min(self.budget.limits.max_workers, len(items)))
         try:
             futures = [pool.submit(worker, item) for item in items]

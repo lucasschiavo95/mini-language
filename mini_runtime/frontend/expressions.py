@@ -57,6 +57,8 @@ class ExpressionParser:
                 node = self.mark(Index(node, index), token)
             elif self.accept("."):
                 node = self.mark(Member(node, self.name()), token)
+            elif self.accept("?"):
+                node = self.mark(Unary("?", node), token)
             else:
                 break
         return node

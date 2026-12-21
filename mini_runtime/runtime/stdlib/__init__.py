@@ -1,7 +1,7 @@
 """Dispatch built-ins to their standard-library modules."""
-from mini_runtime.runtime.stdlib import collections, dates, logging, text
+from mini_runtime.runtime.stdlib import collections, dates, logging, text, data
 
-_MODULES = {name: module for module in (collections, dates, logging, text) for name in module.NAMES}
+_MODULES = {name: module for module in (collections, dates, logging, text, data) for name in module.NAMES}
 NAMES = set(_MODULES)
 
 

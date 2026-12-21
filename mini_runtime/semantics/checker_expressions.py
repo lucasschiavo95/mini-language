@@ -61,6 +61,12 @@ class ExpressionChecks:
             self.error(node, "índice exige string, lista ou dicionário")
         if isinstance(node, Unary):
             value = self.expression(node.operand, scope)
+            if node.op == "?":
+                base, args = split_type(value)
+                enclosing, result = split_type(self.return_type) if self.return_type else ("", [])
+                if base != "Result" or enclosing != "Result" or not compatible(args[1], result[1]):
+                    self.error(node, "? exige Result e função com o mesmo tipo de erro")
+                return args[0]
             if node.op == "not":
                 self.require(node, value, "bool")
                 return "bool"

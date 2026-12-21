@@ -42,7 +42,7 @@ def check_builtin(name, args, policy):
         raise ValueError(f"{name} exige string")
     if name in ("read_text", "try_read_text", "file_exists", "file_is_file", "list_dir"):
         return policy.path(args[0], "read")
-    elif name in ("write_text", "make_dir"):
+    elif name in ("write_text", "write_text_atomic", "make_dir"):
         return policy.path(args[0], "write")
     elif name == "copy_file":
         return policy.path(args[0], "read"), policy.path(args[1], "write")

@@ -23,7 +23,8 @@ def build(c_source, output):
             if sys.platform.startswith("linux"):
                 command.append("-ldl")
         try:
-            result = subprocess.run(command, cwd=temp, capture_output=True, text=True, timeout=60)
+            result = subprocess.run(command, cwd=temp, capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace", timeout=60)
         except subprocess.TimeoutExpired:
             raise ValueError("Tempo limite da compilação C excedido") from None
         if result.returncode:

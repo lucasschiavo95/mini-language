@@ -4,13 +4,13 @@ import time
 import unittest
 from unittest.mock import patch
 
-from mini_runtime.runtime.limits import Limits
+from mini_runtime.runtime.limits import Budget, Limits
 from mini_runtime.runtime.runtime_tasks import TaskRuntime
 
 
 class TaskCancellationTests(unittest.TestCase):
     def test_parallel_map_cancels_running_work_on_error(self):
-        budget = SimpleNamespace(limits=Limits(max_workers=2))
+        budget = Budget(Limits(max_workers=2))
         runtime = TaskRuntime(None, {"work": SimpleNamespace(params=[1])}, {}, {}, [], budget, 0, None)
         stopped = []
         started = Event()
@@ -34,7 +34,7 @@ class TaskCancellationTests(unittest.TestCase):
         self.assertTrue(all(stopped))
 
     def test_parallel_map_preserves_order(self):
-        budget = SimpleNamespace(limits=Limits(max_workers=2))
+        budget = Budget(Limits(max_workers=2))
         runtime = TaskRuntime(None, {"work": SimpleNamespace(params=[1])}, {}, {}, [], budget, 0, None)
         with patch.object(runtime, "_invoke", side_effect=lambda target, item, *args: item * 2):
             self.assertEqual(runtime.parallel_map(["work", [3, 1, 2]], None), [6, 2, 4])

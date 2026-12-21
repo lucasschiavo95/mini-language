@@ -181,7 +181,9 @@ class NativeEmitter(NativeExpressions, NativeStatements):
             scope.types.update(fn.params)
             symbols = self.globals.copy()
             symbols.update({p: (f"p_{i}", None) for i, (p, _) in enumerate(fn.params)})
+            self.checker.return_type = fn.result_type
             self.statements(fn.body, scope, symbols)
+            self.checker.return_type = None
             self.line("mini_roots = root_frame.prev;")
             self.end_roots()
             self.indent -= 1

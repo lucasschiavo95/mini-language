@@ -42,6 +42,10 @@ def verify(code, *, function=False, protected=False):
             change = 1
         elif op in ("DECLARE", "CONST", "STORE", "POP", "PRINT"):
             need, change = 1, -1
+        elif op == "PROPAGATE":
+            if not function:
+                fail(pc, "? fora de função")
+            need = 1
         elif op in UNARY:
             need = 1
         elif op in BINARY:

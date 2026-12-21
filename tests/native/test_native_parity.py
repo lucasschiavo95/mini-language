@@ -16,6 +16,38 @@ from tests.tooling.test_toolchain import output
 
 @unittest.skipUnless(any(shutil.which(c) for c in ("clang", "gcc", "cc", "cl")), "compilador C indisponível")
 class NativeParityTests(unittest.TestCase):
+    def test_csv_and_paths(self):
+        quote = lambda value: json.dumps(value, ensure_ascii=False)
+        inputs = ["", "\n", ",", '""', 'a,b\r\nc,d\n', '"a""b",c',
+                  '"a\r\nb",x', '"unterminated', '"a"x', 'a"b,c']
+        statements = []
+        for value in inputs:
+            literal = quote(value)
+            statements.append(f'print(is_ok(parse_csv({literal})))')
+            statements.append(f'if is_ok(parse_csv({literal})) {{ print(len(format_csv(unwrap(parse_csv({literal}))))) }}')
+        for path in ["", ".", "..", "...", "a..", "..foo", "1:foo", "1:/a", "a.", ".hidden", "a.tar.gz", "/a/b.txt", "a/b/",
+                     "C:\\dir\\file.txt", "//server/share/file.csv", "ação/😀.txt"]:
+            literal = quote(path)
+            statements.extend(f'print({name}({literal}))' for name in
+                              ("path_stem", "path_suffix", "path_is_absolute"))
+        self.compare("; ".join(statements))
+
+    def test_generated_differential(self):
+        from tools.check_differential import check
+        check(20261222, 50, native=True)
+
+    def test_result_propagation(self):
+        self.compare('''
+fn number(s: string) -> Result[int, string] {
+    try {
+        let n = result_context(to_int(s), "entrada")?
+        return Ok(n + 1)
+    } finally { print("fim") }
+}
+print(number("41"))
+print(number("erro"))
+print(error_info("E1", "falha")["code"])
+''')
     def compare(self, source):
         expected = output(prepare(source, ".", typed=True))
         with tempfile.TemporaryDirectory() as directory:

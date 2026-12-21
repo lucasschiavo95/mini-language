@@ -1,0 +1,25 @@
+let argv = args()
+if has_flag(argv, "--help") {
+    print(options_help("opcoes", ["input", "output"]))
+    exit(0)
+}
+let parsed = parse_options(argv, ["input", "output"])
+if not is_ok(parsed) {
+    eprint(unwrap_err(parsed))
+    exit(1)
+}
+let options = unwrap(parsed)
+if not is_some(get(options, "input")) or not is_some(get(options, "output")) {
+    eprint(options_help("opcoes", ["input", "output"]))
+    exit(1)
+}
+fn convert(input: string, output: string) -> Result[bool, string] {
+    let text = try_read_text(input)?
+    let rows = parse_csv(text)?
+    return write_text_atomic(output, format_csv(rows))
+}
+let result = convert(unwrap(get(options, "input")), unwrap(get(options, "output")))
+if not is_ok(result) {
+    eprint(unwrap_err(result))
+    exit(1)
+}

@@ -34,19 +34,30 @@ class Limits:
 
 
 class Budget:
-    def __init__(self, limits=None):
+    def __init__(self, limits=None, *, local=False):
         self.limits = limits or Limits()
         self.slots = BoundedSemaphore(self.limits.max_tasks)
         self.lock = Lock()
         self.steps = 0
+        self.max_steps = self.limits.max_steps
+        self.local = local
         self.tasks = set()
         self.closed = False
 
     def tick(self):
-        with self.lock:
-            if self.limits.max_steps is not None and self.steps >= self.limits.max_steps:
+        if self.local:
+            if self.max_steps is not None and self.steps >= self.max_steps:
                 raise ValueError("Limite de instruções atingido")
             self.steps += 1
+            return
+        with self.lock:
+            if self.max_steps is not None and self.steps >= self.max_steps:
+                raise ValueError("Limite de instruções atingido")
+            self.steps += 1
+
+    def share(self):
+        """Switch to synchronized accounting before starting worker threads."""
+        self.local = False
 
     def register(self, task):
         with self.lock:

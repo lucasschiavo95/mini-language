@@ -43,31 +43,36 @@ def location(source, token):
 
 def diagnostics(uri, source, overlays=None):
     try:
-        check(link(parse_source(source), path_for(uri).parent, overlays))
-        return []
+        from mini_runtime.semantics.checker import diagnose
+        errors = diagnose(link(parse_source(source), path_for(uri).parent, overlays))
     except (ValueError, OSError, ArithmeticError) as error:
-        message = str(error)
-        token = getattr(error, "token", None)
-        if token:
-            if token.source and Path(token.source).resolve() != path_for(uri).resolve():
-                imported = Path(token.source).resolve()
-                lines = source.splitlines()
-                line = next((i for i, text in enumerate(lines) if text.strip().startswith("import ")), 0)
-                return [{"range": {"start": {"line": line, "character": 0},
-                                   "end": {"line": line, "character": max(1, units(lines[line]) if lines else 1)}},
-                         "severity": 1, "source": "Mini", "message": message,
-                         "relatedInformation": [{"location": {"uri": imported.as_uri(),
-                             "range": lsp_range(source_text(token) or "", token)}, "message": error.message
-                             if hasattr(error, "message") else message}]}]
-            return [{"range": lsp_range(source, token), "severity": 1, "source": "Mini", "message": message}]
-        match = re.search(r"Linha (\d+), coluna (\d+)", message)
-        line, col = (int(match[1]) - 1, int(match[2]) - 1) if match else (0, 0)
-        lines = source.splitlines()
-        line = max(0, min(line, max(0, len(lines) - 1)))
-        start = units(lines[line][:col]) if lines else 0
-        return [{"range": {"start": {"line": line, "character": start},
-                           "end": {"line": line, "character": start + 1}},
-                 "severity": 1, "source": "Mini", "message": message}]
+        errors = [error]
+    return [item for error in errors for item in _diagnostic(uri, source, error)]
+
+
+def _diagnostic(uri, source, error):
+    message = str(error)
+    token = getattr(error, "token", None)
+    if token:
+        if token.source and Path(token.source).resolve() != path_for(uri).resolve():
+            imported = Path(token.source).resolve()
+            lines = source.splitlines()
+            line = next((i for i, text in enumerate(lines) if text.strip().startswith("import ")), 0)
+            return [{"range": {"start": {"line": line, "character": 0},
+                               "end": {"line": line, "character": max(1, units(lines[line]) if lines else 1)}},
+                     "severity": 1, "source": "Mini", "message": message,
+                     "relatedInformation": [{"location": {"uri": imported.as_uri(),
+                         "range": lsp_range(source_text(token) or "", token)}, "message": error.message
+                         if hasattr(error, "message") else message}]}]
+        return [{"range": lsp_range(source, token), "severity": 1, "source": "Mini", "message": message}]
+    match = re.search(r"Linha (\d+), coluna (\d+)", message)
+    line, col = (int(match[1]) - 1, int(match[2]) - 1) if match else (0, 0)
+    lines = source.splitlines()
+    line = max(0, min(line, max(0, len(lines) - 1)))
+    start = units(lines[line][:col]) if lines else 0
+    return [{"range": {"start": {"line": line, "character": start},
+                       "end": {"line": line, "character": start + 1}},
+             "severity": 1, "source": "Mini", "message": message}]
 
 
 def symbols(source):

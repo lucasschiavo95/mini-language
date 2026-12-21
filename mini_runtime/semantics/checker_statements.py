@@ -11,6 +11,18 @@ from mini_runtime.semantics.checker_scope import Scope
 
 class StatementChecks:
     def statements(self, nodes, scope, result_type=None):
+        if not self.collect_errors:
+            return self._statements(nodes, scope, result_type)
+        from mini_runtime.frontend.diagnostics import SourceError
+        returns = False
+        for node in nodes:
+            try:
+                returns = self._statements([node], scope, result_type) or returns
+            except SourceError as error:
+                self.errors.append(error)
+        return returns
+
+    def _statements(self, nodes, scope, result_type=None):
         returns = False
         for node in nodes:
             if isinstance(node, Assign):

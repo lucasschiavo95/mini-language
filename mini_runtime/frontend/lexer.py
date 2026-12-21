@@ -15,7 +15,7 @@ class Token:
 PATTERN = re.compile(
     r'(?P<STRING>"(?:\\.|[^"\\\n])*")'
     r"|(?P<NUMBER>\d+(?:\.\d+)?)|(?P<NAME>[A-Za-z_][A-Za-z_0-9]*)"
-    r"|(?P<OP>==|!=|<=|>=|[+\-*/<>=():{};,\.\[\]])"
+    r"|(?P<OP>==|!=|<=|>=|[+\-*/<>=():{};,\.\[\]?])"
     r"|(?P<NEWLINE>\n)|(?P<SPACE>[ \t\r]+)|(?P<COMMENT>\#[^\n]*)"
 )
 

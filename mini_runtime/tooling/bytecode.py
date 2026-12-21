@@ -9,8 +9,9 @@ from mini_runtime.semantics.typesystem import split_type
 from mini_runtime.tooling.bytecode_verifier import verify
 
 
-VERSION = 3
+VERSION = 4
 ARITY = {
+    "PROPAGATE": 0,
     "PUSH": 1, "LOAD": 1, "DECLARE": 2, "CONST": 2, "STORE": 2, "ENTER": 0, "LEAVE": 0,
     "DICT": 1, "EXTERN": 5, "DEF": 2, "STRUCT": 2, "FIELD": 1, "LIST": 1, "INDEX": 0, "CALL": 2, "RETURN": 0, "NEG": 0,
     "NOT": 0, "CHECK_BOOL": 0, "ADD": 0, "SUB": 0, "MUL": 0, "DIV": 0,
@@ -147,7 +148,7 @@ def load(path):
         if len(raw) > 16_000_000:
             raise ValueError("Bytecode excede o limite de 16 MB")
         data = json.loads(raw.decode("utf-8-sig"))
-        if data["format"] != "Mini" or type(data["version"]) is not int or data["version"] not in (1, 2, VERSION):
+        if data["format"] != "Mini" or type(data["version"]) is not int or data["version"] not in (1, 2, 3, VERSION):
             raise ValueError("Formato ou versão de bytecode incompatível")
         return verify(decode(data["code"]))
     except (KeyError, TypeError, IndexError, RecursionError) as error:

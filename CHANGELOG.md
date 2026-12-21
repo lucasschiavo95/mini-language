@@ -1,5 +1,15 @@
 # Alterações do Mini
 
+## 2.3.0
+
+- Adiciona escrita atômica, CSV, opções de scripts e consultas de caminhos.
+- Permite propagar erros de `Result` com `?` e adicionar contexto.
+- Exibe múltiplos erros de tipos quando a análise pode continuar.
+- Amplia o backend C e grava bytecode na versão 4.
+- Reduz a sincronização da contagem de instruções até o início de tarefas paralelas.
+- Amplia a recuperação de diagnósticos em declarações e a cobertura de segurança de arquivos.
+- Adiciona CSV e consultas de caminhos ao backend C, testes diferenciais e medição de memória.
+
 ## 2.2.0
 
 - Amplia o backend C com operações de texto, incluindo divisão e junção.
