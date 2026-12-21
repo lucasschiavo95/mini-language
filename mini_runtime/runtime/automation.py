@@ -60,7 +60,8 @@ def call(name, values, context):
     if name == "cwd":
         return str(Path.cwd())
     if name == "path_name":
-        return Path(values[0]).name
+        from mini_runtime.runtime.stdlib.data import lexical_path
+        return lexical_path(values[0]).name
     if name == "path_parent":
         return str(Path(values[0]).parent)
     if name == "file_is_file":
