@@ -15,6 +15,18 @@ from mini_runtime.tooling.repl import interact
 
 
 class ToolSessionTests(unittest.TestCase):
+    def test_debugger_next_skips_nested_calls_and_out_returns(self):
+        debugger = Debugger("a\nb\nc")
+        env = Environment()
+        with patch("builtins.input", side_effect=["n", "out", "c"]) as inputs, \
+                contextlib.redirect_stderr(io.StringIO()):
+            debugger(Token("NAME", "a", 1, 1), "LOAD", env, 0, 1, 0)
+            debugger(Token("NAME", "b", 2, 1), "LOAD", env, 1, 2, 0)
+            self.assertEqual(inputs.call_count, 1)
+            debugger(Token("NAME", "b", 2, 1), "LOAD", env, 0, 1, 1)
+            debugger(Token("NAME", "c", 3, 1), "LOAD", env, 0, 1, 2)
+        self.assertFalse(debugger.stepping)
+
     def test_debugger_manage_breakpoints(self):
         debugger = Debugger("print(1)\nprint(2)", breakpoints=(1,))
         output = io.StringIO()

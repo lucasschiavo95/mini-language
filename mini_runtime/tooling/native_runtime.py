@@ -2,8 +2,9 @@
 from mini_runtime.tooling.native_runtime_core import SOURCE as NATIVE_RUNTIME_CORE
 from mini_runtime.tooling.native_runtime_text import SOURCE as NATIVE_RUNTIME_TEXT
 from mini_runtime.tooling.native_runtime_collections import SOURCE as NATIVE_RUNTIME_COLLECTIONS
+from mini_runtime.tooling.native_runtime_conversions import SOURCE as NATIVE_RUNTIME_CONVERSIONS
 
-PRELUDE = NATIVE_RUNTIME_CORE + NATIVE_RUNTIME_TEXT + NATIVE_RUNTIME_COLLECTIONS
+PRELUDE = NATIVE_RUNTIME_CORE + NATIVE_RUNTIME_TEXT + NATIVE_RUNTIME_COLLECTIONS + NATIVE_RUNTIME_CONVERSIONS
 
 FFI_PRELUDE = r"""
 #ifdef _WIN32

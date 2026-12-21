@@ -69,9 +69,16 @@ print(unwrap_err(to_int(true)))
 print(unwrap_err(to_float(false)))
 ''')
 
-    def test_unsupported_conversion_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "não é suportado"):
-            emit_c(parse_source('print(to_int("42"))'))
+    def test_conversion_edges(self):
+        values = ["", "  +42  ", "-9223372036854775808", "9223372036854775808",
+                  "1.5", "1e3", "1e999", "nan", "１２", "\u00a0-3\u3000", ".5", "1e+"]
+        statements = []
+        for value in values:
+            literal = json.dumps(value, ensure_ascii=False)
+            statements.extend((f"print(to_int({literal}))", f"print(to_float({literal}))"))
+        for value in ("0.0", "-0.0", "1.5", "-42.0", "100000000000000000000.0", "0.00001"):
+            statements.extend((f"print(to_int({value}))", f"print(unwrap(to_string({value})))"))
+        self.compare("; ".join(statements))
 
     def test_nested_error_handlers(self):
         self.compare("""

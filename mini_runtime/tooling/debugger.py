@@ -1,13 +1,14 @@
 """Interactive line debugger for Mini programs."""
 import sys
 
-HELP = "s avançar, c continuar, vars listar, p nome consultar, b linha adicionar, d linha remover, breaks listar, h ajuda, q sair"
+HELP = "s entrar, n próxima linha, out sair da função, c continuar, vars listar, p nome consultar, b linha adicionar, d linha remover, breaks listar, h ajuda, q sair"
 
 class Debugger:
     def __init__(self, source, breakpoints=()):
         self.lines = source.splitlines()
         self.breakpoints = set(breakpoints)
         self.stepping = not self.breakpoints
+        self.step_depth = None
         self.previous = {}
 
     def __call__(self, token, op, env, depth, code_id, pc):
@@ -17,7 +18,8 @@ class Debugger:
         previous = self.previous.get(depth)
         boundary = previous is None or previous[:2] != (code_id, line) or pc <= previous[2]
         self.previous[depth] = (code_id, line, pc)
-        if not boundary or not (self.stepping or line in self.breakpoints):
+        step = self.stepping and (self.step_depth is None or depth <= self.step_depth)
+        if not boundary or not (step or line in self.breakpoints):
             return
         print(f"\nMini linha {line}, coluna {token.col}, {op}", file=sys.stderr)
         if 1 <= line <= len(self.lines):
@@ -30,9 +32,15 @@ class Debugger:
                 raise SystemExit(0) from None
             if command in ("s", "step", ""):
                 self.stepping = True
+                self.step_depth = None
+                return
+            if command in ("n", "next", "out"):
+                self.stepping = command != "out" or depth > 0
+                self.step_depth = depth - 1 if command == "out" else depth
                 return
             if command in ("c", "continue"):
                 self.stepping = False
+                self.step_depth = None
                 return
             if command in ("q", "quit"):
                 raise SystemExit(0)

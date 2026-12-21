@@ -1,5 +1,6 @@
 """Source locations shared by the CLI and language server."""
 from pathlib import Path
+import unicodedata
 
 
 class SourceError(ValueError):
@@ -25,13 +26,18 @@ def render(error, source=None):
     text = source_text(token, source)
     if not token or text is None:
         return str(error)
-    lines = text.splitlines()
+    lines = text.split("\n")
     if not 1 <= token.line <= len(lines):
         return str(error)
-    line = lines[token.line - 1]
+    line = lines[token.line - 1].rstrip("\r")
     start = max(0, token.col - 1)
-    width = max(1, min(len(token.value), len(line) - start))
-    padding = "".join("\t" if c == "\t" else " " for c in line[:start])
+    def width_of(char):
+        if unicodedata.combining(char):
+            return 0
+        return 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+
+    width = max(1, sum(width_of(c) for c in line[start:start + len(token.value)]))
+    padding = "".join("\t" if c == "\t" else " " * width_of(c) for c in line[:start])
     return f"{error}\n  {line}\n  {padding}{'^' * width}"
 
 

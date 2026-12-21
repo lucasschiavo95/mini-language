@@ -1,4 +1,5 @@
 import json
+import random
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,24 @@ from mini_runtime.tooling.runner import prepare
 
 
 class AdversarialTests(unittest.TestCase):
+    def test_generated_invalid_control_flow(self):
+        rng = random.Random(20261222)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "generated.mbc"
+            for _ in range(100):
+                instructions = rng.choice((
+                    [["JUMP", -rng.randint(1, 100)]],
+                    [["PUSH", True], ["JUMP_IF_FALSE", rng.randint(4, 100)]],
+                    [["UNWIND", rng.randint(1, 100)]],
+                    [["POP"]],
+                ))
+                path.write_text(json.dumps({
+                    "format": "Mini", "version": 3,
+                    "code": {"instructions": instructions, "locations": [None] * len(instructions)},
+                }), encoding="utf-8")
+                with self.subTest(instructions=instructions), self.assertRaises(ValueError):
+                    load(path)
+
     def test_invalid_bytecode_is_rejected(self):
         cases = [
             [["PUSH", 1], ["JUMP", -1]],

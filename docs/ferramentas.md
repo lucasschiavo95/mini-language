@@ -24,6 +24,7 @@ listar variáveis, `p nome` para consultar e `q` para sair. O depurador
 do terminal acompanha a VM principal. O adaptador DAP integra o editor.
 Use `b linha` para adicionar um ponto de parada, `d linha` para removê-lo,
 `breaks` para listar os pontos e `h` para consultar os comandos.
+Use `n` para avançar sem entrar em funções e `out` para sair da função atual.
 
 ## Compilação incremental
 
@@ -94,3 +95,6 @@ Para cargas maiores da VM, use `python -m tools.bench_vm --repeat 5`.
 Esse benchmark descarta uma execução de aquecimento por padrão. Use
 `--warmup 2` para ajustar a quantidade. O relatório inclui a mediana e o
 percentil 95 do tempo de execução. Compare relatórios com o mesmo aquecimento.
+Para localizar custos da VM, execute
+`python -m cProfile -s cumulative -m tools.bench_vm --repeat 1 --warmup 0`.
+O perfil inclui o custo das importações e da instrumentação.

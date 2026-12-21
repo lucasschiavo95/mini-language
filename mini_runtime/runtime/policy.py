@@ -4,7 +4,14 @@ from pathlib import Path
 from mini_runtime.runtime.policy_access import AccessPermissions
 from mini_runtime.runtime.policy_config import load_policy_values
 from mini_runtime.runtime.policy_files import FilePermissions
-from mini_runtime.runtime.policy_network import NetworkPermissions, CheckedRedirect, open_url
+from mini_runtime.runtime.policy_network import NetworkPermissions, open_url
+
+
+def __getattr__(name):
+    if name == "CheckedRedirect":
+        from mini_runtime.runtime.policy_http import CheckedRedirect
+        return CheckedRedirect
+    raise AttributeError(name)
 
 
 @dataclass(frozen=True)

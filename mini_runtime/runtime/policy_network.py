@@ -1,5 +1,4 @@
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, build_opener
 
 
 class NetworkPermissions:
@@ -10,18 +9,13 @@ class NetworkPermissions:
             raise ValueError("Permissão de rede negada")
 
 
-class CheckedRedirect(HTTPRedirectHandler):
-    def __init__(self, policy):
-        self.policy = policy
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        self.policy.url(newurl)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
 def open_url(url, policy=None, timeout=5):
-    from urllib.request import urlopen
-    if not policy:
-        return urlopen(url, timeout=timeout)
-    policy.url(url)
-    return build_opener(CheckedRedirect(policy)).open(url, timeout=min(timeout, policy.timeout))
+    from mini_runtime.runtime.policy_http import open_url as request
+    return request(url, policy, timeout)
+
+
+def __getattr__(name):
+    if name == "CheckedRedirect":
+        from mini_runtime.runtime.policy_http import CheckedRedirect
+        return CheckedRedirect
+    raise AttributeError(name)

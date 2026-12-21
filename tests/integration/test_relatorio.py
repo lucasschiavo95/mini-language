@@ -9,6 +9,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ReportIntegrationTests(unittest.TestCase):
+    def test_empty_and_unicode_reports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, target, policy = root / "entrada.txt", root / "saida.txt", root / "policy.json"
+            policy.write_text(json.dumps({"read": [str(source)], "write": [str(target)]}), encoding="utf-8")
+            for content, expected in (("  \n", ""), ("  João,á  \r\n\n李,20\n", "João | á\n李 | 20")):
+                with self.subTest(content=content):
+                    source.write_text(content, encoding="utf-8")
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "mini.py"), "--policy", str(policy), "run",
+                         str(ROOT / "examples/integracao/relatorio.mini"), "--", str(source), str(target)],
+                        capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(target.read_text(encoding="utf-8"), expected)
+
     def test_report_with_scoped_permissions(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

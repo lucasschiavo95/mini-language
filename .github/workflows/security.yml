@@ -9,13 +9,14 @@ jobs:
   fuzz-and-spec:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -m pip install ".[signatures]"
       - run: python -m unittest tests.security.test_capabilities
       - run: python -m unittest tests.security.test_generated_paths tests.security.test_collection_rollback
+      - run: python -m unittest tests.security.test_task_cancellation
       - run: python -m unittest tests.security.test_bytecode_adversarial tests.tooling.test_compatibility
       - run: python -m tools.check_spec
       - run: python -m tools.fuzz --cases 20000 --seed 20261217

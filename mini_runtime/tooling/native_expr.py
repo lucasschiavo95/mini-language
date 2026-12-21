@@ -193,8 +193,9 @@ class NativeExpressions:
                 expression = f"new_{node.name}({', '.join(args)})"
             elif node.name in ("to_string", "to_int", "to_float"):
                 source, value = arg_types[0], args[0]
-                if node.name == "to_string" and source in ("int", "bool", "string"):
+                if node.name == "to_string" and source in ("int", "float", "bool", "string"):
                     converted = {"int": f"integer_text({value})",
+                                 "float": f"float_text({value})",
                                  "bool": f'({value} ? "true" : "false")', "string": value}[source]
                     expression = f"variant_new(2, {box('string', converted)})"
                 elif node.name in ("to_int", "to_float") and source == "bool":
@@ -202,8 +203,13 @@ class NativeExpressions:
                     expression = f"variant_new(3, {box('string', c_string(message))})"
                 elif node.name == "to_int" and source == "int":
                     expression = f"variant_new(2, {box('int', value)})"
+                elif node.name == "to_int" and source in ("string", "float"):
+                    helper = "text_to_int" if source == "string" else "float_to_int"
+                    expression = f"{helper}({value})"
                 elif node.name == "to_float" and source in ("int", "float"):
                     expression = f"variant_new(2, {box('float', f'(double){value}')})"
+                elif node.name == "to_float" and source == "string":
+                    expression = f"text_to_float({value})"
                 else:
                     raise ValueError(f"{node.name} de {source} não é suportado no backend C")
             elif node.name in ("freeze", "thaw"):

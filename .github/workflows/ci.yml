@@ -10,8 +10,8 @@ jobs:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -m unittest -v tests.security.test_secure_files tests.security.test_scoped_directories tests.security.test_process_tree
@@ -20,8 +20,8 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -m pip install "coverage>=7.10,<8"
@@ -30,7 +30,7 @@ jobs:
       - run: python -m coverage report
       - run: mkdir -p reports/coverage
       - run: python -m coverage json -o reports/coverage/coverage.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: mini-coverage
           path: reports/coverage/coverage.json
@@ -42,8 +42,8 @@ jobs:
         python: ["3.10", "3.11", "3.12", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: python ci_verify.py
@@ -55,7 +55,7 @@ jobs:
       - run: python -m tools.fuzz_semantics --cases 200 --seed 20261220
       - run: python bench.py --repeat 1
       - run: python -m tools.bench_vm --repeat 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: mini-report-${{ matrix.os }}-py${{ matrix.python }}
@@ -64,8 +64,8 @@ jobs:
   linux-sandbox:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: docker build -f Dockerfile.sandbox -t mini-sandbox:2.0 .

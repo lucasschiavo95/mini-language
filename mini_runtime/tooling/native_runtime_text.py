@@ -73,9 +73,9 @@ static const char *text_copy(const char *source) {
     return copy;
 }
 static double root(double a) { if (a < 0) fail("negative square root"); return sqrt(a); }
-static void print_float_inline(double value) {
-    if (isnan(value)) { fputs("nan", stdout); return; }
-    if (isinf(value)) { fputs(value < 0 ? "-inf" : "inf", stdout); return; }
+static void format_float(double value, char out[64]) {
+    if (isnan(value)) { strcpy(out, "nan"); return; }
+    if (isinf(value)) { strcpy(out, value < 0 ? "-inf" : "inf"); return; }
     char scientific[64], digits[32];
     double magnitude = fabs(value);
     for (int precision = 0; precision <= 16; ++precision) {
@@ -88,23 +88,31 @@ static void print_float_inline(double value) {
     for (char *p = scientific; p < exponent; ++p)
         if (*p != '.') digits[count++] = *p;
     digits[count] = 0;
-    if (signbit(value)) putchar('-');
+    char *cursor = out;
+    if (signbit(value)) *cursor++ = '-';
     if (power < -4 || power >= 16) {
-        putchar(digits[0]);
-        if (count > 1) { putchar('.'); fputs(digits + 1, stdout); }
-        printf("e%+03d", power);
+        *cursor++ = digits[0];
+        if (count > 1) { *cursor++ = '.'; memcpy(cursor, digits + 1, count - 1); cursor += count - 1; }
+        snprintf(cursor, 64 - (size_t)(cursor - out), "e%+03d", power);
     } else if (power < 0) {
-        fputs("0.", stdout);
-        for (int i = -1; i > power; --i) putchar('0');
-        fputs(digits, stdout);
+        *cursor++ = '0'; *cursor++ = '.';
+        for (int i = -1; i > power; --i) *cursor++ = '0';
+        strcpy(cursor, digits);
     } else if (power + 1 >= count) {
-        fputs(digits, stdout);
-        for (int i = count; i < power + 1; ++i) putchar('0');
-        fputs(".0", stdout);
+        memcpy(cursor, digits, count); cursor += count;
+        for (int i = count; i < power + 1; ++i) *cursor++ = '0';
+        strcpy(cursor, ".0");
     } else {
-        fwrite(digits, 1, power + 1, stdout);
-        putchar('.'); fputs(digits + power + 1, stdout);
+        memcpy(cursor, digits, power + 1); cursor += power + 1;
+        *cursor++ = '.'; strcpy(cursor, digits + power + 1);
     }
+}
+static const char *float_text(double value) {
+    char buffer[64]; format_float(value, buffer);
+    return text_piece(buffer, strlen(buffer));
+}
+static void print_float_inline(double value) {
+    char buffer[64]; format_float(value, buffer); fputs(buffer, stdout);
 }
 static void print_float(double value) { print_float_inline(value); putchar('\n'); }
 static void print_repr_text(const char *s) {
