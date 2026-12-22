@@ -1,7 +1,8 @@
 """Dispatch Mini calls while preserving the VM's shared execution state."""
+from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.runtime.runtime_tasks import task_action
-from mini_runtime.runtime.runtime_values import Environment, check_type, validate_append, validate_collection_update
-from mini_runtime.semantics.typesystem import BUILTINS, Record, bind_type, builtin_call, substitute, value_type
+from mini_runtime.runtime.runtime_values import Environment, check_type, validate_update
+from mini_runtime.semantics.typesystem import BUILTINS, Record, bind_type, builtin_call, complete_bindings, substitute, value_type
 
 
 class CallDispatcher:
@@ -16,9 +17,9 @@ class CallDispatcher:
         self.run = run
         self.active_envs = active_envs
 
-    def invoke(self, name, values, count, labels, depth, token):
+    def invoke(self, name, values, labels, depth, token):
+        count = len(values)
         if labels is not None:
-            from mini_runtime.frontend.callargs import argument_order
             if name in self.functions:
                 params = self.functions[name].params
             elif name in self.externals:
@@ -39,11 +40,8 @@ class CallDispatcher:
                 raise ValueError("Limite de tamanho de coleção atingido")
             values[0].append(values[1])
             try:
-                if type(values[1]) in (int, float, bool, str):
-                    validate_append(self.active_envs.values(), values[0], values[1])
-                else:
-                    validate_collection_update(self.active_envs.values(), values[0], values[1])
-            except ValueError:
+                validate_update(self.active_envs.values(), values[0], values[1])
+            except (ValueError, RecursionError):
                 values[0].pop()
                 raise
             return True
@@ -76,8 +74,7 @@ class CallDispatcher:
         for (_, annotation), value in zip(function.params, values):
             if annotation and not bind_type(value_type(value), annotation, function.type_params, bindings):
                 raise ValueError(f"Argumento exige {substitute(annotation, bindings)}, recebeu {value_type(value)}")
-        for variable in function.type_params:
-            bindings.setdefault(variable, "?")
+        complete_bindings(function.type_params, bindings)
         local = Environment(self.globals)
         for (param, annotation), value in zip(function.params, values):
             local.declare(param, value, substitute(annotation, bindings))

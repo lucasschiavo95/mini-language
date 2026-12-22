@@ -1,6 +1,14 @@
-from mini_runtime.runtime.tasks import Task
+"""Types shared by the checker, the VM and the native backend."""
 import json
 from dataclasses import dataclass
+from functools import lru_cache
+
+from mini_runtime.runtime.frozen import Frozen, thaw
+from mini_runtime.runtime.stdlib import NAMES as SCRIPT_NAMES
+from mini_runtime.runtime.tasks import Task
+
+PRIMITIVES = {"int": int, "float": float, "bool": bool, "string": str}
+PRIMITIVE_NAMES = {kind: name for name, kind in PRIMITIVES.items()}
 
 
 @dataclass(frozen=True)
@@ -35,10 +43,11 @@ def generic(name, *args):
     return f"{name}[{', '.join(args)}]"
 
 
+@lru_cache(maxsize=4096)
 def split_type(name):
-    """Return the outer type name and its arguments."""
+    """Return the outer type name and a tuple with its arguments."""
     if "[" not in name or not name.endswith("]"):
-        return name, []
+        return name, ()
     base, rest = name.split("[", 1)
     parts, start, depth = [], 0, 0
     text = rest[:-1]
@@ -51,7 +60,7 @@ def split_type(name):
             parts.append(text[start:i].strip())
             start = i + 1
     parts.append(text[start:].strip())
-    return base, parts
+    return base, tuple(parts)
 
 
 def list_type(inner):
@@ -59,7 +68,8 @@ def list_type(inner):
 
 
 def is_list(name):
-    return split_type(name)[0] == "list" and len(split_type(name)[1]) == 1
+    base, args = split_type(name)
+    return base == "list" and len(args) == 1
 
 
 def element_type(name):
@@ -104,12 +114,11 @@ def merge_types(left, right):
 
 
 def value_type(value):
-    from mini_runtime.runtime.frozen import Frozen
+    primitive = PRIMITIVE_NAMES.get(type(value))
+    if primitive is not None:
+        return primitive
     if isinstance(value, Frozen):
         return generic("Frozen", value.type_name)
-    primitives = {int: "int", float: "float", bool: "bool", str: "string"}
-    if type(value) in primitives:
-        return primitives[type(value)]
     if isinstance(value, Task):
         return generic("Task", value.result_type)
     if isinstance(value, JsonValue):
@@ -131,32 +140,32 @@ def value_type(value):
     return "?"
 
 
+def all_match(values, annotation, bindings):
+    primitive = PRIMITIVES.get(annotation)
+    if primitive is not None:
+        return {primitive}.issuperset(map(type, values))
+    return all(matches(value, annotation, bindings) for value in values)
+
+
 def matches(value, annotation, bindings=None):
     if annotation is None or annotation == "?":
         return True
-    if annotation == "int":
-        return type(value) is int
-    if annotation == "float":
-        return type(value) is float
-    if annotation == "bool":
-        return type(value) is bool
-    if annotation == "string":
-        return type(value) is str
+    primitive = PRIMITIVES.get(annotation)
+    if primitive is not None:
+        return type(value) is primitive
     bindings = bindings if bindings is not None else {}
     base, args = split_type(annotation)
     if base == "Frozen" and len(args) == 1:
-        from mini_runtime.runtime.frozen import Frozen, thaw
         return isinstance(value, Frozen) and matches(thaw(value), args[0], bindings)
     if annotation in bindings:
         return compatible(value_type(value), bindings[annotation])
     if base == "Task" and len(args) == 1:
         return isinstance(value, Task) and compatible(value.result_type, args[0])
     if base == "list" and len(args) == 1:
-        return type(value) is list and all(matches(x, args[0], bindings) for x in value)
+        return type(value) is list and all_match(value, args[0], bindings)
     if base == "dict" and len(args) == 2:
-        return type(value) is dict and all(
-            matches(k, args[0], bindings) and matches(v, args[1], bindings) for k, v in value.items()
-        )
+        return (type(value) is dict and all_match(value, args[0], bindings)
+                and all_match(value.values(), args[1], bindings))
     if base == "Option" and len(args) == 1:
         return isinstance(value, Variant) and value.tag in ("Some", "Nothing") and (
             value.tag == "Nothing" or matches(value.value, args[0], bindings))
@@ -172,8 +181,6 @@ def matches(value, annotation, bindings=None):
 
 AUTOMATION = {"write_text_atomic", "exit", "eprint", "args", "cwd", "path_name", "path_parent", "file_is_file", "env", "join_path", "file_exists", "list_dir", "glob_files",
               "make_dir", "copy_file", "run_process"}
-
-from mini_runtime.runtime.stdlib import NAMES as SCRIPT_NAMES
 
 BUILTINS = {*AUTOMATION, *SCRIPT_NAMES,
     "len", "sqrt", "abs", "Some", "Nothing", "Ok", "Err", "is_some", "is_ok",
@@ -226,9 +233,11 @@ def bind_type(actual, expected, variables, bindings):
     return compatible(actual, expected)
 
 
-
-
-
+def complete_bindings(variables, bindings):
+    """Mark the type parameters that no argument determined as unknown."""
+    for variable in variables:
+        bindings.setdefault(variable, "?")
+    return bindings
 
 
 def reject_constant(value):

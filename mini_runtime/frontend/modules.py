@@ -5,7 +5,7 @@ from pathlib import Path
 
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.parser import Call, Function, Import
+from mini_runtime.frontend.parser import Call, Function, Import, Literal
 from mini_runtime.semantics.typesystem import BUILTINS
 
 
@@ -21,6 +21,11 @@ class Linker:
 
     def rewrite(self, value, names, prefix=""):
         if isinstance(value, Call):
+            if value.name in ("spawn", "parallel_map") and value.args and isinstance(value.args[0], Literal):
+                # These built-ins receive the function name as a literal string.
+                target = value.args[0]
+                if type(target.value) is str:
+                    target.value = names.get(target.value, prefix + target.value)
             value.name = names.get(value.name, value.name if value.name in BUILTINS else prefix + value.name)
         if isinstance(value, (list, tuple)):
             for item in value:

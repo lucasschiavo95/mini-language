@@ -1,56 +1,43 @@
 """Runtime environments and type-safe collection mutations."""
-from mini_runtime.semantics.typesystem import Record, matches, value_type
+from functools import lru_cache
+from itertools import islice
+
+from mini_runtime.runtime.numeric import check_number
+from mini_runtime.semantics.typesystem import Record, Variant, matches, split_type, value_type
+
+SCALARS = frozenset((int, float, bool, str))
+SCALAR_NAMES = frozenset(("int", "float", "bool", "string"))
+
+
+def only_scalars(values):
+    """Tell whether no element can hold a collection, without a Python-level loop."""
+    return SCALARS.issuperset(map(type, values))
 
 
 def check_type(name, value, annotation):
-    from mini_runtime.runtime.numeric import check_number
     check_number(value)
     if annotation and not matches(value, annotation):
         raise ValueError(f"'{name}' exige {annotation}, recebeu {value_type(value)}")
 
 
-def validate_mutation(environments):
-    # Check the whole live object graph, including caller frames and aliases.
-    visited, visiting, scopes = set(), set(), set()
-
-    def visit(value):
-        if type(value) not in (list, dict) and not isinstance(value, (Record,)):
-            from mini_runtime.semantics.typesystem import Variant
-            if not isinstance(value, Variant):
-                return
-        identity = id(value)
-        if identity in visiting:
-            raise ValueError("Coleções cíclicas não são permitidas")
-        if identity in visited:
-            return
-        visiting.add(identity)
-        if isinstance(value, Record):
-            children = value.values.values()
-        elif type(value) is dict:
-            children = value.values()
-        elif type(value) is list:
-            children = value
-        else:
-            children = (value.value,)
-        for child in children:
-            visit(child)
-        if isinstance(value, Record) and value.field_types:
-            for name, annotation in value.field_types.items():
-                check_type(name, value.values[name], annotation)
-        visiting.remove(identity)
-        visited.add(identity)
-
-    for env in environments:
-        while env is not None and id(env) not in scopes:
-            scopes.add(id(env))
-            for value in env.values.values():
-                visit(value)
-            for name, annotation in env.types.items():
-                check_type(name, env.values[name], annotation)
-            env = env.parent
-
-
 _NO_KEY = object()
+
+
+@lru_cache(maxsize=1024)
+def collection_places(annotation, kind):
+    """Return the element types of each nested list or dict, or None if unknown."""
+    if annotation in SCALAR_NAMES:
+        return ()
+    base, args = split_type(annotation)
+    if (base, len(args)) not in (("list", 1), ("dict", 2), ("Option", 1), ("Result", 2)):
+        return None
+    places = [args] if base == kind.__name__ else []
+    for inner in args:
+        nested = collection_places(inner, kind)
+        if nested is None:
+            return None
+        places.extend(nested)
+    return tuple(places)
 
 
 def validate_scalar_update(environments, target, item, key=_NO_KEY):
@@ -60,11 +47,29 @@ def validate_scalar_update(environments, target, item, key=_NO_KEY):
     its changed element is sufficient, so the rest of that collection is
     not traversed.
     """
-    from mini_runtime.semantics.typesystem import Variant, split_type
-    seen, scopes = set(), set()
+    seen, scopes, accepted = set(), set(), {}
+    entries = target.values() if type(target) is dict else target
+    older = [entry for entry in islice(entries, 2) if entry is not item]
+
+    def accepts(annotation):
+        """Tell whether no place in the annotation could hold a target broken by the item.
+
+        Either the item suits the place, or an older element shows that the
+        target was never there, since every place was valid before the change.
+        """
+        if annotation not in accepted:
+            places = collection_places(annotation, type(target))
+            accepted[annotation] = places is not None and all(
+                fits(place) or (older and not matches(older[0], place[-1])) for place in places)
+        return accepted[annotation]
+
+    def fits(place):
+        return matches(item, place[-1]) and (key is _NO_KEY or matches(key, place[0]))
 
     def visit(value, annotation=None):
-        if type(value) in (int, float, bool, str) or value is None:
+        if type(value) in SCALARS or value is None:
+            return
+        if annotation and accepts(annotation):
             return
         if value is target:
             if annotation:
@@ -83,10 +88,14 @@ def validate_scalar_update(environments, target, item, key=_NO_KEY):
         base, args = split_type(annotation) if annotation else ("", [])
         if type(value) is list:
             inner = args[0] if base == "list" and len(args) == 1 else None
+            if inner in SCALAR_NAMES or only_scalars(value):
+                return
             for child in value:
                 visit(child, inner)
         elif type(value) is dict:
             inner = args[1] if base == "dict" and len(args) == 2 else None
+            if inner in SCALAR_NAMES or only_scalars(value.values()):
+                return
             for child in value.values():
                 visit(child, inner)
         elif isinstance(value, Record):
@@ -108,43 +117,45 @@ def validate_scalar_update(environments, target, item, key=_NO_KEY):
             env = env.parent
 
 
-def validate_append(environments, target, item):
-    validate_scalar_update(environments, target, item)
-
-
-def validate_collection_update(environments, target, item, key=_NO_KEY):
-    """Validate the inserted graph and constraints on aliases of the target."""
-    from mini_runtime.semantics.typesystem import Variant
+def validate_acyclic(target, item):
+    """Reject an item that contains its target or a cycle, checking its records."""
     visiting, visited = set(), set()
 
     def visit(value):
         if value is target:
             raise ValueError("Coleções cíclicas não são permitidas")
-        if type(value) not in (list, dict) and not isinstance(value, (Record, Variant)):
+        kind = type(value)
+        if kind is list:
+            children = value
+        elif kind is dict:
+            children = value.values()
+        elif kind is Record:
+            children = value.values.values()
+        elif kind is Variant:
+            children = (value.value,)
+        else:
             return
         ident = id(value)
         if ident in visiting:
             raise ValueError("Coleções cíclicas não são permitidas")
-        if ident in visited:
+        if ident in visited or (kind in (list, dict) and only_scalars(children)):
             return
         visiting.add(ident)
-        if type(value) is list:
-            children = value
-        elif type(value) is dict:
-            children = value.values()
-        elif isinstance(value, Record):
-            children = value.values.values()
-        else:
-            children = (value.value,)
         for child in children:
             visit(child)
-        if isinstance(value, Record):
+        if kind is Record:
             for name, annotation in (value.field_types or {}).items():
                 check_type(name, value.values[name], annotation)
         visiting.remove(ident)
         visited.add(ident)
 
     visit(item)
+
+
+def validate_update(environments, target, item, key=_NO_KEY):
+    """Validate an item just stored in a live collection."""
+    if type(item) not in SCALARS:
+        validate_acyclic(target, item)
     validate_scalar_update(environments, target, item, key)
 
 
@@ -162,15 +173,18 @@ class Environment:
         self.constants = set()
 
     def owner(self, name):
-        if name in self.values:
-            return self
-        return self.parent.owner(name) if self.parent else None
+        env = self
+        while env is not None and name not in env.values:
+            env = env.parent
+        return env
 
     def load(self, name):
-        owner = self.owner(name)
-        if owner is None:
-            raise ValueError(f"Variável não definida: {name}")
-        return owner.values[name]
+        env = self
+        while env is not None:
+            if name in env.values:
+                return env.values[name]
+            env = env.parent
+        raise ValueError(f"Variável não definida: {name}")
 
     def declare(self, name, value, annotation, constant=False):
         if name in self.values:

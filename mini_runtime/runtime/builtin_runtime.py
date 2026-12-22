@@ -43,6 +43,8 @@ def builtin_call(name, args, context=None):
             raise ValueError("json_parse exige string")
         try:
             return Variant("Ok", JsonValue(json.loads(value, parse_constant=reject_constant)))
+        except RecursionError:
+            return Variant("Err", "JSON excede a profundidade máxima")
         except ValueError as error:
             return Variant("Err", str(error))
     if name == "json_stringify":

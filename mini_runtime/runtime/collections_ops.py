@@ -1,11 +1,14 @@
 """Collection bytecode instructions."""
-from mini_runtime.runtime.runtime_values import validate_collection_update, validate_scalar_update
+from mini_runtime.runtime.frozen import Frozen
+from mini_runtime.runtime.runtime_values import validate_update
 from mini_runtime.semantics.typesystem import Record
 
 COLLECTION_OPS = {"SET_INDEX", "FIELD", "DICT", "LIST", "INDEX"}
 
 
-def execute_collection(op, args, stack, environments):
+def execute_collection(op, args, stack, environments, max_items=1_000_000):
+    if op in ("LIST", "DICT") and args[0] > max_items:
+        raise ValueError("Limite de tamanho de coleção atingido")
     if op == "SET_INDEX":
         value, position, container = stack.pop(), stack.pop(), stack.pop()
         if type(container) is list:
@@ -14,11 +17,8 @@ def execute_collection(op, args, stack, environments):
             old = container[position]
             container[position] = value
             try:
-                if type(value) in (int, float, bool, str):
-                    validate_scalar_update(environments, container, value)
-                else:
-                    validate_collection_update(environments, container, value)
-            except ValueError:
+                validate_update(environments, container, value)
+            except (ValueError, RecursionError):
                 container[position] = old
                 raise
         elif type(container) is dict:
@@ -27,14 +27,13 @@ def execute_collection(op, args, stack, environments):
             ):
                 raise ValueError("Tipo de chave inválido")
             exists = position in container
+            if not exists and len(container) >= max_items:
+                raise ValueError("Limite de tamanho de coleção atingido")
             old = container.get(position)
             container[position] = value
             try:
-                if type(value) in (int, float, bool, str):
-                    validate_scalar_update(environments, container, value, position)
-                else:
-                    validate_collection_update(environments, container, value, position)
-            except ValueError:
+                validate_update(environments, container, value, position)
+            except (ValueError, RecursionError):
                 if exists:
                     container[position] = old
                 else:
@@ -69,7 +68,6 @@ def execute_collection(op, args, stack, environments):
         stack.append(values)
     elif op == "INDEX":
         position, value = stack.pop(), stack.pop()
-        from mini_runtime.runtime.frozen import Frozen
         if isinstance(value, Frozen):
             stack.append(value.get(position))
             return
