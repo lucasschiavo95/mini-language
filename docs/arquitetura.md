@@ -75,7 +75,7 @@ Efeitos externos continuam compartilhados com o sistema operacional.
 
 `mini.py` inicia a CLI a partir do código e equivale ao comando instalado
 `mini` e a `python -m mini_runtime`. `main.py` mantém a interface por opções,
-usada pelo backend C e pelo modo dinâmico. As ferramentas de desenvolvimento
+usada pelo modo dinâmico. As ferramentas de desenvolvimento
 são executadas com `python -m tools.NOME`.
 
 ## Verificação e editor

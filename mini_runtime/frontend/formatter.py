@@ -4,10 +4,12 @@ from mini_runtime.frontend.lexer import tokenize
 
 
 def format_source(source):
+    """Indent a program by its blocks and keep the line ending of its first line."""
     parse_source(source)
+    ending = "\r\n" if source.partition("\n")[0].endswith("\r") else "\n"
     depth = 0
     lines = []
-    for line in source.splitlines():
+    for line in source.split("\n"):
         text = line.strip()
         if not text:
             if lines and lines[-1]:
@@ -21,4 +23,4 @@ def format_source(source):
             closing += 1
         lines.append("    " * max(0, depth - closing) + text)
         depth += tokens.count("{") - tokens.count("}")
-    return "\n".join(lines).rstrip() + "\n"
+    return ending.join(lines).rstrip() + ending

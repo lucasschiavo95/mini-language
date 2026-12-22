@@ -27,6 +27,14 @@ class DiagnosticTests(unittest.TestCase):
         error = SourceError("erro", Token("NAME", "x", 1, 3))
         self.assertTrue(render(error, "界 x").endswith("\n     ^"))
 
+    def test_long_lines_are_cut_around_the_error(self):
+        line = "a" * 500 + "ERRO" + "b" * 500
+        for column, value in ((501, "ERRO"), (1, "aaaa"), (1001, "bbbb")):
+            with self.subTest(column=column):
+                _, text, caret = render(SourceError("erro", Token("NAME", value, 1, column)), line).split("\n")
+                self.assertLess(len(text), 130)
+                self.assertEqual(text[caret.index("^"):caret.rindex("^") + 1], value)
+
     def test_eof_after_newline_shows_empty_line(self):
         error = SourceError("fim inesperado", Token("EOF", "", 2, 1))
         self.assertTrue(render(error, "let x =\n").endswith("\n  \n  ^"))

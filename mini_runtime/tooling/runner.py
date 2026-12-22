@@ -51,6 +51,10 @@ def same_file(first, second):
         return False
 
 
+def is_bytecode(path):
+    return Path(path).suffix.lower() == ".mbc"
+
+
 @dataclass
 class Job:
     """One request to compile, check or run a program."""
@@ -69,7 +73,7 @@ class Job:
 
     @property
     def bytecode(self):
-        return bool(self.file) and Path(self.file).suffix.lower() == ".mbc"
+        return bool(self.file) and is_bytecode(self.file)
 
     def conflict(self):
         """Return why the options cannot be used together, or None."""
@@ -91,6 +95,8 @@ class Job:
         target = self.output or self.emit_c or self.native
         if self.file and target and same_file(self.file, target):
             return "A saída substituiria o código fonte; escolha outro arquivo"
+        if self.output and not is_bytecode(self.output):
+            return "Salve o bytecode em um arquivo .mbc"
         return None
 
 
@@ -108,7 +114,7 @@ def run_job(job, limits):
             source = read_source(job.file) if job.file else job.code
             directory = Path(job.file).resolve().parent if job.file else Path.cwd()
             if job.emit_c or job.native:
-                return generate_native(job, source, directory)
+                return generate_native(job, source, directory, limits)
             if job.check:
                 return report_types(source, directory)
             code = prepare(source, directory, typed=job.typed, optimize=job.optimize, cache_dir=job.cache_dir)
@@ -125,12 +131,26 @@ def run_job(job, limits):
         return fail(error, source)
 
 
+def describe(error, source=None):
+    """Explain an error, without the operating system's wording for the common file errors."""
+    if isinstance(error, OSError) and error.filename is not None:
+        if isinstance(error, FileNotFoundError):
+            return f"Arquivo ou diretório não encontrado: {error.filename}"
+        if isinstance(error, IsADirectoryError) or os.path.isdir(error.filename):
+            return f"Informe um arquivo, não um diretório: {error.filename}"
+        if isinstance(error, PermissionError):
+            return f"O sistema negou o acesso a {error.filename}"
+    return render(error, source)
+
+
 def fail(error, source=None):
-    print(f"Erro: {render(error, source)}", file=sys.stderr)
+    print(f"Erro: {describe(error, source)}", file=sys.stderr)
     return 1
 
 
-def generate_native(job, source, directory):
+def generate_native(job, source, directory, limits):
+    if limits.policy is not None:
+        raise ValueError("O código C não aplica as permissões da VM; use --unsafe, sem --policy")
     from mini_runtime.native.generator import build, emit_c
     nodes = link(parse_source(source), directory)
     if job.optimize:
@@ -201,9 +221,6 @@ def main(argv=None):
         cli.error(conflict)
     try:
         limits = limits_from_args(args)
-        if (args.emit_c or args.native) and not args.unsafe:
-            raise ValueError("Backend C indisponível com política ativa" if args.policy else
-                             "Backend C não aplica permissões da VM; use --unsafe para gerar código nativo")
     except (ValueError, OSError) as error:
         sys.exit(fail(error))
     sys.exit(guarded(run_job, job, limits))
