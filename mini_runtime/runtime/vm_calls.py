@@ -69,7 +69,8 @@ class CallDispatcher:
             raise ValueError(f"{name} espera {len(fields)} campos")
         for (field, annotation), value in zip(fields, values):
             check_type(field, value, annotation)
-        return Record(name, {field: value for (field, _), value in zip(fields, values)}, dict(fields))
+        type_name, _, variant = name.partition(".")
+        return Record(type_name, {field: value for (field, _), value in zip(fields, values)}, dict(fields), variant or None)
 
     def call_function(self, name, values, depth):
         function = self.functions[name]

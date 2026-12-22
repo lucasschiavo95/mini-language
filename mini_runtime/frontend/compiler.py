@@ -1,8 +1,9 @@
 """Compile the syntax tree to stack bytecode."""
 from dataclasses import dataclass, field
 
-from mini_runtime.frontend.ast_nodes import Break, Extern, For, Function, Index, Member, NodeVisitor, Struct, Variable
+from mini_runtime.frontend.ast_nodes import Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, Struct, Variable
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.enums import check_untyped_cases, collect, constant_variant
 from mini_runtime.frontend.lexer import tokenize
 from mini_runtime.frontend.lowering import branches, joined, subject, update
 from mini_runtime.frontend.parser import Parser
@@ -34,13 +35,14 @@ class FunctionCode:
 
 
 class Compiler(NodeVisitor):
-    def __init__(self, in_function=False, protected=False):
+    def __init__(self, in_function=False, protected=False, enums=None):
         self.code = Code()
         self.token = None
         self.in_function = in_function
         self.scope_depth = 0
         self.loops = []
         self.protected = protected
+        self.enums = enums or {}
 
     def emit(self, *instruction):
         self.code.append(instruction)
@@ -116,7 +118,19 @@ class Compiler(NodeVisitor):
             self.expression(item)
         self.emit("LIST", len(node.items))
 
+    def expression_IsVariant(self, node):
+        self.expression(node.value)
+        self.emit("IS_VARIANT", node.variant)
+
+    def expression_VariantField(self, node):
+        self.expression(node.value)
+        self.emit("VARIANT_FIELD", node.variant, node.position)
+
     def expression_Member(self, node):
+        constructor = constant_variant(node, self.enums)
+        if constructor:
+            self.emit("CALL", constructor, 0)
+            return
         self.expression(node.value)
         self.emit("FIELD", node.name)
 
@@ -189,6 +203,8 @@ class Compiler(NodeVisitor):
         self.patch(end)
 
     def statement_Match(self, node):
+        if node.family == "enum":
+            check_untyped_cases(node, self.enums)
         self.emit("ENTER")
         self.scope_depth += 1
         self.statement_Assign(subject(node))
@@ -209,7 +225,7 @@ class Compiler(NodeVisitor):
     def statement_Try(self, node):
         parts = []
         for body in (node.body, node.handler, node.final):
-            child = Compiler(self.in_function, protected=True)
+            child = Compiler(self.in_function, protected=True, enums=self.enums)
             child.statements(body)
             parts.append(child.code)
         self.emit("TRY", parts[0], node.name, parts[1], parts[2])
@@ -268,7 +284,14 @@ class Compiler(NodeVisitor):
 
     def program(self, nodes):
         names = set(RESERVED_BUILTINS)
+        self.enums = collect(nodes)
         for node in nodes:
+            if isinstance(node, Enum):
+                self.token = node.token
+                if node.name in names:
+                    raise ValueError(f"Enum duplicado ou reservado: {node.name}")
+                names.add(node.name)
+                self.emit("ENUM", node.name, node.variants)
             if isinstance(node, Struct):
                 self.token = node.token
                 if node.name in names or len({name for name, _ in node.fields}) != len(node.fields):
@@ -287,10 +310,10 @@ class Compiler(NodeVisitor):
                 if isinstance(node, Extern):
                     self.emit("EXTERN", node.name, node.params, node.result_type, node.library, node.symbol)
                     continue
-                child = Compiler(in_function=True)
+                child = Compiler(in_function=True, enums=self.enums)
                 child.statements(node.body)
                 self.emit("DEF", node.name, FunctionCode(node.params, node.result_type, child.code, node.type_params))
-        self.statements([node for node in nodes if not isinstance(node, (Function, Extern, Struct))])
+        self.statements([node for node in nodes if not isinstance(node, (Function, Extern, Struct, Enum))])
         return self.code
 
 

@@ -1,0 +1,9 @@
+struct Conta { saldo: int }
+fn sacar(conta: Conta, valor: int) {
+    if valor > conta.saldo { fail($"só há {conta.saldo}") }
+    conta.saldo -= valor
+}
+let conta = Conta(5)
+sacar(conta, 2)
+try { sacar(conta, 9) } catch erro { print(erro) }
+print(3 in [conta.saldo])

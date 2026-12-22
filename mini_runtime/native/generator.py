@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import fields as dataclass_fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Assign, Extern, Function, NodeVisitor, Struct
+from mini_runtime.frontend.ast_nodes import Assign, Enum, Extern, Function, NodeVisitor, Struct
 from mini_runtime.semantics.checker import Checker, Scope
 from mini_runtime.semantics.typesystem import bind_type, substitute
 from mini_runtime.native.build import build  # noqa: F401 (part of this module's interface)
@@ -12,7 +12,7 @@ from mini_runtime.native.equality import EqualityHelpers
 from mini_runtime.native.expressions import NativeExpressions
 from mini_runtime.native.runtime import PRELUDE, FFI_PRELUDE
 from mini_runtime.native.statements import NativeStatements
-from mini_runtime.native.types import box, c_string, ctype, unbox
+from mini_runtime.native.types import box, c_string, ctype, each_pending, unbox
 
 
 def substitute_annotations(value, bindings):
@@ -46,14 +46,14 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
         self.loop_depth = 0
         self.loop_resources = []
         self.text_temporaries = None
-        self.displayed = []  # Structures around the value being printed.
+        self.printers = {}  # Functions that print each structure or enum.
         self.main_scope = None
         self.global_slots = {symbol: i for i, (symbol, _) in enumerate(
             pair for name, pair in self.globals.items()
             if self.checker.global_scope.types[name] not in ("int", "float", "bool"))}
         self.root_slots = {}
         self.root_header = None
-        self.equality = EqualityHelpers(self.checker.structs, ctype, unbox)
+        self.equality = EqualityHelpers(self.checker.structs, ctype, unbox, self.checker.enums)
         self.clones = CloneHelpers(ctype, box, unbox)
 
     def specialize(self, name, arg_types):
@@ -152,6 +152,9 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
         for name, fn in self.pending:
             functions += self.capture(self.emit_extern if isinstance(fn, Extern) else self.emit_function, name, fn)
         prototypes = [f"static {signature(name, fn)};" for name, fn in self.pending]
+        for kind, name in each_pending(self.printers):
+            functions += self.capture(self.emit_printer, name, kind)
+        prototypes += [f"static void {name}({ctype(kind)} value);" for kind, name in self.printers.items()]
         helpers = self.equality.emit() + self.clones.emit()
         return "\n".join([*header, *helpers, *storage, *prototypes, *functions, *main]) + "\n"
 
@@ -160,22 +163,52 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
         self.line(f"static void *global_roots[{max(1, len(self.global_slots))}] = {{0}};")
         if any(isinstance(fn, Extern) for fn in self.checker.functions.values()):
             self.line(FFI_PRELUDE)
-        for name in self.checker.structs:
-            self.line(f"typedef struct mini_{name} mini_{name};")
+        for name in (*self.checker.structs, *self.checker.enums):
+            self.line(f"typedef struct type_{name} type_{name};")
         for name, fields in self.checker.structs.items():
             self.emit_struct(name, fields)
+        for name, variants in self.checker.enums.items():
+            self.emit_enum(name, variants)
 
     def emit_struct(self, name, fields):
-        self.line(f"struct mini_{name} {{")
+        self.line(f"struct type_{name} {{")
         for field, kind in fields.items():
             self.line(f"    {ctype(kind)} f_{field};")
         self.line("};")
+        self.emit_constructor(name, f"new_{name}", fields, "v->")
+
+    def emit_enum(self, name, variants):
+        """Declare a tag and a union with the fields of each variant."""
+        self.line(f"struct type_{name} {{ int64_t tag; union {{ int64_t none;")
+        for tag, fields in enumerate(variants.values()):
+            if fields:
+                members = " ".join(f"{ctype(kind)} f_{field};" for field, kind in fields.items())
+                self.line(f"    struct {{ {members} }} v_{tag};")
+        self.line("} as; };")
+        for tag, fields in enumerate(variants.values()):
+            self.emit_constructor(name, f"variant_{tag}_{name}", fields, f"v->as.v_{tag}.", tag)
+
+    def emit_constructor(self, name, function, fields, place, tag=None):
         params = ", ".join(f"{ctype(kind)} p_{i}" for i, kind in enumerate(fields.values())) or "void"
-        self.line(f"static mini_{name} *new_{name}({params}) {{")
-        self.line(f"    mini_{name} *v = mini_alloc(sizeof(*v));")
+        self.line(f"static type_{name} *{function}({params}) {{")
+        self.line(f"    type_{name} *v = mini_alloc(sizeof(*v));")
+        if tag is not None:
+            self.line(f"    v->tag = {tag};")
         for i, field in enumerate(fields):
-            self.line(f"    v->f_{field} = p_{i};")
+            self.line(f"    {place}f_{field} = p_{i};")
         self.line("    return v; }")
+
+    def emit_printer(self, name, kind):
+        with self.braces(f"static void {name}({ctype(kind)} value) {{"):
+            self.begin_roots()
+            if kind in self.checker.structs:
+                self.display_fields(kind, self.checker.structs[kind], "value->")
+            else:
+                for tag, (variant, fields) in enumerate(self.checker.enums[kind].items()):
+                    with self.braces(f"if (value->tag == {tag}) {{"):
+                        self.display_fields(variant, fields, f"value->as.v_{tag}.", bare=True)
+            self.line("mini_roots = root_frame.prev;")
+            self.end_roots()
 
     def emit_globals(self):
         for name, (symbol, flag) in self.globals.items():
@@ -187,7 +220,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
             self.begin_roots()
             self.line(f"mini_globals = global_roots; mini_global_count = {len(self.global_slots)};")
             self.main_scope = Scope()
-            self.statements([node for node in self.nodes if not isinstance(node, (Function, Struct, Extern))],
+            self.statements([node for node in self.nodes if not isinstance(node, (Function, Struct, Enum, Extern))],
                             self.main_scope, {})
             self.line("mini_roots = root_frame.prev;")
             self.line("return 0;")

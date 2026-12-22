@@ -1,4 +1,4 @@
-# Especificação do Mini 2.2
+# Especificação do Mini 2.3
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -14,6 +14,9 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - `match` avalia o valor uma vez e executa um único caso. Os casos devem ser do
   mesmo tipo do valor, sem repetição, e cobrir todas as possibilidades; `else`
   só pode ser o último. Sem isso, o programa é recusado antes de rodar.
+- Um valor de `enum` tem uma única variante e não muda depois de criado. Dois
+  valores são iguais se têm a mesma variante e campos iguais. Variáveis não
+  podem ter o nome de um enum.
 - `x += v` equivale a `x = x + v`, e assim para `-=`, `*=`, `/=` e `%=`. O
   recipiente e o índice do destino são avaliados uma vez.
 - Campos de estruturas são mutáveis e compartilhados, como listas e dicionários.
@@ -42,11 +45,13 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
 
 ```ebnf
     programa     = { separador | declaracao | comando } ;
-    declaracao   = funcao | estrutura | externo | importacao ;
+    declaracao   = funcao | estrutura | enumeracao | externo | importacao ;
     funcao       = "fn" nome [ tipos_genericos ] "(" [ parametros ] ")"
                    [ "->" tipo ] bloco ;
     estrutura    = "struct" nome "{" { campo separador } [ campo ] "}" ;
     campo        = nome ":" tipo ;
+    enumeracao   = "enum" nome "{" variante { separador variante } "}" ;
+    variante     = nome [ "(" [ campo { "," campo } ] ")" ] ;
     externo      = "extern" "fn" nome "(" [ parametros ] ")" "->" tipo
                    "from" string [ "as" string ] ;
     importacao   = "import" nome ;
@@ -69,13 +74,17 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
     selecao      = "match" expressao "{" caso { caso } "}" ;
     caso         = padrao bloco ;
     padrao       = constante { "," constante } | "else" | "Nothing" [ "(" ")" ]
-                   | ( "Some" | "Ok" | "Err" ) "(" nome ")" ;
+                   | ( "Some" | "Ok" | "Err" ) "(" nome ")"
+                   | nome "(" [ nome { "," nome } ] ")" | nome { "," nome } ;
     constante    = [ "-" ] inteiro | string | "true" | "false" ;
     chamada      = nome_qualificado "(" [ argumentos ] ")" ;
     argumentos   = argumento { "," argumento } ;
     argumento    = [ nome ":" ] expressao ;
     separador    = quebra_de_linha | ";" ;
 ```
+
+Os campos de uma estrutura e as variantes de um enum também podem ser separados
+por vírgula.
 
 Expressões incluem literais, nomes, chamadas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão e resto, negação e acesso por índice ou campo.
 
@@ -104,7 +113,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 6 e grava na versão 6.
+O runtime lê bytecode nas versões 1 a 7 e grava na versão 7.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

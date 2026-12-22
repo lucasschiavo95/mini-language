@@ -155,7 +155,7 @@ class Workspace:
         except ValueError:
             return None
         symbol = local.at(position)
-        if symbol and symbol.kind in ("variable", "field", "struct"):
+        if symbol and symbol.kind in ("variable", "field", "struct", "enum", "variant"):
             return Resolved(path, symbol, [(path, t) for t in symbol.uses], {path: source}, local)
         files = {**self.files(path, documents), path: source}
         indexes = self.indexes(files)

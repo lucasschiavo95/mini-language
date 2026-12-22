@@ -49,6 +49,21 @@ CASES = {
               "for i in range(5) { try { if i == 0 { a.next = Some(b) } else if i == 1 { append(a.all, b) } "
               "else if i == 2 { a.by[1] = b } else if i == 3 { b.all[0] = b } else { a.next = Some(N(3, Nothing(), [], {})) }; "
               'print("ok") } catch e { print("ciclo") } }; print(len(b.all)); print(is_some(a.next)); print(b.all[0].v)',
+    "enums": "enum F { C(r: float); R(l: float, a: float); P; T(n: string, b: bool, i: int) }; "
+             "fn area(f: F) -> float { match f { C(r) { return r * r } R(l, _) { return l } P, T { return -1.0 } } }; "
+             'let fs = [F.C(2.0), F.R(a: 1.0, l: 3.0), F.P, F.T("é", true, -3)]; for f in fs { print(area(f)); print(f) }; '
+             "print(fs); print(F.P == F.P); print(F.C(1.0) == F.C(2.0)); print(F.C(1.0) != F.P); print(fs[3] in fs); "
+             'print({"a": F.P}); print(Some(F.C(1.0))); match fs[3] { T(n, b, i) { print(n); print(b); print(i) } else { } }',
+    "enum_tree": "enum T { L(v: int); N(a: T, b: T) }; struct S { t: T; next: Option[S] }; "
+                 "fn build(n: int) -> T { if n == 0 { return T.L(1) }; return T.N(build(n - 1), build(n - 1)) }; "
+                 "fn sum(t: T) -> int { match t { L(v) { return v } N(a, b) { return sum(a) + sum(b) } } }; "
+                 "for i in range(4) { print(sum(build(7))) }; print(build(2)); print(build(3) == build(3)); "
+                 "print(S(build(1), Some(S(T.L(2), Nothing())))); print([S(T.L(2), Nothing())])",
+    "enum_cycles": "enum N { L(xs: list[N]); D(d: dict[int, N]); E }; let xs = [N.E]; let d = {1: N.E}; "
+                   'try { append(xs, N.L(xs)) } catch e { print("ciclo") }; append(xs, N.D(d)); '
+                   'try { d[2] = N.L(xs) } catch e { print("ciclo") }; print(len(xs)); print(len(d))',
+    "runtime_names": "struct alloc { x: int }; struct bucket { x: int }; enum collect { value }; print(alloc(1)); "
+                     "print(bucket(2)); print(collect.value)",
     "range_step": "for i in range(10, -5, -4) { print(i) }; print(range(0, 10, 3)); print(range(1, 0, 2)); "
                   "print(range(9223372036854775806, 9223372036854775807, 5)); try { range(0, 1, 0) } catch e { print(0) }",
     "short_circuit": "print(false and (1 / 0 > 0.0)); print(true or (1 / 0 > 0.0))",

@@ -3,7 +3,7 @@ from dataclasses import fields, is_dataclass
 from hashlib import sha256
 from pathlib import Path
 
-from mini_runtime.frontend.ast_nodes import Call, Function, Import, Literal
+from mini_runtime.frontend.ast_nodes import Call, Enum, Function, Import, Literal
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.source import read_source
@@ -127,7 +127,10 @@ class Linker:
         self.root = project_root(directory)
         names = self.imports(nodes, Path(directory))
         root = [node for node in nodes if not isinstance(node, Import)]
+        modules = {node.name for node in nodes if isinstance(node, Import)}
         for node in root:
+            if isinstance(node, Enum) and node.name in modules:
+                raise SourceError(f"{node.name} já é o nome de um módulo importado", node.token)
             if isinstance(node, Function) and node.name in self.builtins_used:
                 module = Path(self.builtins_used[node.name].source).name
                 raise SourceError(f"o módulo {module} usa a função {node.name} da linguagem; escolha outro nome", node.token)

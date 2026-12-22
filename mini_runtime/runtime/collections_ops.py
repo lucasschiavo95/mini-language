@@ -86,6 +86,21 @@ def set_field(args, stack, environments, max_items):
     record.values[name] = value
 
 
+def is_variant(args, stack, environments, max_items):
+    value = stack.pop()
+    if not isinstance(value, Record) or value.variant is None:
+        raise ValueError("os casos exigem um valor de enum")
+    stack.append(value.variant == args[0])
+
+
+def variant_field(args, stack, environments, max_items):
+    value = stack.pop()
+    variant, position = args
+    if not isinstance(value, Record) or value.variant != variant or position >= len(value.values):
+        raise ValueError(f"Valor incompatível com o caso {variant}")
+    stack.append(list(value.values.values())[position])
+
+
 def build_list(args, stack, environments, max_items):
     if args[0] > max_items:
         raise ValueError(LIMIT_MESSAGE)
@@ -119,4 +134,7 @@ def index(args, stack, environments, max_items):
     stack.append(value[position])
 
 
-COLLECTION_OPS = {"SET_INDEX": set_index, "FIELD": field, "SET_FIELD": set_field, "DICT": build_dict, "LIST": build_list, "INDEX": index}
+COLLECTION_OPS = {
+    "SET_INDEX": set_index, "FIELD": field, "SET_FIELD": set_field, "IS_VARIANT": is_variant, "VARIANT_FIELD": variant_field,
+    "DICT": build_dict, "LIST": build_list, "INDEX": index,
+}

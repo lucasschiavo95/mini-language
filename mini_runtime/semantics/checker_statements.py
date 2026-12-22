@@ -1,9 +1,10 @@
 """Static checks for statements and control flow."""
 from mini_runtime.frontend.ast_nodes import Call
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.lowering import update
+from mini_runtime.frontend.enums import check_cases
+from mini_runtime.frontend.lowering import binding, subject, update
 from mini_runtime.semantics.checker_scope import Scope
-from mini_runtime.semantics.typesystem import ENDING_BUILTINS, TYPE_ARITIES, frozen_element, split_type
+from mini_runtime.semantics.typesystem import ENDING_BUILTINS, frozen_element, split_type
 
 # The result type of a function that only runs its statements. Outside functions it is None.
 NO_VALUE = ""
@@ -85,16 +86,19 @@ class StatementChecks:
     def check_Match(self, node, scope, result_type):
         kind = self.expression(node.value, scope)
         base, args = split_type(kind)
-        if node.family and base != node.family:
+        if node.family == "enum":
+            if kind not in self.enums:
+                self.error(node.value, f"os casos são de um enum, recebido {kind}")
+            check_cases(node, kind, self.enums[kind])
+        elif node.family and base != node.family:
             self.error(node.value, f"os casos exigem {node.family}, recebido {kind}")
+        outer = Scope(scope)
+        outer.types[subject(node).name] = kind
         returns = True
         for case in node.cases:
-            inner = Scope(scope)
-            if case.name:
-                bound = args[1 if case.tag == "Err" else 0] if len(args) == TYPE_ARITIES[base] else "?"
-                if "?" in bound:
-                    self.error(case, "declare o tipo da coleção ou variante incompleta")
-                inner.types[case.name] = bound
+            inner = Scope(outer)
+            for name in binding(case):
+                self.declaration(name, inner)
             returns = self.statements(case.body, inner, result_type) and returns
         return returns
 

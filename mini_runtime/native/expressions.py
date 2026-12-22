@@ -3,6 +3,7 @@ import math
 
 from mini_runtime.frontend.ast_nodes import Binary, DictLiteral, ListLiteral, Literal, Variable
 from mini_runtime.frontend.callargs import argument_order
+from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.lowering import joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_string, ctype, member_field, unbox
@@ -36,26 +37,28 @@ class NativeExpressions:
             self.line(f"print_repr_text({value});" if quoted else f"fputs({value}, stdout);")
         elif base in ("list", "dict"):
             self.display_collection(base, args, value)
-        elif quoted:
-            raise ValueError(f"Impressão nativa de {kind} neste contexto não suportada")
-        elif base == "Frozen":
+        elif base == "Frozen" and not quoted:
             self.line('fputs("Frozen(", stdout);')
             self.display(args[0], value)
             self.line("putchar(')');")
         elif base in ("Option", "Result"):
             self.display_variant(base, args, value)
-        elif kind in self.checker.structs:
-            if kind in self.displayed:
-                raise ValueError(f"Impressão nativa de {kind}, que contém o próprio tipo, não suportada")
-            self.displayed.append(kind)
-            self.line(f'fputs("{kind}(", stdout);')
-            for i, (field, field_type) in enumerate(self.checker.structs[kind].items()):
-                self.line(f'fputs("{", " if i else ""}{field}=", stdout);')
-                self.display(field_type, f"{value}->f_{field}")
-            self.line("putchar(')');")
-            self.displayed.pop()
+        elif kind in self.checker.structs or kind in self.checker.enums:
+            # A function for each type lets a value hold others of the same type.
+            self.line(f"{self.printers.setdefault(kind, f'show_{len(self.printers)}')}({value});")
         else:
             raise ValueError(f"Impressão nativa de {kind} neste contexto não suportada")
+
+    def display_fields(self, name, fields, place, bare=False):
+        """Print the name and the fields of a structure or variant, whose brackets may be left out if empty."""
+        if bare and not fields:
+            self.line(f'fputs("{name}", stdout);')
+            return
+        self.line(f'fputs("{name}(", stdout);')
+        for i, (field, kind) in enumerate(fields.items()):
+            self.line(f'fputs("{", " if i else ""}{field}=", stdout);')
+            self.display(kind, f"{place}f_{field}")
+        self.line("putchar(')');")
 
     def display_collection(self, base, args, value):
         index = self.unique("display")
@@ -124,7 +127,23 @@ class NativeExpressions:
             return self.temp(kind, unbox(kind, f"dict_get({value}, {box(types[0], index)})"))
         return self.temp(kind, unbox(kind, f"{value}->items[list_index({value}, {index})]"))
 
+    def variant_tag(self, node, scope):
+        """Return the position and the fields of the variant that a case selects."""
+        variants = self.checker.enums[self.kind(node.value, scope)]
+        return list(variants).index(node.variant), list(variants[node.variant])
+
+    def expr_IsVariant(self, node, kind, scope, symbols):
+        tag, _ = self.variant_tag(node, scope)
+        return self.temp(kind, f"({self.expr(node.value, scope, symbols)}->tag == {tag})")
+
+    def expr_VariantField(self, node, kind, scope, symbols):
+        tag, fields = self.variant_tag(node, scope)
+        return self.temp(kind, f"{self.expr(node.value, scope, symbols)}->as.v_{tag}.f_{fields[node.position]}")
+
     def expr_Member(self, node, kind, scope, symbols):
+        constructor = constant_variant(node, self.checker.enums)
+        if constructor:
+            return self.temp(kind, f"{self.constructor_symbol(constructor)}()")
         return self.temp(kind, f"{self.expr(node.value, scope, symbols)}->f_{node.name}")
 
     def expr_Literal(self, node, kind, scope, symbols):
@@ -220,7 +239,7 @@ class NativeExpressions:
 
     def expr_Call(self, node, kind, scope, symbols):
         name = node.name
-        if name in self.checker.structs or name in self.checker.functions:
+        if name in self.checker.functions or self.checker.constructor(node, name):
             return self.temp(kind, self.function_call(node, scope, symbols))
         args = [self.expr(arg, scope, symbols) for arg in node.args]
         types = [self.kind(arg, scope) for arg in node.args]
@@ -235,18 +254,22 @@ class NativeExpressions:
             raise ValueError(f"Função não suportada no backend C: {name}")
         return self.temp(kind, BUILTIN_CALLS[name](kind, types, args))
 
+    def constructor_symbol(self, name):
+        enum, _, variant = name.rpartition(".")
+        return f"variant_{list(self.checker.enums[enum]).index(variant)}_{enum}" if enum else f"new_{name}"
+
     def function_call(self, node, scope, symbols):
-        """Return the C call of a function or structure of the program."""
+        """Return the C call of a function, structure or variant of the program."""
         name = node.name
         args = [self.expr(arg, scope, symbols) for arg in node.args]
         types = [self.kind(arg, scope) for arg in node.args]
-        structs, functions = self.checker.structs, self.checker.functions
+        functions, constructor = self.checker.functions, self.checker.constructor(node, name)
         if node.labels:
-            params = functions[name].params if name in functions else list(structs[name].items())
+            params = functions[name].params if name in functions else list(constructor[1].items())
             order = argument_order(params, node.labels)
             args, types = [args[i] for i in order], [types[i] for i in order]
-        if name in structs:
-            symbol = f"new_{name}"
+        if constructor:
+            symbol = self.constructor_symbol(name)
         else:
             symbol = self.specialize(name, types) if functions[name].type_params else self.functions[name]
         return f"{symbol}({', '.join(args)})"

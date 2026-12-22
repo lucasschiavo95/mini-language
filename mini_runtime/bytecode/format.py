@@ -10,7 +10,7 @@ from mini_runtime.frontend.lexer import Token
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, split_type
 
 
-VERSION = 6  # Version 5 added MOD. Version 6 adds IN, SET_FIELD and RETURN_NOTHING.
+VERSION = 7  # 5 added MOD; 6 added IN, SET_FIELD and RETURN_NOTHING; 7 adds ENUM, IS_VARIANT and VARIANT_FIELD.
 MAX_BYTES = 16_000_000
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 C_TYPES = ("int", "float", "bool", "string")
@@ -59,6 +59,12 @@ def pairs(accepts):
     return check
 
 
+def variants(value):
+    """Accept the variants of an enum as [name, fields] pairs."""
+    return isinstance(value, list) and all(
+        isinstance(pair, list) and len(pair) == 2 and text(pair[0]) and pairs(valid_type)(pair[1]) for pair in value)
+
+
 def labels(value):
     return isinstance(value, list) and all(map(optional_text, value))
 
@@ -80,6 +86,9 @@ OPERANDS = {
     "CALL": ((text, count), "Chamada inválida"),
     "CALL_NAMED": ((text, count, labels), "Chamada inválida"),
     "STRUCT": ((text, pairs(valid_type)), "Estrutura inválida"),
+    "ENUM": ((text, variants), "Enum inválido"),
+    "IS_VARIANT": ((text,), "Variante inválida"),
+    "VARIANT_FIELD": ((text, count), "Variante inválida"),
     "EXTERN": ((text, pairs(c_type), c_type, text, text), "Declaração C inválida"),
     "DEF": ((text, lambda value: isinstance(value, dict)), "Função inválida"),
     "TRY": ((anything, optional_text, anything, anything), "Captura inválida"),

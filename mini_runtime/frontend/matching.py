@@ -9,6 +9,8 @@ LITERALS = {int: "int", str: "string", bool: "bool"}
 
 def family(case):
     """Return the type that a case selects from, or None for else."""
+    if case.tag == "enum":
+        return "enum"
     if case.values:
         return LITERALS[type(case.values[0].value)]
     return VARIANTS.get(case.tag)
@@ -26,7 +28,9 @@ def validate_cases(node, token):
             if index != len(node.cases) - 1:
                 raise SourceError("else deve ser o último caso", case.token)
             continue
-        kinds = {LITERALS[type(value.value)] for value in case.values} or {family(case)}
+        kinds = {family(case)}
+        if case.tag is None:
+            kinds = {LITERALS[type(value.value)] for value in case.values}
         if kinds != {node.family or family(case)}:
             raise SourceError("os casos de um match devem ser do mesmo tipo", case.token)
         node.family = family(case)
@@ -36,7 +40,8 @@ def validate_cases(node, token):
             seen.add(option)
     if not node.cases:
         raise SourceError("match exige ao menos um caso", token)
-    if node.cases[-1].tag != "else":
+    # The variants of an enum are only known after its declaration is found.
+    if node.cases[-1].tag != "else" and node.family != "enum":
         missing = [shown(option) for option in COMPLETE.get(node.family, ()) if option not in seen]
         if missing or node.family not in COMPLETE:
             raise SourceError(f"match incompleto: falta {' e '.join(missing) or 'else'}", token)
