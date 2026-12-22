@@ -145,13 +145,17 @@ class Parser(ExpressionParser):
         def parameter():
             token, name = self.current, self.name()
             annotation = self.type_name() if self.accept(":") else None
-            if self.accept("="):
-                defaults.append((name, self.expression()))
-            elif defaults:
-                raise SourceError(f"{name} precisa de um valor padrão, como o parâmetro anterior", token)
+            self.default(token, defaults, "parâmetro")
             return name, annotation
 
         return self.items(")", parameter), defaults
+
+    def default(self, token, defaults, label):
+        """Parse the optional default of a parameter or field, which those after it must also have."""
+        if self.accept("="):
+            defaults.append((token.value, self.expression()))
+        elif defaults:
+            raise SourceError(f"{token.value} precisa de um valor padrão, como o {label} anterior", token)
 
     def optional_block(self, keyword):
         """Parse a block introduced by a keyword that may follow line breaks."""
@@ -201,7 +205,17 @@ class Parser(ExpressionParser):
         return Import(self.name())
 
     def struct_statement(self):
-        return Struct(self.name(), self.members(self.typed_name, "campos"))
+        name, tokens, defaults = self.name(), [], []
+
+        def field():
+            tokens.append(self.current)
+            pair = self.typed_name()
+            self.default(tokens[-1], defaults, "campo")
+            return pair
+
+        node = Struct(name, self.members(field, "campos"), defaults)
+        node.field_tokens = tokens
+        return node
 
     def enum_statement(self):
         name = self.name()

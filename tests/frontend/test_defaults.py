@@ -1,4 +1,4 @@
-"""Default values of parameters."""
+"""Default values of parameters and fields."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -88,6 +88,67 @@ print(f()); print(f()); for i in range(2) { print(f([5, 5])) }
     def test_many_calls_of_a_large_default_are_limited(self):
         source = f"fn f(xs: list[int] = [{', '.join(['1'] * 2000)}]) {{ }}; " + "; ".join(["f()"] * 100)
         self.assert_refused({source: "valores padrão excedem o limite"})
+
+    def test_fields(self):
+        source = """
+enum Plano { Gratis; Pago(valor: int) }
+struct Endereco { rua: string = "rua"; numero: int = -1 }
+struct Conta {
+    dono: string
+    saldo: int = 2 * 5, plano: Plano = Plano.Gratis
+    endereco: Endereco = Endereco(numero: 7)
+    tags: list[string] = []
+}
+let a = Conta("Ana"); let b = Conta("Bia", plano: Plano.Pago(3))
+append(a.tags, "x"); a.endereco.numero += 1
+print(a); print(b); print(Endereco()); print(Endereco() == Endereco("rua", -1))
+fn f(c: Conta = Conta("padrão")) -> int { c.saldo += 1; return c.saldo }
+print(f()); print(f()); print([Conta("x").saldo])
+"""
+        expected = ["Conta(dono=Ana, saldo=10, plano=Gratis, endereco=Endereco(rua=rua, numero=8), tags=['x'])",
+                    "Conta(dono=Bia, saldo=10, plano=Pago(valor=3), endereco=Endereco(rua=rua, numero=7), tags=[])",
+                    "Endereco(rua=rua, numero=-1)", "true", "11", "11", "[10]"]
+        self.assert_output(source, expected)
+        self.assertEqual(output(Compiler().program(parse_source(source))), expected)
+
+    def test_recursive_structures(self):
+        self.assert_output("struct No { valor: int = 1; proximo: Option[No] = Nothing() }; print(No()); print(No(2, Some(No())))",
+                           ["No(valor=1, proximo=Nothing)", "No(valor=2, proximo=Some(No(valor=1, proximo=Nothing)))"])
+        cases = {
+            "struct A { a: Option[A] = Some(A()) }": "o valor padrão de a em A depende dele mesmo",
+            "struct A { b: Option[B] = Some(B()) }; struct B { a: Option[A] = Some(A()) }": "depende dele mesmo",
+        }
+        self.assert_refused(cases)
+        self.assert_refused(cases, action=lambda nodes: Compiler().program(nodes))
+
+    def test_field_errors(self):
+        self.assert_refused({
+            "struct P { x: int = 1; y: int }": "y precisa de um valor padrão, como o campo anterior",
+            'struct P { x: int = "a" }': "Linha 1, coluna 21: esperado int, recebido string",
+            "let n = 1; struct P { x: int = n }": "não pode usar variáveis: n",
+            "struct P { x: int = len([1]) }": "não pode chamar funções: len",
+            "struct P { x: int; y: int; z: int = 1 }; print(P())": "P espera 3 campos; falta x e y",
+            "struct P { x: int; y: int; z: int = 1 }; print(P(1, w: 2))": "desconhecido: w",
+            "enum E { A(x: int = 1) }": "esperado ','",
+        })
+
+    def test_nested_defaults_are_limited(self):
+        structs = "struct S0 { x: int = 1 }; " + "; ".join(
+            f"struct S{i} {{ a: S{i - 1} = S{i - 1}(); b: S{i - 1} = S{i - 1}() }}" for i in range(1, 40))
+        self.assert_refused({structs: "valores padrão excedem o limite de nós"})
+        chain = "struct S0 { x: int = 1 }; " + "; ".join(f"struct S{i} {{ a: S{i - 1} = S{i - 1}() }}" for i in range(1, 2000))
+        self.assert_refused({"; ".join(reversed(chain.split("; "))): "valores padrão excedem"})
+
+    def test_fields_of_a_module(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "m.mini").write_text("struct P { x: int = 3 }\nstruct Q { p: P = P() }", encoding="utf-8")
+            self.assert_output("import m\nstruct R { q: m.Q = m.Q() }\nprint(R())\nprint(m.Q(m.P(1)))",
+                               ["R(q=Q(p=P(x=3)))", "Q(p=P(x=1))"], directory)
+
+    def test_labels_in_the_default_of_a_field(self):
+        symbols = Symbols("struct P { b: int }\nstruct Q { a: P = P(b: 1); b: int = 2 }\nprint(Q(b: 3).b)\n")
+        self.assertEqual(sorted((t.line, t.col) for t in symbols.at((1, 12)).uses), [(1, 12), (2, 21)])
+        self.assertEqual(sorted((t.line, t.col) for t in symbols.at((2, 28)).uses), [(2, 28), (3, 9), (3, 15)])
 
     def test_names_in_defaults_can_be_found(self):
         symbols = Symbols("struct P { x: int }\nfn f(a: P = P(x: 1), b: int = 2) -> int { return b }\nf(b: 3)\n")

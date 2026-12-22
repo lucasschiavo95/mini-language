@@ -1,5 +1,10 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Campos de estruturas podem ter valor padrão, como em `struct Conta { saldo: int = 0 }`.
+- O erro de quantidade de campos diz quais faltam.
+
 ## 2.13.0
 
 - Parâmetros de funções podem ter valor padrão, como em `fn saudar(nome: string = "mundo")`.

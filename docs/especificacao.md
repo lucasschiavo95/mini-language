@@ -1,4 +1,4 @@
-# Especificação do Mini 2.5
+# Especificação do Mini 2.6
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -50,7 +50,7 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
     declaracao   = funcao | estrutura | enumeracao | externo | importacao ;
     funcao       = "fn" nome [ tipos_genericos ] "(" [ parametros ] ")"
                    [ "->" tipo ] bloco ;
-    estrutura    = "struct" nome "{" { campo separador } [ campo ] "}" ;
+    estrutura    = "struct" nome "{" { parametro separador } [ parametro ] "}" ;
     campo        = nome ":" tipo ;
     enumeracao   = "enum" nome "{" variante { separador variante } "}" ;
     variante     = nome [ "(" [ campo { "," campo } ] ")" ] ;
