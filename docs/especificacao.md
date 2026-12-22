@@ -11,6 +11,9 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Operações numéricas exigem operandos do mesmo tipo. A divisão retorna float.
 - `%` retorna o resto da divisão, com o tipo dos operandos e o sinal do divisor:
   `-7 % 3` é `2` e `7 % -3` é `-2`. Divisor zero gera erro.
+- `match` avalia o valor uma vez e executa um único caso. Os casos devem ser do
+  mesmo tipo do valor, sem repetição, e cobrir todas as possibilidades; `else`
+  só pode ser o último. Sem isso, o programa é recusado antes de rodar.
 - `const` impede reatribuição do vínculo. `freeze` cria uma cópia imutável
   profunda de listas e dicionários de valores primitivos. `thaw` cria uma cópia
   mutável independente.
@@ -44,12 +47,18 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto.
     bloco        = "{" { separador | comando } "}" ;
     comando      = declaracao | ("let" | "const") nome [ ":" tipo ] "=" expressao
                  | destino "=" expressao | "print" "(" expressao ")"
-                 | "if" expressao bloco [ "else" bloco ]
+                 | condicional | selecao
                  | "while" expressao bloco | "for" nome "in" expressao bloco
                  | "try" bloco ( "catch" nome bloco [ "finally" bloco ]
                               | "finally" bloco )
                  | "break" | "continue" | "return" expressao | expressao ;
     destino      = nome | expressao "[" expressao "]" ;
+    condicional  = "if" expressao bloco [ "else" ( bloco | condicional ) ] ;
+    selecao      = "match" expressao "{" caso { caso } "}" ;
+    caso         = padrao bloco ;
+    padrao       = constante { "," constante } | "else" | "Nothing" [ "(" ")" ]
+                   | ( "Some" | "Ok" | "Err" ) "(" nome ")" ;
+    constante    = [ "-" ] inteiro | string | "true" | "false" ;
     chamada      = nome_qualificado "(" [ argumentos ] ")" ;
     argumentos   = argumento { "," argumento } ;
     argumento    = [ nome ":" ] expressao ;

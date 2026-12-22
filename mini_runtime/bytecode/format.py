@@ -7,12 +7,11 @@ from pathlib import Path
 from mini_runtime.bytecode.verifier import jump_targets, verify
 from mini_runtime.frontend.compiler import Code, FunctionCode
 from mini_runtime.frontend.lexer import Token
-from mini_runtime.semantics.typesystem import split_type
+from mini_runtime.semantics.typesystem import TYPE_ARITIES, split_type
 
 
 VERSION = 5  # Version 5 adds MOD.
 MAX_BYTES = 16_000_000
-TYPE_ARITIES = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 C_TYPES = ("int", "float", "bool", "string")
 

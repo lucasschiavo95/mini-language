@@ -37,10 +37,12 @@ class Environment:
         raise ValueError(f"Variável não definida: {name}")
 
     def visible(self):
-        """Return every reachable name, with inner scopes first."""
+        """Return every reachable name of the program, with inner scopes first."""
         result, env = {}, self
         while env is not None:
-            result = {**result, **{name: value for name, value in env.values.items() if name not in result}}
+            # The compiler keeps values of its own under names that start with a bracket.
+            result = {**result, **{name: value for name, value in env.values.items()
+                                   if name not in result and not name.startswith("(")}}
             env = env.parent
         return result
 

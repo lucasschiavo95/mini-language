@@ -29,6 +29,13 @@ class ReplTests(unittest.TestCase):
         self.assertIn("<entrada 2>: Linha 1, coluna 38: divisão por zero", text)
         self.assertIn("Erro: Linha 1, coluna 7: Índice fora do intervalo\n  print([1][4])", text)
 
+    def test_expressions_show_their_value(self):
+        output = io.StringIO()
+        lines = ["let xs = [1]", "xs", "append(xs, 2)", "len(xs) + 40", '"a" + "b"', ":quit"]
+        with patch("builtins.input", side_effect=lines), contextlib.redirect_stdout(output):
+            interact(typed=True)
+        self.assertEqual(output.getvalue().splitlines()[1:], ["[1]", "42", "ab"])
+
     def test_repl_state_reset_and_errors(self):
         output = io.StringIO()
         lines = [":help", "let x = 4", "print(x + 1)", "print(missing)",

@@ -58,9 +58,10 @@ print(value_or(vazio, 7))
         source = 'let s = "a\u2028b"\n'
         self.assertEqual(format_source(source), source)
 
-    def test_automation_examples_check(self):
+    def test_examples_check(self):
         root = Path(__file__).resolve().parents[2]
-        for path in sorted((root / "examples" / "automacao").glob("*.mini")):
+        paths = [path for folder in ("automacao", "linguagem") for path in (root / "examples" / folder).glob("*.mini")]
+        for path in sorted(paths):
             result = subprocess.run([sys.executable, str(root / "mini.py"), "check", str(path)],
                                     capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(result.returncode, 0, f"{path}: {result.stderr}")

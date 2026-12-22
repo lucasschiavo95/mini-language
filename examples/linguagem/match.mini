@@ -1,0 +1,39 @@
+# Trata cada resultado possível; o verificador avisa se faltar algum.
+fn descreve(texto: string) -> string {
+    match parse_int(texto) {
+        Ok(n) {
+            if n < 0 {
+                return "negativo"
+            } else if n == 0 {
+                return "zero"
+            } else {
+                return "positivo"
+            }
+        }
+        Err(erro) {
+            return "inválido: " + erro
+        }
+    }
+}
+
+fn preco(tabela: dict[string, int], item: string) -> string {
+    match get(tabela, item) {
+        Some(valor) { return item + ": " + unwrap(to_string(valor)) }
+        Nothing { return item + ": sem preço" }
+    }
+}
+
+for texto in ["-3", "0", "42", "abc"] {
+    print(descreve(texto))
+}
+let tabela = {"café": 12, "pão": 7}
+print(preco(tabela, "café"))
+print(preco(tabela, "chá"))
+
+for dia in range(7) {
+    match dia {
+        0, 6 { print("descanso") }
+        3 { print("meio da semana") }
+        else { continue }
+    }
+}

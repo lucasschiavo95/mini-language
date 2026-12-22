@@ -16,6 +16,15 @@ CASES = {
     "arithmetic": "print(2 + 3 * 4); print(5 / 2); print(-3)",
     "remainder": "print(-7 % 3); print(7 % -3); print(-7.5 % 2.0); print(-6.0 % 3.0); print(6.0 % -3.0); "
                  "print(-9223372036854775808 % -1); print(-9223372036854775808 % 9223372036854775807)",
+    "match": 'fn f(r: Result[int, string]) -> string { match r { Ok(n) { match n % 3 { 0 { return "zero" } '
+             '1, 2 { return "resto" } else { return "?" } } } Err(e) { return e } } }; '
+             'print(f(to_int("9"))); print(f(to_int("7"))); print(f(to_int("x"))); '
+             'for i in range(5) { match i { 1 { continue } 3 { break } else { print(i) } } }; '
+             'match get({"x": "a"}, "x") { Some(s) { match s { "a" { print("achou") } else { } } } Nothing { } }',
+    "else_if": 'fn f(n: int) -> int { if n < 0 { return -1 } else if n == 0 { return 0 } else { return 1 } }; '
+               "print(f(-2)); print(f(0)); print(f(2))",
+    "generic_literals": "fn f[T](xs: list[T], x: T) -> T { if len(xs) > 1 { return xs[0] } else { return x } }; "
+                        'print(f([4, 5], 0)); print(f(["a"], "b"))',
     "short_circuit": "print(false and (1 / 0 > 0.0)); print(true or (1 / 0 > 0.0))",
     "unicode": 'let s = "Olá😀"; print(len(s)); print(s[-1])',
     "collections": 'let d = {"a": [1, 2], "b": [3]}; print(d == {"b": [3], "a": [1, 2]})',
