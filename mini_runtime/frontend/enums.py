@@ -43,17 +43,17 @@ def bound_names(node):
     return [node.name] if isinstance(node, (For, Try)) else []
 
 
-def refuse_hidden(nodes, enums):
-    """Refuse variables with the name of an enum, which would make Name.Variant ambiguous."""
+def refuse_hidden(nodes, names, label="enum"):
+    """Refuse variables with the name of an enum or module, which would make Name.Variant ambiguous."""
     pending = list(nodes)
     while pending:
         node = pending.pop()
         if isinstance(node, (list, tuple)):
             pending.extend(node)
         elif is_dataclass(node):
-            hidden = next((name for name in bound_names(node) if name in enums), None)
+            hidden = next((name for name in bound_names(node) if name in names), None)
             if hidden:
-                raise SourceError(f"{hidden} já é o nome de um enum", node.token)
+                raise SourceError(f"{hidden} já é o nome de um {label}", node.token)
             pending.extend(getattr(node, field.name) for field in fields(node))
 
 

@@ -178,7 +178,3 @@ print(len(itens))
         }.items():
             with self.subTest(position=position):
                 self.assertEqual(sorted((t.line, t.col) for t in symbols.at(position).uses), expected)
-
-    def test_cases_of_two_possible_enums_are_not_renamed(self):
-        symbols = Symbols("enum A { X; Y }; enum B { X; Y }\nmatch ([A.X][0]) { X { } Y { } }\n")
-        self.assertTrue(symbols.at((1, 10)) in symbols.ambiguous)

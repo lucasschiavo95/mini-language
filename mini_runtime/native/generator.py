@@ -12,7 +12,7 @@ from mini_runtime.native.equality import EqualityHelpers
 from mini_runtime.native.expressions import NativeExpressions
 from mini_runtime.native.runtime import PRELUDE, FFI_PRELUDE
 from mini_runtime.native.statements import NativeStatements
-from mini_runtime.native.types import box, c_string, ctype, each_pending, unbox
+from mini_runtime.native.types import box, c_name, c_string, ctype, each_pending, unbox
 
 
 def substitute_annotations(value, bindings):
@@ -164,34 +164,34 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
         if any(isinstance(fn, Extern) for fn in self.checker.functions.values()):
             self.line(FFI_PRELUDE)
         for name in (*self.checker.structs, *self.checker.enums):
-            self.line(f"typedef struct type_{name} type_{name};")
+            self.line(f"typedef struct type{c_name(name)} type{c_name(name)};")
         for name, fields in self.checker.structs.items():
             self.emit_struct(name, fields)
         for name, variants in self.checker.enums.items():
             self.emit_enum(name, variants)
 
     def emit_struct(self, name, fields):
-        self.line(f"struct type_{name} {{")
+        self.line(f"struct type{c_name(name)} {{")
         for field, kind in fields.items():
             self.line(f"    {ctype(kind)} f_{field};")
         self.line("};")
-        self.emit_constructor(name, f"new_{name}", fields, "v->")
+        self.emit_constructor(name, f"new{c_name(name)}", fields, "v->")
 
     def emit_enum(self, name, variants):
         """Declare a tag and a union with the fields of each variant."""
-        self.line(f"struct type_{name} {{ int64_t tag; union {{ int64_t none;")
+        self.line(f"struct type{c_name(name)} {{ int64_t tag; union {{ int64_t none;")
         for tag, fields in enumerate(variants.values()):
             if fields:
                 members = " ".join(f"{ctype(kind)} f_{field};" for field, kind in fields.items())
                 self.line(f"    struct {{ {members} }} v_{tag};")
         self.line("} as; };")
         for tag, fields in enumerate(variants.values()):
-            self.emit_constructor(name, f"variant_{tag}_{name}", fields, f"v->as.v_{tag}.", tag)
+            self.emit_constructor(name, f"variant{c_name(name)}_{tag}", fields, f"v->as.v_{tag}.", tag)
 
     def emit_constructor(self, name, function, fields, place, tag=None):
         params = ", ".join(f"{ctype(kind)} p_{i}" for i, kind in enumerate(fields.values())) or "void"
-        self.line(f"static type_{name} *{function}({params}) {{")
-        self.line(f"    type_{name} *v = mini_alloc(sizeof(*v));")
+        self.line(f"static {ctype(name)}{function}({params}) {{")
+        self.line(f"    {ctype(name)}v = mini_alloc(sizeof(*v));")
         if tag is not None:
             self.line(f"    v->tag = {tag};")
         for i, field in enumerate(fields):
@@ -202,7 +202,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
         with self.braces(f"static void {name}({ctype(kind)} value) {{"):
             self.begin_roots()
             if kind in self.checker.structs:
-                self.display_fields(kind, self.checker.structs[kind], "value->")
+                self.display_fields(kind.rpartition(".")[2], self.checker.structs[kind], "value->")
             else:
                 for tag, (variant, fields) in enumerate(self.checker.enums[kind].items()):
                     with self.braces(f"if (value->tag == {tag}) {{"):

@@ -1,4 +1,4 @@
-# Especificação do Mini 2.3
+# Especificação do Mini 2.4
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -17,6 +17,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Um valor de `enum` tem uma única variante e não muda depois de criado. Dois
   valores são iguais se têm a mesma variante e campos iguais. Variáveis não
   podem ter o nome de um enum.
+- Um módulo exporta funções, estruturas e enums, usados como `modulo.nome`. Tipos
+  com o mesmo nome em módulos diferentes são diferentes.
 - `x += v` equivale a `x = x + v`, e assim para `-=`, `*=`, `/=` e `%=`. O
   recipiente e o índice do destino são avaliados uma vez.
 - Campos de estruturas são mutáveis e compartilhados, como listas e dicionários.
@@ -58,7 +60,7 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
     tipos_genericos = "[" nome { "," nome } "]" ;
     parametros   = parametro { "," parametro } ;
     parametro    = nome ":" tipo ;
-    tipo         = nome [ "[" tipo { "," tipo } "]" ] ;
+    tipo         = nome [ "." nome ] [ "[" tipo { "," tipo } "]" ] ;
     bloco        = "{" { separador | comando } "}" ;
     comando      = declaracao | ("let" | "const") nome [ ":" tipo ] "=" expressao
                  | destino atribuicao expressao | "print" "(" expressao ")"
@@ -113,7 +115,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 7 e grava na versão 7.
+O runtime lê bytecode nas versões 1 a 8 e grava na versão 8.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

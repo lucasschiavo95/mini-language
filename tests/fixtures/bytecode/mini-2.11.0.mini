@@ -1,0 +1,10 @@
+enum Pedido { Aberto(itens: int); Fechado }
+fn resumo(pedido: Pedido) -> string {
+    match pedido {
+        Aberto(itens) { return $"aberto com {itens}" }
+        Fechado { return "fechado" }
+    }
+}
+print(resumo(Pedido.Aberto(3)))
+print(resumo(Pedido.Fechado))
+print(Pedido.Aberto(1))

@@ -53,7 +53,8 @@ class Symbols:
         self.ambiguous = set()
         self.parameters = {}
         self.named_calls = []
-        self.qualified = []
+        self.qualified = []  # Names of other modules: (module, name), the token of the name and the call, if any.
+        self.doubts = []  # Tokens of fields and variants whose type is unknown here.
         self.members = {}
         nodes = parse_source(source)
         self.declare(nodes)
@@ -139,6 +140,9 @@ class Symbols:
             if symbol and symbol.kind in ("struct", "enum"):
                 self.refer(symbol, token)
             i += 1
+            if i + 1 < len(self.tokens) and self.tokens[i].value == "." and self.tokens[i + 1].kind == "NAME":
+                self.qualified.append(((token.value, self.tokens[i + 1].value), self.tokens[i + 1], None))
+                i += 2
             if i < len(self.tokens) and self.tokens[i].value == "[":
                 i = visit_type(i + 1)
                 while i < len(self.tokens) and self.tokens[i].value == ",":
@@ -250,8 +254,8 @@ class Symbols:
                 self.refer(symbol, self.tokens[self.indices[key(node.token)] + 2])
                 self.named_calls.append((symbol, node))
         elif variant:
-            member = self.indices[key(node.token)] + 2 * node.name.count(".")
-            self.qualified.append((node, self.tokens[member]))
+            module, name, *rest = node.name.split(".")
+            self.qualified.append(((module, name), self.tokens[self.indices[key(node.token)] + 2], None if rest else node))
         else:
             self.use(node.token, scope)
             if node.labels:
@@ -267,15 +271,12 @@ class Symbols:
         self.visit(node.value, scope)
         owner = self.root.lookup(self.type_of(node.value, scope))
         field = self.members.get(owner, {}).get(node.name)
-        if field is None:
+        if field:
+            self.refer(field, node.name_token)
             return
-        depth, value = 1, node.value
-        while isinstance(value, Member):
-            depth += 1
-            value = value.value
-        i = self.indices.get(key(node.token), -1) + 2 * depth
-        if 0 <= i < len(self.tokens) and self.tokens[i].value == node.name:
-            self.refer(field, self.tokens[i])
+        self.doubts.append(node.name_token)
+        if isinstance(node.value, Variable):
+            self.qualified.append(((node.value.name, node.name), node.name_token, None))
 
     def visit_Try(self, node, scope):
         self.block(node.body, scope)
@@ -300,24 +301,25 @@ class Symbols:
             for option in case.values if case.tag == "enum" else ():
                 if option.value in members:
                     self.refer(members[option.value], option.token)
+                else:
+                    self.doubts.append(option.token)
             # The names follow the tag and a bracket, with commas between them.
             start = self.indices[key(case.token)] + 2
             names = [self.tokens[start + 2 * i] for i, name in enumerate(case.names) if case.tag != "enum" or name != "_"]
             self.block(case.body, scope, *names)
 
     def case_variants(self, node, scope):
-        """Return the variants of the enum that a match selects from, if there is no doubt."""
+        """Return the variants of the enum that a match selects from, if this file alone tells it."""
         if node.family != "enum":
             return {}
-        names = {option.value for case in node.cases for option in case.values}
-        found = [members for enum, members in self.members.items() if enum.kind == "enum" and names <= set(members)]
-        known = self.members.get(self.root.lookup(self.type_of(node.value, scope)))
-        if known in found or len(found) == 1:
-            return known if known in found else found[0]
-        for members in found:
-            # Renaming a variant could miss these cases.
-            self.ambiguous.update(members[name] for name in names)
-        return {}
+        return self.members.get(self.root.lookup(self.type_of(node.value, scope)), {})
+
+    def member(self, kind, names):
+        """Return the symbol of a field or variant, or of a field of a variant."""
+        symbol = self.root.lookup(kind)
+        for name in names:
+            symbol = {**self.parameters.get(symbol, {}), **self.members.get(symbol, {})}.get(name)
+        return symbol
 
     def visit_While(self, node, scope):
         self.visit(node.condition, scope)

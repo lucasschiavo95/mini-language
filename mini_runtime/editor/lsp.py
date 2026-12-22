@@ -161,7 +161,7 @@ class Server:
         if not found:
             return None
         name, symbol, index = params["newName"], found.symbol, found.index
-        if symbol.dynamic or symbol in index.ambiguous:
+        if symbol.dynamic or symbol in index.ambiguous or found.doubtful:
             raise ValueError("Símbolo não pode ser renomeado com segurança")
         if (not NAME.fullmatch(name) or name in RESERVED
                 or any(other.name == name and other is not symbol for other in index.all)):

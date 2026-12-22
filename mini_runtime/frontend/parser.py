@@ -65,6 +65,8 @@ class Parser(ExpressionParser):
         if self.current.kind != "NAME":
             self.error("esperado nome de tipo")
         name = self.advance().value
+        if self.accept("."):
+            name += "." + self.name()
         if self.accept("["):
             args = [self.type_name()]
             while self.accept(","):

@@ -63,7 +63,7 @@ class ExpressionParser:
                 self.expect("]")
                 node = self.mark(Index(node, index), token)
             elif self.accept("."):
-                node = self.mark(Member(node, self.name()), token)
+                node = self.member(node, token)
             elif self.accept("?"):
                 node = self.mark(Unary("?", node), token)
             else:
@@ -131,14 +131,25 @@ class ExpressionParser:
         return key, self.expression()
 
     def name_or_call(self, token):
-        parts = [self.name()]
+        parts = [self.current]
+        self.name()
         while self.accept("."):
-            parts.append(self.name())
+            parts.append(self.current)
+            self.name()
         if self.accept("("):
-            return self.call(".".join(parts), token)
-        node = self.mark(Variable(parts[0]), token)
+            node = self.call(".".join(part.value for part in parts), token)
+            node.name_token = parts[-1]
+            return node
+        node = self.mark(Variable(token.value), token)
         for part in parts[1:]:
-            node = self.mark(Member(node, part), token)
+            node = self.mark(Member(node, part.value), token)
+            node.name_token = part
+        return node
+
+    def member(self, value, token):
+        name_token = self.current
+        node = self.mark(Member(value, self.name()), token)
+        node.name_token = name_token
         return node
 
     def call(self, name, token):

@@ -1,0 +1,26 @@
+# Módulo usado por modulos.mini. Exporta uma estrutura, um enum e funções.
+struct Ponto {
+    x: int
+    y: int
+}
+
+enum Forma {
+    Circulo(centro: Ponto, raio: int)
+    Retangulo(canto: Ponto, largura: int, altura: int)
+}
+
+fn mover(ponto: Ponto, x: int, y: int) {
+    ponto.x += x
+    ponto.y += y
+}
+
+fn area(forma: Forma) -> float {
+    match forma {
+        Circulo(_, raio) { return 3.14 * real(raio * raio) }
+        Retangulo(_, largura, altura) { return real(largura * altura) }
+    }
+}
+
+fn real(valor: int) -> float {
+    return unwrap(to_float(valor))
+}

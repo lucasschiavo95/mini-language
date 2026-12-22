@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.frontend.modules import link
 from mini_runtime.native.generator import build, emit_c
 from mini_runtime.tooling.runner import prepare
 from tests.support import output
@@ -63,11 +64,25 @@ print(number("erro"))
 print(error_info("E1", "falha")["code"])
 ''')
 
-    def compare(self, source):
-        expected = output(prepare(source, ".", typed=True))
+    def test_types_of_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "a.mini").write_text(
+                "struct b_c { x: int }; enum E { V(p: b_c, next: Option[E]); W }; fn e() -> E { return E.V(b_c(1), Some(E.W)) }",
+                encoding="utf-8")
+            Path(directory, "a_b.mini").write_text("struct c { x: int }; enum E { W }", encoding="utf-8")
+            self.compare("""import a
+import a_b
+struct E { x: a.E; y: a_b.E }
+let e = E(a.e(), a_b.E.W)
+print(e); print([e]); print(e == E(a.E.W, a_b.E.W)); print(a.b_c(x: 2)); print(a_b.c(3))
+match e.x { V(p, next) { p.x += 1; print(p.x); print(is_some(next)) } W { print(0) } }
+""", directory)
+
+    def compare(self, source, folder="."):
+        expected = output(prepare(source, folder, typed=True))
         with tempfile.TemporaryDirectory() as directory:
             exe = Path(directory) / ("program.exe" if os.name == "nt" else "program")
-            build(emit_c(parse_source(source)), exe)
+            build(emit_c(link(parse_source(source), folder)), exe)
             result = subprocess.run([str(exe)], capture_output=True, encoding="utf-8", check=True)
             self.assertEqual(result.stdout.splitlines(), expected)
 

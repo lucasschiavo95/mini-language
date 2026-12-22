@@ -132,8 +132,27 @@ pode juntar variantes, como em `Dinheiro, Pix { ... }`. Se faltar uma variante
 e não houver `else`, o programa é recusado.
 
 Os valores de um enum não mudam depois de criados e podem ser comparados com
-`==`. Como as estruturas, enums só existem no arquivo principal, pois módulos
-contêm apenas funções. `enum` continua válido como nome de variável e função.
+`==`. `enum` continua válido como nome de variável e função.
+
+## Módulos
+
+`import geometria` dá acesso às funções, estruturas e enums de
+`geometria.mini`, na mesma pasta, sempre com o nome do módulo na frente.
+
+    import geometria
+
+    let ponto = geometria.Ponto(1, 2)
+    let formas: list[geometria.Forma] = [geometria.Forma.Circulo(ponto, raio: 2)]
+    match formas[0] {
+        Circulo(_, raio) { print(raio) }
+        Retangulo { print("retângulo") }
+    }
+
+Nos casos do `match`, escreva só o nome da variante. Um módulo contém apenas
+funções, estruturas, enums e importações, sem variáveis nem comandos soltos.
+Para escrever um tipo ou criar um valor, importe o módulo que o declara, mesmo
+que outro módulo já o importe. Tipos de módulos diferentes são diferentes, ainda
+que tenham o mesmo nome. Veja `examples/linguagem/modulos.mini`.
 
 ## Coleções e erros
 

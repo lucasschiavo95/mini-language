@@ -13,3 +13,6 @@ uma função `sort`, nome que virou função da linguagem na versão seguinte.
 
 `mini-2.10.0.mbc` foi gerado de `mini-2.10.0.mini` pelo comando `mini build`
 da versão 2.10.0 publicada. O formato gerado é a versão 6.
+
+`mini-2.11.0.mbc` foi gerado de `mini-2.11.0.mini` pelo comando `mini build`
+da versão 2.11.0 publicada. O formato gerado é a versão 7.
