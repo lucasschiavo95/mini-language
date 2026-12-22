@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -24,9 +25,14 @@ class CommandLineTests(unittest.TestCase):
         path.write_text(source, encoding="utf-8")
         return path
 
-    def mini(self, *arguments):
+    def mini(self, *arguments, **options):
         return subprocess.run([sys.executable, str(ROOT / "mini.py"), *map(str, arguments)], cwd=self.root,
-                              capture_output=True, text=True, timeout=60)
+                              capture_output=True, text=True, timeout=60, **options)
+
+    def test_output_escapes_characters_outside_its_encoding(self):
+        program = self.write("emoji.mini", 'print("ação 😀"); print("fim")')
+        result = self.mini("run", program, encoding="cp1252", env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual((result.returncode, result.stdout.splitlines()), (0, ["ação \\U0001f600", "fim"]))
 
     def test_exit_in_a_test_file_does_not_hide_later_failures(self):
         self.write("test_a.mini", "exit(0)")

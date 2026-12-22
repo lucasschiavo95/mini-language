@@ -198,8 +198,15 @@ def main(argv=None):
     sys.exit(guarded(run_job, job, limits))
 
 
+def escape_unsupported_characters():
+    """Print what the output encoding cannot represent as an escape instead of failing."""
+    if getattr(sys.stdout, "errors", None) == "strict" and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
+
+
 def guarded(action, *args):
     """Turn an interruption or an exhausted Python stack into an exit status."""
+    escape_unsupported_characters()
     try:
         return action(*args)
     except RecursionError:
