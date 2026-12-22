@@ -78,6 +78,7 @@ class QualityTests(unittest.TestCase):
 
         started = Event()
         budget = Budget(Limits(max_tasks=1))
+
         def work(cancel):
             started.set()
             cancel.wait(2)

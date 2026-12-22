@@ -4,7 +4,7 @@ from pathlib import Path
 from mini_runtime.runtime.policy_access import AccessPermissions
 from mini_runtime.runtime.policy_config import load_policy_values
 from mini_runtime.runtime.policy_files import FilePermissions
-from mini_runtime.runtime.policy_network import NetworkPermissions, open_url
+from mini_runtime.runtime.policy_network import NetworkPermissions
 
 
 def __getattr__(name):
@@ -29,27 +29,26 @@ class Policy(FilePermissions, AccessPermissions, NetworkPermissions):
         for name in ("read", "write"):
             object.__setattr__(self, name, tuple(str(Path(root).resolve()) for root in getattr(self, name)))
 
-
     @classmethod
     def load(cls, filename):
         return cls(**load_policy_values(filename))
 
 
-def check_builtin(name, args, policy):
-    if not policy:
-        return
-    if name in ("read_text", "try_read_text", "file_exists", "file_is_file", "list_dir", "write_text", "make_dir", "copy_file", "http_get", "env") and (not args or type(args[0]) is not str):
-        raise ValueError(f"{name} exige string")
-    if name in ("read_text", "try_read_text", "file_exists", "file_is_file", "list_dir"):
-        return policy.path(args[0], "read")
-    elif name in ("write_text", "write_text_atomic", "make_dir"):
-        return policy.path(args[0], "write")
-    elif name == "copy_file":
-        return policy.path(args[0], "read"), policy.path(args[1], "write")
-    elif name == "glob_files":
-        return  # The automation implementation performs the bounded directory scan.
-    elif name == "http_get":
-        policy.url(args[0])
-    elif name == "env":
-        policy.environment(args[0])
+READ_BUILTINS = {"read_text", "try_read_text", "file_exists", "file_is_file", "list_dir"}
+WRITE_BUILTINS = {"write_text", "write_text_atomic", "make_dir"}
 
+
+def check_builtin(name, args, policy):
+    """Deny a built-in the policy does not allow, or return its allowed paths."""
+    guarded = name in READ_BUILTINS or name in WRITE_BUILTINS or name in ("copy_file", "http_get", "env")
+    if not policy or not guarded:
+        return None  # glob_files checks each path while it scans the directory.
+    if not args or type(args[0]) is not str:
+        raise ValueError(f"{name} exige string")
+    if name in READ_BUILTINS:
+        return policy.path(args[0], "read")
+    if name in WRITE_BUILTINS:
+        return policy.path(args[0], "write")
+    if name == "copy_file":
+        return policy.path(args[0], "read"), policy.path(args[1], "write")
+    return policy.url(args[0]) if name == "http_get" else policy.environment(args[0])

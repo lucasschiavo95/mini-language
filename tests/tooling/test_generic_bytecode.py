@@ -24,4 +24,3 @@ print(id(d["a"]))
             path = Path(directory) / "generics.mbc"
             save(path, Compiler().program(nodes), typed=True)
             self.assertEqual(output(load(path)), ["7"])
-

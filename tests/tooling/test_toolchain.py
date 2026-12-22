@@ -89,4 +89,3 @@ class ToolchainTests(unittest.TestCase):
             result = subprocess.run([sys.executable, str(main), "-f", str(binary)],
                                     check=True, capture_output=True, text=True)
             self.assertEqual(result.stdout.strip(), "42")
-

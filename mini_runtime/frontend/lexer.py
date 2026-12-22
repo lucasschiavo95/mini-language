@@ -1,3 +1,4 @@
+"""Split Mini source into tokens."""
 import re
 from dataclasses import dataclass
 from mini_runtime.frontend.diagnostics import SourceError
@@ -40,6 +41,3 @@ def tokenize(source: str, source_name=None) -> list[Token]:
         pos = match.end()
     tokens.append(Token("EOF", "", line, col, source_name))
     return tokens
-
-
-

@@ -5,7 +5,7 @@ from threading import Event
 
 from mini_runtime.frontend.compiler import Code
 from mini_runtime.runtime.tasks import Task
-from mini_runtime.semantics.typesystem import bind_type, substitute, value_type
+from mini_runtime.semantics.typesystem import bind_type, complete_bindings, substitute, value_type
 
 
 class _CombinedCancellation:
@@ -38,33 +38,38 @@ class TaskRuntime:
                 task_depth=self.depth + 1, cancel_event=cancel_event)
         return snapshot["globals"].values["$result"]
 
+    def _function(self, action, name):
+        function = self.state["functions"].get(name)
+        if function is None or len(function.params) != 1:
+            raise ValueError(f"{action} exige função Mini com um parâmetro")
+        return function
+
+    def _snapshot(self, value):
+        """Copy the globals and the argument so a task cannot change the caller's data."""
+        globals_, value = deepcopy((self.state["globals"], value))
+        shared = {name: dict(self.state[name]) for name in ("functions", "structures", "externals")}
+        return {**shared, "globals": globals_, "argv": list(self.state["argv"])}, value
+
     def spawn(self, values, token):
-        functions = self.state["functions"]
-        if (len(values) != 2 or type(values[0]) is not str or values[0] not in functions
-                or len(functions[values[0]].params) != 1):
+        if len(values) != 2 or type(values[0]) is not str:
             raise ValueError("spawn exige função Mini com um parâmetro")
+        target, value = values
+        fn = self._function("spawn", target)
         if self.depth >= 2:
             raise ValueError("Limite de profundidade de tarefas atingido")
-        target, value = values
-        fn = functions[target]
         bindings = {}
         if fn.params[0][1] and not bind_type(value_type(value), fn.params[0][1], fn.type_params, bindings):
             raise ValueError("Argumento incompatível com a tarefa")
-        for variable in fn.type_params:
-            bindings.setdefault(variable, "?")
-        result_type = substitute(fn.result_type, bindings) or "?"
-        snapshot = deepcopy(self.state)
-        value = deepcopy(value)
+        result_type = substitute(fn.result_type, complete_bindings(fn.type_params, bindings)) or "?"
+        snapshot, value = self._snapshot(value)
         self.budget.share()
         return Task(result_type, lambda event: self._invoke(target, value, token, snapshot, event), self.budget)
 
     def parallel_map(self, values, token):
-        functions = self.state["functions"]
         if len(values) != 2 or type(values[0]) is not str or type(values[1]) is not list:
             raise ValueError("parallel_map exige nome de função e lista")
         target, items = values
-        if target not in functions or len(functions[target].params) != 1:
-            raise ValueError("parallel_map exige função Mini com um parâmetro")
+        self._function("parallel_map", target)
         if self.depth >= 2 or len(items) > 256:
             raise ValueError("Limite de paralelismo atingido")
         if not items:
@@ -75,8 +80,7 @@ class TaskRuntime:
         def worker(item):
             if cancellation.is_set():
                 raise ValueError("Tarefa cancelada")
-            # Copy the argument as well as the globals so workers cannot mutate the caller's data.
-            snapshot, argument = deepcopy((self.state, item))
+            snapshot, argument = self._snapshot(item)
             return self._invoke(target, argument, token, snapshot, cancellation)
 
         self.budget.share()

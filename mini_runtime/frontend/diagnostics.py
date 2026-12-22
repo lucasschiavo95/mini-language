@@ -1,11 +1,19 @@
 """Source locations shared by the CLI and language server."""
+import re
 from pathlib import Path
 import unicodedata
+
+MODULE_PREFIX = re.compile(r"__m[0-9a-f]{16}\.")
+
+
+def hide_module_prefix(text):
+    """Remove the internal prefix that the linker gives to module functions."""
+    return MODULE_PREFIX.sub("", text)
 
 
 class SourceError(ValueError):
     def __init__(self, message, token):
-        self.message = message
+        self.message = message = hide_module_prefix(message)
         self.token = token
         prefix = f"{token.source}: " if token.source else ""
         super().__init__(f"{prefix}Linha {token.line}, coluna {token.col}: {message}")
@@ -31,6 +39,7 @@ def render(error, source=None):
         return str(error)
     line = lines[token.line - 1].rstrip("\r")
     start = max(0, token.col - 1)
+
     def width_of(char):
         if unicodedata.combining(char):
             return 0
@@ -41,12 +50,16 @@ def render(error, source=None):
     return f"{error}\n  {line}\n  {padding}{'^' * width}"
 
 
+def units(text):
+    """Return the length of a text in UTF-16 units, as the LSP counts it."""
+    return len(text.encode("utf-16-le")) // 2
+
+
 def lsp_range(source, token):
-    lines = source.splitlines()
+    lines = source.split("\n")
     line = max(0, token.line - 1)
     prefix = lines[line][:max(0, token.col - 1)] if line < len(lines) else ""
-    width = token.value if token.kind not in ("EOF", "NEWLINE") else ""
-    units = lambda text: len(text.encode("utf-16-le")) // 2
+    text = "" if token.kind in ("EOF", "NEWLINE") else token.value
     start = units(prefix)
     return {"start": {"line": line, "character": start},
-            "end": {"line": line, "character": start + max(1, units(width))}}
+            "end": {"line": line, "character": start + max(1, units(text))}}

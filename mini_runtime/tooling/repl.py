@@ -1,74 +1,82 @@
+"""Interactive terminal that keeps the state of accepted entries."""
 from copy import deepcopy
 from pathlib import Path
 
-from mini_runtime.semantics.checker import check
+from mini_runtime.frontend.ast_nodes import Extern, Function, Import, Struct
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.lexer import tokenize
 from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.optimizer import fold
-from mini_runtime.frontend.parser import Function, Extern, Import, Struct
+from mini_runtime.runtime.limits import Budget
 from mini_runtime.runtime.vm import execute
+from mini_runtime.semantics.checker import check
+
+DECLARATIONS = (Function, Extern, Struct)
+
+
+class Session:
+    def __init__(self, typed, optimize, budget):
+        self.typed = typed
+        self.optimize = optimize
+        self.budget = budget
+        self.reset()
+
+    def reset(self):
+        self.history = ""
+        self.state = {}
+
+    def run(self, source):
+        """Run an entry and keep its effects only if it succeeds."""
+        current = parse_source(source)
+        combined = self.history + "\n" + source
+        nodes = link(parse_source(combined), Path.cwd())
+        if self.typed:
+            check(nodes)
+        count = sum(not isinstance(node, (*DECLARATIONS, Import)) for node in current)
+        program = [node for node in nodes if isinstance(node, DECLARATIONS)]
+        if count:
+            program += [node for node in nodes if not isinstance(node, DECLARATIONS)][-count:]
+        if self.optimize:
+            program = fold(program)
+        trial = deepcopy(self.state)
+        self.budget.restart()
+        execute(Compiler().program(program), state=trial, budget=self.budget)
+        self.state, self.history = trial, combined
+
+
+def read_entry():
+    """Read a line and its continuation while a bracket is open."""
+    source = input("Mini> ")
+    while not source.strip().startswith(":"):
+        values = [token.value for token in tokenize(source)]
+        if sum(value in ("{", "(", "[") for value in values) <= sum(value in ("}", ")", "]") for value in values):
+            break
+        source += "\n" + input("... ")
+    return source
 
 
 def interact(typed=False, optimize=False, limits=None):
-    from mini_runtime.runtime.limits import Budget
     budget = Budget(limits)
+    session = Session(typed, optimize, budget)
+    print("Mini interativo. Use :help para ajuda e :quit para sair.")
     try:
-        _interact(typed, optimize, budget)
+        while True:
+            try:
+                source = read_entry()
+                command = source.strip()
+                if command == ":quit":
+                    return
+                if command == ":help":
+                    print(":quit sair, :reset limpar estado, :help mostrar ajuda")
+                elif command == ":reset":
+                    session.reset()
+                    print("Estado limpo.")
+                elif command:
+                    session.run(source)
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return
+            except (ValueError, ArithmeticError, OSError) as error:
+                print(f"Erro: {error}")
     finally:
         budget.close()
-
-
-def _interact(typed, optimize, budget):
-    print("Mini interativo. Use :help para ajuda e :quit para sair.")
-    history = ""
-    state = {}
-    while True:
-        try:
-            line = input("Mini> ")
-            if line.strip() == ":quit":
-                return
-            if line.strip() == ":help":
-                print(":quit sair, :reset limpar estado, :help mostrar ajuda")
-                continue
-            if line.strip() == ":reset":
-                history, state = "", {}
-                print("Estado limpo.")
-                continue
-            if not line.strip():
-                continue
-            source = line
-            while True:
-                tokens = tokenize(source)
-                balance = sum(1 if t.value in ("{", "(", "[") else
-                              -1 if t.value in ("}", ")", "]") else 0 for t in tokens)
-                if balance <= 0:
-                    break
-                source += "\n" + input("... ")
-            current = parse_source(source)
-            combined = history + "\n" + source
-            nodes = link(parse_source(combined), Path.cwd())
-            if typed:
-                check(nodes)
-            count = sum(not isinstance(n, (Function, Extern, Import, Struct)) for n in current)
-            functions = [n for n in nodes if isinstance(n, (Function, Extern, Struct))]
-            statements = [n for n in nodes if not isinstance(n, (Function, Extern, Struct))]
-            fresh = statements[-count:] if count else []
-            if optimize:
-                functions, fresh = fold(functions), fold(fresh)
-            code = Compiler().program(functions + fresh)
-            trial = deepcopy(state)
-            execute(code, state=trial, budget=budget)
-            state, history = trial, combined
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return
-        except (ValueError, ZeroDivisionError, OverflowError, OSError) as error:
-            print(f"Erro: {error}")
-
-
-
-
-
-
-

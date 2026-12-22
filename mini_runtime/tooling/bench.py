@@ -73,18 +73,21 @@ def run_benchmarks(repeat=3):
     return report
 
 
+def write_report(report, output=None):
+    text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    if output:
+        output.write_text(text, encoding="utf-8")
+    else:
+        print(text, end="")
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description="Benchmarks do Mini")
     cli.add_argument("--repeat", type=int, default=3)
     cli.add_argument("--output", type=Path)
     args = cli.parse_args(argv)
-    result = json.dumps(run_benchmarks(args.repeat), indent=2, ensure_ascii=False) + "\n"
-    if args.output:
-        args.output.write_text(result, encoding="utf-8")
-    else:
-        print(result, end="")
+    write_report(run_benchmarks(args.repeat), args.output)
 
 
 if __name__ == "__main__":
     main()
-

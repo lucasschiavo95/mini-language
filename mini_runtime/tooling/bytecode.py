@@ -1,3 +1,4 @@
+"""Mini bytecode files: encoding, structural checks and loading."""
 import json
 import math
 import re
@@ -6,33 +7,34 @@ from pathlib import Path
 from mini_runtime.frontend.compiler import Code, FunctionCode
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.semantics.typesystem import split_type
-from mini_runtime.tooling.bytecode_verifier import verify
+from mini_runtime.tooling.bytecode_verifier import jump_targets, verify
 
 
 VERSION = 4
-ARITY = {
-    "PROPAGATE": 0,
-    "PUSH": 1, "LOAD": 1, "DECLARE": 2, "CONST": 2, "STORE": 2, "ENTER": 0, "LEAVE": 0,
-    "DICT": 1, "EXTERN": 5, "DEF": 2, "STRUCT": 2, "FIELD": 1, "LIST": 1, "INDEX": 0, "CALL": 2, "RETURN": 0, "NEG": 0,
-    "NOT": 0, "CHECK_BOOL": 0, "ADD": 0, "SUB": 0, "MUL": 0, "DIV": 0,
-    "EQ": 0, "NE": 0, "LT": 0, "LE": 0, "GT": 0, "GE": 0,
-    "PRINT": 0, "POP": 0, "SET_INDEX": 1, "UNWIND": 1, "ITER_INIT": 0, "ITER_NEXT": 1, "ITER_END": 0, "CALL_NAMED": 3, "JUMP": 1, "JUMP_IF_FALSE": 1, "TRY": 4, "ESCAPE": 1, "LOOP_DISPATCH": 3,
-}
+MAX_BYTES = 16_000_000
+TYPE_ARITIES = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
+TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
+C_TYPES = ("int", "float", "bool", "string")
 
 
-def encode(code):
-    instructions = []
-    for instruction in code:
-        op, *args = instruction
-        if op == "DEF":
-            name, function = args
-            args = [name, {"params": function.params, "result": function.result_type, "types": function.type_params, "code": encode(function.code)}]
-        elif op == "TRY":
-            body, name, handler, final = args
-            args = [encode(body), name, encode(handler), encode(final)]
-        instructions.append([op, *args])
-    locations = [None if t is None else [t.kind, t.value, t.line, t.col] for t in code.locations]
-    return {"instructions": instructions, "locations": locations}
+def text(value):
+    return isinstance(value, str)
+
+
+def optional_text(value):
+    return value is None or isinstance(value, str)
+
+
+def count(value):
+    return type(value) is int and value >= 0
+
+
+def constant(value):
+    return type(value) in (str, int, bool) or type(value) is float and math.isfinite(value)
+
+
+def anything(value):
+    return True
 
 
 def valid_type(name):
@@ -42,96 +44,106 @@ def valid_type(name):
         return False
     base, args = split_type(name)
     if args:
-        arities = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
-        return base in arities and len(args) == arities[base] and all(valid_type(a) for a in args)
-    return re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", base) is not None
+        return TYPE_ARITIES.get(base) == len(args) and all(valid_type(a) for a in args)
+    return TYPE_NAME.fullmatch(base) is not None
+
+
+def c_type(value):
+    return value in C_TYPES
+
+
+def pairs(accepts):
+    """Accept a list of [name, type] pairs."""
+    def check(value):
+        return isinstance(value, list) and all(
+            isinstance(pair, list) and len(pair) == 2 and text(pair[0]) and accepts(pair[1]) for pair in value)
+    return check
+
+
+def labels(value):
+    return isinstance(value, list) and all(map(optional_text, value))
+
+
+# Checks for the operands of each instruction and the message for invalid ones.
+OPERANDS = {
+    **{op: ((), "") for op in (
+        "PROPAGATE", "ENTER", "LEAVE", "INDEX", "RETURN", "NEG", "NOT", "CHECK_BOOL", "ADD", "SUB", "MUL", "DIV",
+        "EQ", "NE", "LT", "LE", "GT", "GE", "PRINT", "POP", "ITER_INIT", "ITER_END")},
+    "PUSH": ((constant,), "Constante inválida"),
+    "LOAD": ((text,), "Variável inválida"),
+    **{op: ((text, valid_type), "Variável inválida") for op in ("DECLARE", "CONST", "STORE")},
+    **{op: ((count,), "Tamanho inválido") for op in ("LIST", "DICT", "UNWIND")},
+    **{op: ((count,), "Salto inválido") for op in ("JUMP", "JUMP_IF_FALSE", "ITER_NEXT")},
+    "LOOP_DISPATCH": ((count, count, count), "Destino de laço inválido"),
+    "ESCAPE": ((lambda value: value in ("break", "continue"),), "Saída de laço inválida"),
+    "FIELD": ((text,), "Campo inválido"),
+    "SET_INDEX": ((optional_text,), "Destino inválido"),
+    "CALL": ((text, count), "Chamada inválida"),
+    "CALL_NAMED": ((text, count, labels), "Chamada inválida"),
+    "STRUCT": ((text, pairs(valid_type)), "Estrutura inválida"),
+    "EXTERN": ((text, pairs(c_type), c_type, text, text), "Declaração C inválida"),
+    "DEF": ((text, lambda value: isinstance(value, dict)), "Função inválida"),
+    "TRY": ((anything, optional_text, anything, anything), "Captura inválida"),
+}
+
+
+def encode(code):
+    instructions = []
+    for instruction in code:
+        op, *args = instruction
+        if op == "DEF":
+            name, function = args
+            args = [name, {"params": function.params, "result": function.result_type,
+                           "types": function.type_params, "code": encode(function.code)}]
+        elif op == "TRY":
+            body, name, handler, final = args
+            args = [encode(body), name, encode(handler), encode(final)]
+        instructions.append([op, *args])
+    locations = [None if t is None else [t.kind, t.value, t.line, t.col] for t in code.locations]
+    return {"instructions": instructions, "locations": locations}
+
+
+def decode_function(data):
+    if not valid_type(data["result"]):
+        raise ValueError("Função inválida")
+    if not pairs(valid_type)(data["params"]):
+        raise ValueError("Parâmetros inválidos")
+    type_params = data.get("types", [])
+    if not isinstance(type_params, list) or not all(map(text, type_params)):
+        raise ValueError("Parâmetros de tipo inválidos")
+    return FunctionCode(data["params"], data["result"], decode(data["code"]), type_params)
+
+
+def decode_location(value):
+    if value is None:
+        return None
+    if isinstance(value, list) and [type(item) for item in value] == [str, str, int, int]:
+        return Token(*value)
+    raise ValueError("Posição inválida")
 
 
 def decode(data):
-    code = Code()
     raw, locations = data["instructions"], data["locations"]
     if not isinstance(raw, list) or not isinstance(locations, list) or len(raw) != len(locations):
         raise ValueError("Estrutura de bytecode inválida")
+    code = Code()
     for item in raw:
-        if not isinstance(item, list) or not item or item[0] not in ARITY or len(item) != ARITY[item[0]] + 1:
+        if not isinstance(item, list) or not item or item[0] not in OPERANDS:
             raise ValueError("Instrução inválida")
         op, *args = item
+        checks, message = OPERANDS[op]
+        if len(args) != len(checks):
+            raise ValueError("Instrução inválida")
+        if (not all(check(arg) for check, arg in zip(checks, args))
+                or op == "CALL_NAMED" and len(args[2]) != args[1]
+                or any(target > len(raw) for target in jump_targets(op, args))):
+            raise ValueError(message)
         if op == "TRY":
-            body, name, handler, final = args
-            if name is not None and not isinstance(name, str):
-                raise ValueError("Captura inválida")
-            args = [decode(body), name, decode(handler), decode(final)]
-        elif op == "EXTERN":
-            name, params, result, library, symbol = args
-            if not all(isinstance(x, str) for x in (name, result, library, symbol)) or not isinstance(params, list) or any(
-                not isinstance(p, list) or len(p) != 2 or not isinstance(p[0], str) or p[1] not in ("int", "float", "bool", "string") for p in params
-            ) or result not in ("int", "float", "bool", "string"):
-                raise ValueError("Declaração C inválida")
+            args = [decode(args[0]), args[1], decode(args[2]), decode(args[3])]
         elif op == "DEF":
-            name, fn = args
-            if not isinstance(name, str) or not isinstance(fn, dict) or not valid_type(fn["result"]):
-                raise ValueError("Função inválida")
-            params = fn["params"]
-            if not isinstance(params, list) or any(
-                not isinstance(p, list) or len(p) != 2 or not isinstance(p[0], str) or not valid_type(p[1])
-                for p in params
-            ):
-                raise ValueError("Parâmetros inválidos")
-            type_params = fn.get("types", [])
-            if not isinstance(type_params, list) or any(not isinstance(t, str) for t in type_params):
-                raise ValueError("Parâmetros de tipo inválidos")
-            args = [name, FunctionCode(params, fn["result"], decode(fn["code"]), type_params)]
-        elif op == "STRUCT":
-            name, fields = args
-            if not isinstance(name, str) or not isinstance(fields, list) or any(
-                not isinstance(f, list) or len(f) != 2 or not isinstance(f[0], str) or not valid_type(f[1])
-                for f in fields
-            ):
-                raise ValueError("Estrutura inválida")
-        elif op == "FIELD":
-            if not isinstance(args[0], str):
-                raise ValueError("Campo inválido")
-        elif op == "PUSH":
-            if type(args[0]) not in (str, int, float, bool) or (
-                type(args[0]) is float and not math.isfinite(args[0])
-            ):
-                raise ValueError("Constante inválida")
-        elif op in ("JUMP", "JUMP_IF_FALSE", "ITER_NEXT"):
-            if type(args[0]) is not int or not 0 <= args[0] <= len(raw):
-                raise ValueError("Salto inválido")
-        elif op in ("LIST", "DICT", "UNWIND"):
-            if type(args[0]) is not int or args[0] < 0:
-                raise ValueError("Tamanho inválido")
-        elif op == "ESCAPE":
-            if args[0] not in ("break", "continue"):
-                raise ValueError("Saída de laço inválida")
-        elif op == "LOOP_DISPATCH":
-            if (any(type(a) is not int or not 0 <= a <= len(raw) for a in args[:2])
-                    or type(args[2]) is not int or args[2] < 0):
-                raise ValueError("Destino de laço inválido")
-        elif op == "SET_INDEX":
-            if args[0] is not None and not isinstance(args[0], str):
-                raise ValueError("Destino inválido")
-        elif op == "CALL_NAMED":
-            if (not isinstance(args[0], str) or type(args[1]) is not int or args[1] < 0
-                    or not isinstance(args[2], list) or len(args[2]) != args[1]
-                    or any(x is not None and not isinstance(x, str) for x in args[2])):
-                raise ValueError("Chamada inválida")
-        elif op == "CALL":
-            if not isinstance(args[0], str) or type(args[1]) is not int or args[1] < 0:
-                raise ValueError("Chamada inválida")
-        elif op in ("LOAD", "DECLARE", "CONST", "STORE"):
-            if not isinstance(args[0], str) or (op != "LOAD" and not valid_type(args[1])):
-                raise ValueError("Variável inválida")
+            args[1] = decode_function(args[1])
         code.append((op, *args))
-    for loc in locations:
-        if loc is None:
-            code.locations.append(None)
-        elif (isinstance(loc, list) and len(loc) == 4 and isinstance(loc[0], str)
-              and isinstance(loc[1], str) and type(loc[2]) is int and type(loc[3]) is int):
-            code.locations.append(Token(*loc))
-        else:
-            raise ValueError("Posição inválida")
+    code.locations.extend(map(decode_location, locations))
     return code
 
 
@@ -144,8 +156,8 @@ def save(path, code, typed=False, optimized=False):
 def load(path):
     try:
         with Path(path).open("rb") as stream:
-            raw = stream.read(16_000_001)
-        if len(raw) > 16_000_000:
+            raw = stream.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
             raise ValueError("Bytecode excede o limite de 16 MB")
         data = json.loads(raw.decode("utf-8-sig"))
         if data["format"] != "Mini" or type(data["version"]) is not int or data["version"] not in (1, 2, 3, VERSION):
@@ -153,18 +165,3 @@ def load(path):
         return verify(decode(data["code"]))
     except (KeyError, TypeError, IndexError, RecursionError) as error:
         raise ValueError("Arquivo de bytecode inválido") from error
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

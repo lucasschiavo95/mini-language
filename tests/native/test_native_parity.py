@@ -48,6 +48,7 @@ print(number("41"))
 print(number("erro"))
 print(error_info("E1", "falha")["code"])
 ''')
+
     def compare(self, source):
         expected = output(prepare(source, ".", typed=True))
         with tempfile.TemporaryDirectory() as directory:

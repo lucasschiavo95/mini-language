@@ -1,9 +1,11 @@
 """Expression grammar for the Mini parser."""
 import json
+
 from mini_runtime.frontend.ast_nodes import (
     Binary, Call, DictLiteral, Index, ListLiteral, Literal, Member, Unary, Variable,
 )
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.runtime.numeric import INT_MIN
 
 
 class ExpressionParser:
@@ -46,7 +48,6 @@ class ExpressionParser:
         if self.accept("-"):
             if self.current.kind == "NUMBER" and self.current.value == "9223372036854775808":
                 self.advance()
-                from mini_runtime.runtime.numeric import INT_MIN
                 return self.mark(Literal(INT_MIN), token)
             return self.mark(Unary("-", self.factor()), token)
         node = self.primary()
@@ -83,76 +84,53 @@ class ExpressionParser:
                 raise SourceError("literal numérico inválido", token) from None
             return self.mark(Literal(value), token)
         if token.kind == "STRING":
-            self.advance()
-            try:
-                value = json.loads(token.value)
-            except ValueError:
-                raise SourceError("escape inválido", token) from None
-            return self.mark(Literal(value), token)
-        if self.accept("true"):
-            return self.mark(Literal(True), token)
-        if self.accept("false"):
-            return self.mark(Literal(False), token)
+            return self.mark(Literal(self.string_value()), token)
+        if self.accept("true") or self.accept("false"):
+            return self.mark(Literal(token.value == "true"), token)
         if self.accept("("):
             node = self.expression()
             self.expect(")")
             return node
         if self.accept("{"):
-            items = []
-            if not self.accept("}"):
-                while True:
-                    key = self.expression()
-                    self.expect(":")
-                    items.append((key, self.expression()))
-                    if self.accept("}"):
-                        break
-                    self.expect(",")
-            return self.mark(DictLiteral(items), token)
+            return self.mark(DictLiteral(self.items("}", self.dictionary_entry)), token)
         if self.accept("["):
-            items = self.arguments("]")
-            return self.mark(ListLiteral(items), token)
+            return self.mark(ListLiteral(self.items("]", self.expression)), token)
         if token.kind == "NAME":
-            name = self.name()
-            parts = [name]
-            while self.accept("."):
-                parts.append(self.name())
-            if self.accept("("):
-                args, labels, label_tokens = self.call_arguments()
-                call = self.mark(Call(".".join(parts), args, labels), token)
-                call.label_tokens = label_tokens
-                return call
-            node = self.mark(Variable(parts[0]), token)
-            for part in parts[1:]:
-                node = self.mark(Member(node, part), token)
-            return node
+            return self.name_or_call(token)
         self.error("esperado valor, variável, lista ou '('")
 
-    def call_arguments(self):
-        args, labels, label_tokens, named = [], [], [], False
-        if not self.accept(")"):
-            while True:
-                label = label_token = None
-                if self.current.kind == "NAME" and self.tokens[self.index + 1].value == ":":
-                    label_token = self.advance()
-                    label = label_token.value
-                    self.expect(":")
-                    named = True
-                elif named:
-                    self.error("argumento posicional após argumento nomeado")
-                args.append(self.expression())
-                labels.append(label)
-                label_tokens.append(label_token)
-                if self.accept(")"):
-                    break
-                self.expect(",")
-        return args, labels if named else [], label_tokens if named else []
+    def dictionary_entry(self):
+        key = self.expression()
+        self.expect(":")
+        return key, self.expression()
 
-    def arguments(self, closing):
-        items = []
-        if not self.accept(closing):
-            while True:
-                items.append(self.expression())
-                if self.accept(closing):
-                    break
-                self.expect(",")
-        return items
+    def name_or_call(self, token):
+        parts = [self.name()]
+        while self.accept("."):
+            parts.append(self.name())
+        if self.accept("("):
+            return self.call(".".join(parts), token)
+        node = self.mark(Variable(parts[0]), token)
+        for part in parts[1:]:
+            node = self.mark(Member(node, part), token)
+        return node
+
+    def call(self, name, token):
+        labels = []
+
+        def argument():
+            label = None
+            if self.current.kind == "NAME" and self.tokens[self.index + 1].value == ":":
+                label = self.advance()
+                self.expect(":")
+            elif any(labels):
+                self.error("argumento posicional após argumento nomeado")
+            labels.append(label)
+            return self.expression()
+
+        args = self.items(")", argument)
+        if not any(labels):
+            labels = []
+        node = self.mark(Call(name, args, [label and label.value for label in labels]), token)
+        node.label_tokens = labels
+        return node

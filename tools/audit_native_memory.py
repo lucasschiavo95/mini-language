@@ -8,6 +8,7 @@ import tempfile
 
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.tooling.native import emit_c
+from mini_runtime.tooling.native_build import compiler_command, find_compiler, is_msvc
 
 SOURCE = '''
 struct Box { value: string }
@@ -47,8 +48,7 @@ def main():
                 command = f'call "{devcmd}" -arch=x64 && "{sys.executable}" -m tools.audit_native_memory'
                 return subprocess.call(command, shell=True, executable=os.environ.get("COMSPEC", "cmd.exe"))
     names = ("cl", "clang", "gcc", "cc") if os.name == "nt" else ("clang", "gcc", "cc", "cl")
-    compiler = next((path for name in names
-                     if (path := shutil.which(name))), None)
+    compiler = find_compiler(names)
     if not compiler:
         print("Compilador C com sanitizador indisponível.")
         return 1
@@ -57,19 +57,15 @@ def main():
         source = root / "audit.c"
         executable = root / ("audit.exe" if os.name == "nt" else "audit")
         source.write_text(emit_c(parse_source(SOURCE)), encoding="utf-8")
-        if Path(compiler).stem.lower() == "cl":
-            command = [compiler, "/nologo", "/std:c11", "/fsanitize=address", "/Zi",
-                       str(source), f"/Fe:{executable}", "/link", "/INCREMENTAL:NO"]
+        if is_msvc(compiler):
+            command = [*compiler_command(compiler, source, executable, ("/fsanitize=address", "/Zi")),
+                       "/link", "/INCREMENTAL:NO"]
         else:
-            command = [compiler, "-std=c11", "-g", "-O1", "-fsanitize=address,undefined",
-                       "-fno-omit-frame-pointer", str(source), "-o", str(executable)]
-            if sys.platform != "win32":
-                command.append("-lm")
-            if os.sys.platform.startswith("linux"):
-                command.append("-ldl")
+            command = compiler_command(compiler, source, executable, (
+                "-g", "-O1", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"))
         subprocess.run(command, cwd=root, check=True, timeout=120)
         environment = dict(os.environ)
-        if os.sys.platform.startswith("linux"):
+        if sys.platform.startswith("linux"):
             environment.setdefault("ASAN_OPTIONS", "detect_leaks=1:halt_on_error=1")
             environment.setdefault("UBSAN_OPTIONS", "halt_on_error=1")
         subprocess.run([str(executable)], cwd=root, env=environment, check=True, timeout=60)

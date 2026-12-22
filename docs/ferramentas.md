@@ -30,6 +30,8 @@ Use `n` para avançar sem entrar em funções e `out` para sair da função atua
 
     python mini.py build examples/linguagem/exemplo.mini -o exemplo.mbc --incremental
 
+Execute o arquivo gerado com `python mini.py run exemplo.mbc`.
+
 O cache `.mini-cache` fica ao lado do arquivo de entrada. Mudanças no
 código, dependências ou opções geram outra chave. Entradas corrompidas
 são recompiladas. O compilador ainda resolve módulos para descobrir

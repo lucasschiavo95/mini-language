@@ -2,7 +2,7 @@
 import math
 import re
 
-from mini_runtime.semantics.typesystem import Variant
+from mini_runtime.semantics.type_algebra import Variant
 from mini_runtime.runtime.numeric import check_number
 
 INTEGER = re.compile(r"[+-]?[0-9]+")

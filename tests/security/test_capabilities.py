@@ -66,6 +66,7 @@ for row in snapshot { print(row[1]) }
             (allowed / "a.txt").write_text("a", encoding="utf-8")
             policy = Policy(read=(str(allowed.resolve()),))
             self.assertEqual(len(policy.glob(str(allowed / "*.txt"))), 1)
+            self.assertEqual(policy.glob(str(allowed / "ausente" / "*.txt")), [])
             with self.assertRaises(ValueError):
                 policy.glob(str(root / "*.txt"))
             with self.assertRaises(ValueError):

@@ -1,18 +1,22 @@
 """Cooperative process and HTTP helpers."""
 import os
+import shutil
 import subprocess
 import tempfile
+from io import TextIOWrapper
 from time import monotonic
 
-from mini_runtime.runtime.policy import open_url
+from mini_runtime.runtime.process_tree import managed_process
+from mini_runtime.runtime.secure_files import open_scoped
 
 MAX_OUTPUT = 1_000_000
 
 
 def read_text_limited(path, limit, policy=None, *, resolved=False):
-    from io import TextIOWrapper
-    from mini_runtime.runtime.secure_files import open_scoped
-    stream = TextIOWrapper(open_scoped(path, "read", policy, resolved=resolved), encoding="utf-8") if policy else open(path, encoding="utf-8")
+    if policy:
+        stream = TextIOWrapper(open_scoped(path, "read", policy, resolved=resolved), encoding="utf-8")
+    else:
+        stream = open(path, encoding="utf-8")
     with stream:
         text = stream.read(limit + 1)
     if len(text) > limit:
@@ -21,14 +25,11 @@ def read_text_limited(path, limit, policy=None, *, resolved=False):
 
 
 def write_text_scoped(path, text, policy, *, resolved=False):
-    from mini_runtime.runtime.secure_files import open_scoped
     with open_scoped(path, "write", policy, resolved=resolved) as stream:
         stream.write(text.encode("utf-8"))
 
 
 def copy_file_scoped(source, target, policy, *, resolved=False):
-    import shutil
-    from mini_runtime.runtime.secure_files import open_scoped
     with open_scoped(source, "read", policy, resolved=resolved) as src:
         with open_scoped(target, "write", policy, truncate=False, resolved=resolved) as dst:
             if os.path.samestat(os.fstat(src.fileno()), os.fstat(dst.fileno())):
@@ -38,7 +39,6 @@ def copy_file_scoped(source, target, policy, *, resolved=False):
 
 
 def process(argv, timeout=30, cancel=None, policy=None):
-    from mini_runtime.runtime.process_tree import managed_process
     if policy:
         argv = [policy.command(argv[0]), *argv[1:]]
         timeout = min(timeout, policy.timeout)
@@ -67,21 +67,24 @@ def process(argv, timeout=30, cancel=None, policy=None):
 
 
 def fetch(url, policy=None, cancel=None):
+    # Loading HTTP support is slow and most programs do not use it.
+    from http.client import HTTPException
+    from mini_runtime.runtime.policy_http import open_url
     timeout = policy.timeout if policy else 5
     deadline = monotonic() + timeout
-    with open_url(url, policy, timeout) as response:
-        chunks, size = [], 0
-        while True:
-            if cancel and cancel.is_set():
-                raise ValueError("Requisição cancelada")
-            if monotonic() >= deadline:
-                raise ValueError("Tempo limite da requisição excedido")
-            chunk = response.read1(65536)
-            if not chunk:
-                break
-            size += len(chunk)
-            if size > MAX_OUTPUT:
-                raise ValueError("Resposta excede 1 MB")
-            chunks.append(chunk)
-        return b"".join(chunks).decode("utf-8")
-
+    data = bytearray()
+    try:
+        with open_url(url, policy, timeout) as response:
+            while True:
+                if cancel and cancel.is_set():
+                    raise ValueError("Requisição cancelada")
+                if monotonic() >= deadline:
+                    raise ValueError("Tempo limite da requisição excedido")
+                chunk = response.read1(65536)
+                if not chunk:
+                    return data.decode("utf-8")
+                data += chunk
+                if len(data) > MAX_OUTPUT:
+                    raise ValueError("Resposta excede 1 MB")
+    except HTTPException as error:
+        raise ValueError(f"Resposta HTTP inválida: {error}") from None

@@ -6,10 +6,14 @@ import threading
 
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.modules import link
+from mini_runtime.frontend.source import read_source
 from mini_runtime.runtime.limits import Limits
+from mini_runtime.runtime.policy import Policy
 from mini_runtime.runtime.vm import execute
 from mini_runtime.semantics.checker import check
 from mini_runtime.semantics.typesystem import Record, Variant
+from mini_runtime.tooling.dap_protocol import DapProtocol
+from mini_runtime.tooling.dap_requests import DapRequests
 
 
 class DebugAbort(BaseException):
@@ -29,10 +33,6 @@ class Output:
         pass
 
 
-from mini_runtime.tooling.dap_protocol import DapProtocol
-from mini_runtime.tooling.dap_requests import DapRequests
-
-
 class Adapter(DapProtocol, DapRequests):
     def __init__(self, incoming, outgoing):
         self.incoming, self.outgoing = incoming, outgoing
@@ -48,10 +48,8 @@ class Adapter(DapProtocol, DapRequests):
         self.paused = False
         self.abort = False
         self.program = None
-        self.stop_on_entry = True
         self.allow_system_access = False
         self.worker = None
-
 
     def trace(self, token, op, env, depth, code_id, pc):
         if self.abort:
@@ -83,16 +81,13 @@ class Adapter(DapProtocol, DapRequests):
             if self.abort:
                 raise DebugAbort()
 
-
     def run(self):
         try:
-            from mini_runtime.frontend.source import read_source
             source = read_source(self.program)
             nodes = link(parse_source(source, source_name=str(self.program)), self.program.parent)
             check(nodes)
             code = Compiler().program(nodes)
             with contextlib.redirect_stdout(Output(self)):
-                from mini_runtime.runtime.policy import Policy
                 execute(code, trace=self.trace, limits=Limits(max_steps=1_000_000,
                         policy=None if self.allow_system_access else Policy()))
         except DebugAbort:
@@ -102,23 +97,18 @@ class Adapter(DapProtocol, DapRequests):
         finally:
             self.event("terminated")
 
+    def remember(self, value):
+        reference = self.next_reference
+        self.next_reference += 1
+        self.values[reference] = value
+        return reference
 
     def reference(self, value):
-        if not isinstance(value, (dict, list, Record, Variant)):
-            return 0
-        ref = self.next_reference
-        self.next_reference += 1
-        self.values[ref] = value
-        return ref
-
+        return self.remember(value) if isinstance(value, (dict, list, Record, Variant)) else 0
 
     def describe(self, name, value):
-        if hasattr(value, "values") and isinstance(value, Record):
-            display = str(value)
-        else:
-            display = repr(value)
+        display = str(value) if isinstance(value, Record) else repr(value)
         return {"name": str(name), "value": display[:1000], "variablesReference": self.reference(value)}
-
 
 
 def serve():

@@ -22,12 +22,23 @@ e conversões de tipos ficam em `native_expr.py`, `native_statements.py` e
 do compilador em `native_build.py`. A interface `emit_c` e `build`
 permanece disponível em `tooling/native.py`.
 
+As funções embutidas aceitas em C ficam na tabela de `native_builtins.py`.
+
 O runtime C é montado em `native_runtime.py` a partir dos fragmentos
-`native_runtime_core.py`, `native_runtime_text.py` e
-`native_runtime_collections.py`, nessa ordem. O adaptador DAP delega
-mensagens a `dap_protocol.py` e requisições a `dap_requests.py`.
+`native_runtime_*.py`. O servidor LSP e o adaptador DAP trocam mensagens com
+`framing.py`. O adaptador delega o protocolo a `dap_protocol.py` e as
+requisições a `dap_requests.py`.
 
 O parser usa `ast_nodes.py` para representar a árvore e `expressions.py` para a gramática de expressões.
+Parser, verificador, compilador e backend C têm um método por tipo de nó,
+escolhido por `NodeVisitor`. Para acrescentar um nó, crie o método em cada etapa.
+
+Os tipos e a compatibilidade entre eles ficam em `semantics/type_algebra.py`.
+Nomes, assinaturas e regras das funções embutidas ficam em
+`builtin_catalog.py` e `builtin_signatures.py`. A execução fica em
+`runtime/builtin_runtime.py` e `runtime/stdlib`. Uma função embutida nova
+precisa de uma entrada em cada tabela.
+
 A VM delega instruções de coleções a `collections_ops.py` e operadores a `operations.py`.
 Escopos e validação de mutações ficam em `runtime_values.py`.
 
@@ -51,8 +62,6 @@ atuais. Novos módulos devem importar diretamente de `mini_runtime`.
 Os lançadores da raiz preservam comandos como `python mini.py` e
 `python ci_verify.py`.
 
-Os lançadores `mini.py` e `main.py` continuam disponíveis na raiz.
-Os módulos de compatibilidade na raiz encaminham imports antigos aos pacotes.
 O comando instalado `mini` usa `mini_runtime.entry`.
 
 ## Verificação e editor
@@ -62,6 +71,9 @@ iteradores nos caminhos alcançáveis ao carregar bytecode. A verificação estr
 não substitui as políticas de execução ou o isolamento do sistema operacional.
 
 `tooling/symbols.py` resolve símbolos por escopo para o servidor LSP.
+`tooling/runner.py` prepara e executa programas para `mini` e `main.py`.
+`tooling/packages.py` cuida de projetos e pacotes e `frontend/formatter.py`
+formata o código fonte.
 `frontend/diagnostics.py` reúne a localização e a apresentação dos erros.
 As funções da biblioteca padrão ficam em `runtime/stdlib`, separadas por função.
 

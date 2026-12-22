@@ -1,4 +1,3 @@
-import json
 import subprocess
 import sys
 import tempfile
@@ -72,4 +71,3 @@ print(value_or(vazio, 7))
             result = subprocess.run([sys.executable, str(root / "mini.py"), "check", str(path)],
                                     capture_output=True, text=True, encoding="utf-8")
             self.assertEqual(result.returncode, 0, f"{path}: {result.stderr}")
-

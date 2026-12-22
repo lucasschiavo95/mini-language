@@ -1,9 +1,7 @@
 """Lexical symbol resolution for editor features."""
 from dataclasses import dataclass, fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, Extern, For, Function, If, Literal, Struct, Variable, While, Try, Member,
-)
+from mini_runtime.frontend.ast_nodes import Call, Extern, Function, Literal, Member, Struct, Variable
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.lexer import tokenize
 
@@ -56,49 +54,56 @@ class Symbols:
         self.parameters = {}
         self.named_calls = []
         self.qualified = []
-        self.qualified_calls = []
         self.members = {}
         nodes = parse_source(source)
-        for node in nodes:
-            if isinstance(node, (Function, Extern, Struct)):
-                symbol = self.define(self.after(node.token), "struct" if isinstance(node, Struct) else "function", self.root)
-                if isinstance(node, (Function, Extern)):
-                    symbol.type_name = node.result_type
-                if isinstance(node, Extern):
-                    symbol.dynamic = True
+        self.declare(nodes)
         for node in nodes:
             if isinstance(node, Struct):
-                owner = self.root.lookup(node.name)
-                field_scope = Scope()
-                members = self.members[owner] = {}
-                i = self.indices[key(node.token)] + 2
-                while self.tokens[i].value != "{" and self.tokens[i].kind != "EOF":
-                    i += 1
-                i += 1
-                for name, kind in node.fields:
-                    while self.tokens[i].kind != "EOF" and not (
-                        self.tokens[i].value == name and self.tokens[i + 1].value == ":"
-                    ):
-                        i += 1
-                    field = self.define(self.tokens[i], "field", field_scope)
-                    field.type_name = kind
-                    members[name] = field
-                    i += 1
-                self.parameters[owner] = members
+                self.struct_fields(node)
+        # Functions see global names even when they are declared later.
         for node in nodes:
             if not isinstance(node, Function):
                 self.visit(node, self.root)
         for node in nodes:
             if isinstance(node, Function):
                 self.function(node, self.root)
+        self.labels()
+        self.type_references()
+
+    def declare(self, nodes):
+        for node in nodes:
+            if isinstance(node, Struct):
+                self.define(self.after(node.token), "struct", self.root)
+            elif isinstance(node, (Function, Extern)):
+                symbol = self.define(self.after(node.token), "function", self.root)
+                symbol.type_name = node.result_type
+                symbol.dynamic = symbol.dynamic or isinstance(node, Extern)
+
+    def find(self, start, text):
+        """Return the index of the next token with this text."""
+        while self.tokens[start].value != text and self.tokens[start].kind != "EOF":
+            start += 1
+        return start
+
+    def struct_fields(self, node):
+        owner = self.root.lookup(node.name)
+        scope = Scope()
+        members = self.members[owner] = self.parameters[owner] = {}
+        i = self.find(self.indices[key(node.token)] + 2, "{") + 1
+        for name, kind in node.fields:
+            i = self.find(i, name)
+            while self.tokens[i].kind != "EOF" and self.tokens[i + 1].value != ":":
+                i = self.find(i + 1, name)
+            members[name] = self.define(self.tokens[i], "field", scope)
+            members[name].type_name = kind
+            i += 1
+
+    def labels(self):
         for callee, call in self.named_calls:
             params = self.parameters.get(callee, {})
-            for token in getattr(call, "label_tokens", []):
+            for token in getattr(call, "label_tokens", ()):
                 if token and token.value in params:
-                    symbol = params[token.value]
-                    symbol.uses.append(token)
-                    self.references[key(token)] = symbol
-        self.type_references()
+                    self.refer(params[token.value], token)
 
     def type_references(self):
         def visit_type(i):
@@ -107,8 +112,7 @@ class Symbols:
             token = self.tokens[i]
             symbol = self.root.lookup(token.value)
             if symbol and symbol.kind == "struct":
-                symbol.uses.append(token)
-                self.references[key(token)] = symbol
+                self.refer(symbol, token)
             i += 1
             if i < len(self.tokens) and self.tokens[i].value == "[":
                 i = visit_type(i + 1)
@@ -148,24 +152,26 @@ class Symbols:
     def use(self, token, scope):
         symbol = scope.lookup(token.value)
         if symbol:
-            symbol.uses.append(token)
-            self.references[key(token)] = symbol
+            self.refer(symbol, token)
 
-    def block(self, body, parent):
+    def refer(self, symbol, token):
+        symbol.uses.append(token)
+        self.references[key(token)] = symbol
+
+    def block(self, body, parent, name=None):
+        """Visit a block in its own scope, which may declare a name first."""
         scope = Scope(parent, body.start, body.end)
+        if name:
+            self.define(name, "variable", scope)
         for node in body:
             self.visit(node, scope)
-        return scope
 
     def function(self, node, parent):
         body = node.body
         scope = Scope(parent, body.start, body.end)
         callee = parent.lookup(node.name)
         params = self.parameters.setdefault(callee, {})
-        i = self.indices[key(node.token)] + 2
-        while self.tokens[i].value != "(" and self.tokens[i].kind != "EOF":
-            i += 1
-        i += 1
+        i = self.find(self.indices[key(node.token)] + 2, "(") + 1
         depth, expect_name = 0, True
         while self.tokens[i].kind != "EOF":
             token = self.tokens[i]
@@ -186,83 +192,88 @@ class Symbols:
             self.visit(child, scope)
 
     def visit(self, node, scope):
-        if isinstance(node, Assign):
-            self.visit(node.value, scope)
-            if node.declared:
-                symbol = self.define(self.after(node.token), "variable", scope)
-                symbol.type_name = node.type_name or self.type_of(node.value, scope)
-            else:
-                self.use(node.token, scope)
-        elif isinstance(node, Variable):
-            self.use(node.token, scope)
-        elif isinstance(node, Call):
-            if "." not in node.name:
-                self.use(node.token, scope)
-                if node.labels:
-                    self.named_calls.append((scope.lookup(node.name), node))
-            else:
-                i = self.indices[key(node.token)]
-                for _ in node.name.split(".")[1:]:
-                    i += 2
-                self.qualified.append((node.name, self.tokens[i]))
-                self.qualified_calls.append((node, self.tokens[i]))
-            if node.name in ("spawn", "parallel_map") and node.args and isinstance(node.args[0], Literal):
-                symbol = scope.lookup(node.args[0].value) if isinstance(node.args[0].value, str) else None
-                if symbol:
-                    symbol.dynamic = True
-            for arg in node.args:
-                self.visit(arg, scope)
-        elif isinstance(node, Member):
-            self.visit(node.value, scope)
-            owner = self.root.lookup(self.type_of(node.value, scope))
-            field = self.members.get(owner, {}).get(node.name)
-            if field and hasattr(node, "token"):
-                depth, value = 1, node.value
-                while isinstance(value, Member):
-                    depth += 1
-                    value = value.value
-                i = self.indices.get(key(node.token), -1) + 2 * depth
-                if 0 <= i < len(self.tokens) and self.tokens[i].value == node.name:
-                    token = self.tokens[i]
-                    field.uses.append(token)
-                    self.references[key(token)] = field
-        elif isinstance(node, Try):
-            self.block(node.body, scope)
-            if node.name:
-                child = Scope(scope, node.handler.start, node.handler.end)
-                i = self.indices[key(node.handler.start)] - 1
-                while self.tokens[i].kind == "NEWLINE":
-                    i -= 1
-                self.define(self.tokens[i], "variable", child)
-                for item in node.handler:
-                    self.visit(item, child)
-            if node.final:
-                self.block(node.final, scope)
-        elif isinstance(node, If):
-            self.visit(node.condition, scope)
-            self.block(node.body, scope)
-            if node.otherwise:
-                self.block(node.otherwise, scope)
-        elif isinstance(node, While):
-            self.visit(node.condition, scope)
-            self.block(node.body, scope)
-        elif isinstance(node, For):
-            self.visit(node.iterable, scope)
-            child = Scope(scope, node.body.start, node.body.end)
-            self.define(self.after(node.token), "variable", child)
-            for item in node.body:
-                self.visit(item, child)
-        elif isinstance(node, Function):
-            self.define(self.after(node.token), "function", scope)
-            self.function(node, scope)
-        elif isinstance(node, (Struct, Extern)):
-            return
-        elif isinstance(node, (list, tuple)):
+        getattr(self, f"visit_{type(node).__name__}", self.children)(node, scope)
+
+    def children(self, node, scope):
+        if isinstance(node, (list, tuple)):
             for item in node:
                 self.visit(item, scope)
         elif is_dataclass(node):
             for field in fields(node):
                 self.visit(getattr(node, field.name), scope)
+
+    def visit_Assign(self, node, scope):
+        self.visit(node.value, scope)
+        if node.declared:
+            symbol = self.define(self.after(node.token), "variable", scope)
+            symbol.type_name = node.type_name or self.type_of(node.value, scope)
+        else:
+            self.use(node.token, scope)
+
+    def visit_Variable(self, node, scope):
+        self.use(node.token, scope)
+
+    def visit_Call(self, node, scope):
+        if "." in node.name:
+            member = self.indices[key(node.token)] + 2 * node.name.count(".")
+            self.qualified.append((node, self.tokens[member]))
+        else:
+            self.use(node.token, scope)
+            if node.labels:
+                self.named_calls.append((scope.lookup(node.name), node))
+        if node.name in ("spawn", "parallel_map") and node.args and isinstance(node.args[0], Literal):
+            symbol = scope.lookup(node.args[0].value)
+            if symbol:
+                symbol.dynamic = True
+        for arg in node.args:
+            self.visit(arg, scope)
+
+    def visit_Member(self, node, scope):
+        self.visit(node.value, scope)
+        owner = self.root.lookup(self.type_of(node.value, scope))
+        field = self.members.get(owner, {}).get(node.name)
+        if field is None:
+            return
+        depth, value = 1, node.value
+        while isinstance(value, Member):
+            depth += 1
+            value = value.value
+        i = self.indices.get(key(node.token), -1) + 2 * depth
+        if 0 <= i < len(self.tokens) and self.tokens[i].value == node.name:
+            self.refer(field, self.tokens[i])
+
+    def visit_Try(self, node, scope):
+        self.block(node.body, scope)
+        if node.name:
+            i = self.indices[key(node.handler.start)] - 1
+            while self.tokens[i].kind == "NEWLINE":
+                i -= 1
+            self.block(node.handler, scope, self.tokens[i])
+        if node.final:
+            self.block(node.final, scope)
+
+    def visit_If(self, node, scope):
+        self.visit(node.condition, scope)
+        self.block(node.body, scope)
+        if node.otherwise:
+            self.block(node.otherwise, scope)
+
+    def visit_While(self, node, scope):
+        self.visit(node.condition, scope)
+        self.block(node.body, scope)
+
+    def visit_For(self, node, scope):
+        self.visit(node.iterable, scope)
+        self.block(node.body, scope, self.after(node.token))
+
+    def visit_Function(self, node, scope):
+        self.define(self.after(node.token), "function", scope)
+        self.function(node, scope)
+
+    def visit_Struct(self, node, scope):
+        """Declarations are collected before the visit."""
+
+    visit_Extern = visit_Struct
 
     def at(self, position):
         for token in self.tokens:

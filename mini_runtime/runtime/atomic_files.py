@@ -79,6 +79,7 @@ def _windows_write(path, data):
             # is not a directory opened for rename traversal.
             target = "\\??\\" + str(final_path(kernel, parent) / path.name)
             encoded = target.encode("utf-16-le")
+
             class Rename(ctypes.Structure):
                 _fields_ = [("Replace", ctypes.c_ubyte), ("Root", wintypes.HANDLE),
                             ("Length", wintypes.ULONG), ("Name", ctypes.c_ubyte * len(encoded))]

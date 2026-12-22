@@ -71,8 +71,8 @@ class ExtensionTests(unittest.TestCase):
             a.write_text("fn f() -> int { return 1 }", encoding="utf-8")
             b.write_text("import a\nprint(a.f())", encoding="utf-8")
             resolved = Workspace().resolve(b, b.read_text(), (2, 9), {})
-            self.assertEqual(resolved[0], a)
-            self.assertEqual(len(resolved[2]), 2)
+            self.assertEqual(resolved.path, a)
+            self.assertEqual(len(resolved.uses), 2)
         self.assertEqual(apply_changes("😀a", [{"range": {"start": {"line": 0, "character": 2},
             "end": {"line": 0, "character": 3}}, "text": "b"}]), "😀b")
 
@@ -84,9 +84,9 @@ class ExtensionTests(unittest.TestCase):
             b.write_text("import a\nprint(a.soma(x: 3))", encoding="utf-8")
             source = a.read_text(encoding="utf-8")
             result = Workspace().resolve(a, source, (1, 9), {})
-            self.assertEqual([p for p, _ in result[2]].count(b), 1)
+            self.assertEqual([p for p, _ in result.uses].count(b), 1)
             result = Workspace().resolve(b, b.read_text(encoding="utf-8"), (2, 14), {})
-            self.assertEqual(result[0], a)
+            self.assertEqual(result.path, a)
 
     def test_struct_symbols(self):
         from mini_runtime.tooling.symbols import Symbols

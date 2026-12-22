@@ -54,4 +54,3 @@ class Task:
             return False
         self.event.set()
         return True
-

@@ -1,18 +1,14 @@
 """UTC date built-ins."""
 from datetime import datetime, timedelta, timezone
 
-NAMES = {"now_utc", "date_add_days", "date_diff_seconds"}
+from mini_runtime.semantics.type_algebra import Variant
 
-
-def typecheck(name, types):
-    expected, result = {
-        "now_utc": ([], "string"),
-        "date_add_days": (["string", "int"], "Result[string, string]"),
-        "date_diff_seconds": (["string", "string"], "Result[float, string]"),
-    }[name]
-    if types != expected:
-        raise ValueError(f"{name} exige ({', '.join(expected)})")
-    return result
+SIGNATURES = {
+    "now_utc": ([], "string"),
+    "date_add_days": (["string", "int"], "Result[string, string]"),
+    "date_diff_seconds": (["string", "string"], "Result[float, string]"),
+}
+NAMES = set(SIGNATURES)
 
 
 def parse_date(value):
@@ -21,7 +17,6 @@ def parse_date(value):
 
 
 def call(name, values, budget=None):
-    from mini_runtime.semantics.typesystem import Variant
     if name == "now_utc":
         if values:
             raise ValueError("now_utc não recebe argumentos")

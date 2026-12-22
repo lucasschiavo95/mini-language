@@ -1,22 +1,16 @@
 """Text helpers for automation, bounded by the VM value limits."""
+from mini_runtime.semantics.type_algebra import Variant
 
-NAMES = {"starts_with", "ends_with", "split_text", "join_text"}
-
-
-def typecheck(name, types):
-    expected, result = {
-        "starts_with": (["string", "string"], "bool"),
-        "ends_with": (["string", "string"], "bool"),
-        "split_text": (["string", "string"], "Result[list[string], string]"),
-        "join_text": (["list[string]", "string"], "string"),
-    }[name]
-    if types != expected:
-        raise ValueError(f"{name} exige ({', '.join(expected)})")
-    return result
+SIGNATURES = {
+    "starts_with": (["string", "string"], "bool"),
+    "ends_with": (["string", "string"], "bool"),
+    "split_text": (["string", "string"], "Result[list[string], string]"),
+    "join_text": (["list[string]", "string"], "string"),
+}
+NAMES = set(SIGNATURES)
 
 
 def call(name, values, budget=None):
-    from mini_runtime.semantics.typesystem import Variant
     if len(values) != 2:
         raise ValueError(f"{name} exige dois argumentos")
     value, separator = values

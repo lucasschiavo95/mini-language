@@ -2,13 +2,8 @@
 from datetime import datetime, timezone
 import sys
 
-NAMES = {"log_info", "log_warn", "log_error"}
-
-
-def typecheck(name, types):
-    if types != ["string"]:
-        raise ValueError(f"{name} exige (string)")
-    return "bool"
+SIGNATURES = {name: (["string"], "bool") for name in ("log_info", "log_warn", "log_error")}
+NAMES = set(SIGNATURES)
 
 
 def call(name, values, budget=None):

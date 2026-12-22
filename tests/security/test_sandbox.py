@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from tools.sandbox_run import docker_command, sandbox_flags
+from tools.sandbox_run import docker_command
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -39,4 +39,3 @@ class SandboxTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

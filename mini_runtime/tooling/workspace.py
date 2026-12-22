@@ -1,32 +1,52 @@
 """Cached source indexes and module references for the language server."""
-from pathlib import Path
+from dataclasses import dataclass
 import os
+from pathlib import Path
 
-from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.ast_nodes import Import
+from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.frontend.diagnostics import lsp_range
+from mini_runtime.frontend.modules import project_root
 from mini_runtime.tooling.symbols import Symbols, key
 
 
+SKIPPED_DIRECTORIES = ("dist", "build", "__pycache__", "node_modules", "venv")
+
+
+def offset(source, position):
+    """Convert an LSP position, in UTF-16 units, to an index of the text."""
+    lines = source.split("\n")
+    line = position["line"]
+    if not 0 <= line < len(lines):
+        raise ValueError("Linha inválida")
+    prefix = lines[line].encode("utf-16-le")[:position["character"] * 2].decode("utf-16-le")
+    return sum(len(text) + 1 for text in lines[:line]) + len(prefix)
+
+
 def apply_changes(source, changes):
-    """Apply LSP edits in order using UTF-16 offsets."""
-    def offset(position):
-        lines = source.splitlines(keepends=True)
-        line = position["line"]
-        if line == len(lines) and position["character"] == 0:
-            return len(source)
-        if not 0 <= line < len(lines):
-            raise ValueError("Linha inválida")
-        prefix = lines[line].encode("utf-16-le")[:position["character"] * 2].decode("utf-16-le")
-        return sum(map(len, lines[:line])) + len(prefix)
+    """Apply LSP edits in order."""
     for change in changes:
         if "range" not in change:
             source = change["text"]
-        else:
-            start, end = offset(change["range"]["start"]), offset(change["range"]["end"])
-            if end < start:
-                raise ValueError("Intervalo inválido")
-            source = source[:start] + change["text"] + source[end:]
+            continue
+        start, end = offset(source, change["range"]["start"]), offset(source, change["range"]["end"])
+        if end < start:
+            raise ValueError("Intervalo inválido")
+        source = source[:start] + change["text"] + source[end:]
     return source
+
+
+@dataclass
+class Resolved:
+    """A symbol with its uses in every indexed file."""
+    path: Path
+    symbol: object
+    uses: list
+    files: dict
+    index: Symbols
+
+    def location(self, path, token):
+        return {"uri": path.as_uri(), "range": lsp_range(self.files[path], token)}
 
 
 class Workspace:
@@ -43,15 +63,10 @@ class Workspace:
         return entry[1]
 
     def files(self, path, documents):
-        root = path.parent
-        for parent in (root, *root.parents):
-            if (parent / "mini.json").is_file():
-                root = parent
-                break
+        root = project_root(path.parent)
         result = dict(documents)
         for directory, dirs, names in os.walk(root):
-            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in
-                       ("dist", "build", "__pycache__", "node_modules", "venv")]
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in SKIPPED_DIRECTORIES]
             for name in names:
                 if not name.endswith(".mini"):
                     continue
@@ -71,9 +86,9 @@ class Workspace:
         return result
 
     def module(self, path, name):
-        for candidate in (path.parent / (name + ".mini"),):
-            if candidate.is_file():
-                return candidate.resolve()
+        candidate = path.parent / (name + ".mini")
+        if candidate.is_file():
+            return candidate.resolve()
         for parent in (path.parent, *path.parent.parents):
             candidate = parent / "mini_packages" / name / (name + ".mini")
             if candidate.is_file():
@@ -101,57 +116,58 @@ class Workspace:
                 return found
             found = expanded
 
-    def resolve(self, path, source, position, documents):
-        try:
-            local = self.index(path, source)
-            symbol = local.at(position)
-            if symbol and symbol.kind in ("variable", "field", "struct"):
-                return path, symbol, [(path, t) for t in symbol.uses], {path: source}, {path: local}
-        except ValueError:
-            return None
-        files = self.files(path, documents)
-        files[path] = source
-        indexes = {}
-        for p, text in files.items():
+    def indexes(self, files):
+        result = {}
+        for path, source in files.items():
             try:
-                indexes[p] = self.index(p, text)
+                result[path] = self.index(path, source)
             except ValueError:
                 continue
-        qualified = {}
-        labels = {}
-        for p, index in indexes.items():
-            for name, token in index.qualified:
-                module, member = name.split(".", 1)
-                target = self.module(p, module)
-                other = indexes.get(target)
-                symbol = other.root.names.get(member) if other else None
-                if symbol and symbol.kind == "function":
-                    qualified[(p, key(token))] = (target, symbol, token)
-            for call, token in index.qualified_calls:
-                module, member = call.name.split(".", 1)
-                target = self.module(p, module)
-                other = indexes.get(target)
-                fn = other.root.names.get(member) if other else None
-                params = other.parameters.get(fn, {}) if other else {}
-                for label in getattr(call, "label_tokens", []):
+        return result
+
+    def imported_uses(self, indexes):
+        """Map each token that names something of another module to its symbol."""
+        found = {}
+
+        def function(path, name):
+            module, member = name.split(".", 1)
+            target = self.module(path, module)
+            other = indexes.get(target)
+            symbol = other.root.names.get(member) if other else None
+            return target, symbol if symbol and symbol.kind == "function" else None
+
+        for path, index in indexes.items():
+            for call, token in index.qualified:
+                target, symbol = function(path, call.name)
+                if symbol is None:
+                    continue
+                found[path, key(token)] = (target, symbol, token)
+                params = indexes[target].parameters.get(symbol, {})
+                for label in getattr(call, "label_tokens", ()):
                     if label and label.value in params:
-                        labels[(p, key(label))] = (target, params[label.value], label)
-        index = indexes.get(path)
-        if not index:
+                        found[path, key(label)] = (target, params[label.value], label)
+        return found
+
+    def resolve(self, path, source, position, documents):
+        """Find the symbol at a position and its uses, or None."""
+        try:
+            local = self.index(path, source)
+        except ValueError:
             return None
-        symbol = index.at(position)
+        symbol = local.at(position)
+        if symbol and symbol.kind in ("variable", "field", "struct"):
+            return Resolved(path, symbol, [(path, t) for t in symbol.uses], {path: source}, local)
+        files = {**self.files(path, documents), path: source}
+        indexes = self.indexes(files)
+        imported = self.imported_uses(indexes)
         target = path
         if symbol is None:
-            for (p, _), (dest, found, token) in {**qualified, **labels}.items():
-                if p == path and token.line == position[0] and token.col <= position[1] < token.col + len(token.value):
-                    target, symbol = dest, found
-                    break
-        if symbol is None:
-            return None
+            line, column = position
+            target, symbol = next(((target, symbol) for (p, _), (target, symbol, t) in imported.items()
+                                   if p == path and t.line == line and t.col <= column < t.col + len(t.value)),
+                                  (None, None))
+            if symbol is None:
+                return None
         uses = [(target, t) for t in symbol.uses]
-        if symbol.scope is indexes[target].root and symbol.kind == "function":
-            uses.extend((p, t) for (p, _), (dest, found, t) in qualified.items()
-                        if dest == target and found is symbol)
-        uses.extend((p, t) for (p, _), (dest, found, t) in labels.items()
-                    if dest == target and found is symbol)
-        return target, symbol, uses, files, indexes
+        uses += [(p, t) for (p, _), (_, other, t) in imported.items() if other is symbol]
+        return Resolved(target, symbol, uses, files, indexes[target])

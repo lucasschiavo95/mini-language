@@ -1,152 +1,132 @@
 """Static checks for expressions and function calls."""
-from mini_runtime.frontend.parser import (
-    Literal, Variable, Unary, Binary, Call, ListLiteral, DictLiteral, Index, Member, Function,
-)
-from mini_runtime.semantics.typesystem import (
-    BUILTINS, bind_type, builtin_type, compatible, generic, is_list, list_type,
-    element_type, split_type, substitute, frozen_element,
-)
+from mini_runtime.frontend.ast_nodes import Function, Literal
+from mini_runtime.runtime.numeric import check_number
+from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_scope import suggestion
+from mini_runtime.semantics.typesystem import (
+    BUILTINS, bind_type, compatible, complete_bindings, element_type, frozen_element, generic, is_list,
+    list_type, split_type, substitute, value_type,
+)
+
+NUMBERS = ("int", "float")
 
 
 class ExpressionChecks:
     def expression(self, node, scope):
-        if isinstance(node, Literal):
-            from mini_runtime.runtime.numeric import check_number
-            try:
-                check_number(node.value)
-            except ValueError as error:
-                self.error(node, str(error))
-            return "string" if type(node.value) is str else type(node.value).__name__
-        if isinstance(node, Variable):
-            found = scope.lookup(node.name)
-            if found is None:
-                names = set()
-                current = scope
-                while current:
-                    names.update(current.types)
-                    current = current.parent
-                self.error(node, f"variável não declarada: {node.name}" + suggestion(node.name, names))
-            return found
-        if isinstance(node, ListLiteral):
-            return list_type(self.common(node, [self.expression(x, scope) for x in node.items], "lista"))
-        if isinstance(node, DictLiteral):
-            keys = [self.expression(k, scope) for k, _ in node.items]
-            values = [self.expression(v, scope) for _, v in node.items]
-            key = self.common(node, keys, "chaves")
-            if key not in ("string", "int", "bool", "?"):
-                self.error(node, "chaves devem ser string, int ou bool")
-            return generic("dict", key, self.common(node, values, "valores"))
-        if isinstance(node, Member):
-            value = self.expression(node.value, scope)
-            fields = self.structs.get(value)
-            if fields is None or node.name not in fields:
-                self.error(node, f"campo {node.name} não existe em {value}" + suggestion(node.name, fields or ()))
-            return fields[node.name]
-        if isinstance(node, Index):
-            value = self.expression(node.value, scope)
-            index = self.expression(node.index, scope)
-            base, args = split_type(value)
-            frozen = base == "Frozen"
-            if frozen:
-                base, args = split_type(args[0])
-            if base == "dict":
-                self.require(node.index, index, args[0])
-                return frozen_element(args[1]) if frozen else args[1]
-            self.require(node.index, index, "int")
-            if value == "string":
-                return "string"
-            if base == "list":
-                return frozen_element(args[0]) if frozen else args[0]
-            self.error(node, "índice exige string, lista ou dicionário")
-        if isinstance(node, Unary):
-            value = self.expression(node.operand, scope)
-            if node.op == "?":
-                base, args = split_type(value)
-                enclosing, result = split_type(self.return_type) if self.return_type else ("", [])
-                if base != "Result" or enclosing != "Result" or not compatible(args[1], result[1]):
-                    self.error(node, "? exige Result e função com o mesmo tipo de erro")
-                return args[0]
-            if node.op == "not":
-                self.require(node, value, "bool")
-                return "bool"
-            if value not in ("int", "float"):
-                self.error(node, "negação aritmética exige número")
-            return value
-        if isinstance(node, Binary):
-            left = self.expression(node.left, scope)
-            right = self.expression(node.right, scope)
-            if node.op in ("and", "or"):
-                self.require(node.left, left, "bool")
-                self.require(node.right, right, "bool")
-                return "bool"
-            numeric = left in ("int", "float") and right in ("int", "float")
-            if numeric and left != right:
-                self.error(node, "números de tipos diferentes exigem conversão explícita")
-            if node.op in ("==", "!="):
-                if not numeric and not (compatible(left, right) or compatible(right, left)):
-                    self.error(node, f"não é possível comparar {left} e {right}")
-                return "bool"
-            if node.op == "+" and left == right == "string":
-                return "string"
-            if not numeric:
-                self.error(node, "operação exige números ou duas strings para +")
-            if node.op in ("<", "<=", ">", ">="):
-                return "bool"
-            return "float" if node.op == "/" or "float" in (left, right) else "int"
-        if isinstance(node, Call):
-            return self.call_expression(node, scope)
-        raise TypeError("Expressão desconhecida")
+        """Return the type of an expression or report why it is invalid."""
+        return self.visit_node("type_of_", node, scope)
 
-    def call_expression(self, node, scope):
+    def type_of_Literal(self, node, scope):
+        try:
+            check_number(node.value)
+        except ValueError as error:
+            self.error(node, str(error))
+        return value_type(node.value)
+
+    def type_of_Variable(self, node, scope):
+        found = scope.lookup(node.name)
+        if found is None:
+            self.error(node, f"variável não declarada: {node.name}" + suggestion(node.name, scope.visible()))
+        return found
+
+    def type_of_ListLiteral(self, node, scope):
+        return list_type(self.common(node, [self.expression(item, scope) for item in node.items], "lista"))
+
+    def type_of_DictLiteral(self, node, scope):
+        keys = [self.expression(key, scope) for key, _ in node.items]
+        values = [self.expression(value, scope) for _, value in node.items]
+        key = self.common(node, keys, "chaves")
+        if key not in ("string", "int", "bool", "?"):
+            self.error(node, "chaves devem ser string, int ou bool")
+        return generic("dict", key, self.common(node, values, "valores"))
+
+    def type_of_Member(self, node, scope):
+        value = self.expression(node.value, scope)
+        fields = self.structs.get(value)
+        if fields is None or node.name not in fields:
+            self.error(node, f"campo {node.name} não existe em {value}" + suggestion(node.name, fields or ()))
+        return fields[node.name]
+
+    def type_of_Index(self, node, scope):
+        value = self.expression(node.value, scope)
+        index = self.expression(node.index, scope)
+        base, args = split_type(value)
+        frozen = base == "Frozen"
+        if frozen:
+            base, args = split_type(args[0])
+        self.require(node.index, index, args[0] if base == "dict" else "int")
+        if value == "string":
+            return "string"
+        if base not in ("list", "dict"):
+            self.error(node, "índice exige string, lista ou dicionário")
+        return frozen_element(args[-1]) if frozen else args[-1]
+
+    def type_of_Unary(self, node, scope):
+        value = self.expression(node.operand, scope)
+        if node.op == "?":
+            base, args = split_type(value)
+            enclosing, result = split_type(self.return_type) if self.return_type else ("", ())
+            if base != "Result" or enclosing != "Result" or not compatible(args[1], result[1]):
+                self.error(node, "? exige Result e função com o mesmo tipo de erro")
+            return args[0]
+        if node.op == "not":
+            self.require(node, value, "bool")
+        elif value not in NUMBERS:
+            self.error(node, "negação aritmética exige número")
+        return value
+
+    def type_of_Binary(self, node, scope):
+        left = self.expression(node.left, scope)
+        right = self.expression(node.right, scope)
+        if node.op in ("and", "or"):
+            self.require(node.left, left, "bool")
+            self.require(node.right, right, "bool")
+            return "bool"
+        numeric = left in NUMBERS and right in NUMBERS
+        if numeric and left != right:
+            self.error(node, "números de tipos diferentes exigem conversão explícita")
+        if node.op in ("==", "!="):
+            if not numeric and not (compatible(left, right) or compatible(right, left)):
+                self.error(node, f"não é possível comparar {left} e {right}")
+            return "bool"
+        if node.op == "+" and left == right == "string":
+            return "string"
+        if not numeric:
+            self.error(node, "operação exige números ou duas strings para +")
+        if node.op in ("<", "<=", ">", ">="):
+            return "bool"
+        return "float" if node.op == "/" else left
+
+    def type_of_Call(self, node, scope):
         if node.labels and node.name in BUILTINS:
             self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
         if node.name == "spawn":
-            if len(node.args) != 2 or not isinstance(node.args[0], Literal) or type(node.args[0].value) is not str:
-                self.error(node, "spawn exige nome literal de função e argumento")
-            fn = self.functions.get(node.args[0].value)
-            if not isinstance(fn, Function) or len(fn.params) != 1:
-                self.error(node, "spawn exige função Mini com um parâmetro")
-            bindings = {}
-            actual = self.expression(node.args[1], scope)
-            if not bind_type(actual, fn.params[0][1], fn.type_params, bindings):
-                self.error(node, "argumento incompatível com a função")
-            for variable in fn.type_params:
-                bindings.setdefault(variable, "?")
-            return generic("Task", substitute(fn.result_type, bindings))
+            return self.spawn_type(node, scope)
         if node.name == "parallel_map":
-            if len(node.args) != 2 or not isinstance(node.args[0], Literal) or type(node.args[0].value) is not str:
-                self.error(node, "parallel_map exige nome literal de função e lista")
-            name = node.args[0].value
-            fn = self.functions.get(name)
-            if not isinstance(fn, Function) or len(fn.params) != 1:
-                self.error(node, "parallel_map exige função Mini com um parâmetro")
-            sequence = self.expression(node.args[1], scope)
-            if not is_list(sequence):
-                self.error(node, "parallel_map exige lista")
-            bindings = {}
-            if not bind_type(element_type(sequence), fn.params[0][1], fn.type_params, bindings):
-                self.error(node, "tipo da lista incompatível com a função")
-            for variable in fn.type_params:
-                bindings.setdefault(variable, "?")
-            return list_type(substitute(fn.result_type, bindings))
+            return self.parallel_map_type(node, scope)
         if node.name in self.structs:
-            fields = self.structs[node.name]
-            if len(node.args) != len(fields):
-                self.error(node, f"{node.name} espera {len(fields)} campos")
-            for arg, expected in zip(self.ordered(node, list(fields.items())), fields.values()):
-                self.require(arg, self.contextual(arg, scope, expected), expected)
-            return node.name
+            return self.struct_type(node, scope)
         if node.name in BUILTINS:
             types = [self.expression(arg, scope) for arg in node.args]
             try:
                 return builtin_type(node.name, types)
             except ValueError as error:
                 self.error(node, str(error))
-        if node.name not in self.functions:
+        return self.function_type(node, scope)
+
+    def struct_type(self, node, scope):
+        fields = self.structs[node.name]
+        if len(node.args) != len(fields):
+            self.error(node, f"{node.name} espera {len(fields)} campos")
+        for arg, expected in zip(self.ordered(node, list(fields.items())), fields.values()):
+            self.require(arg, self.contextual(arg, scope, expected), expected)
+        return node.name
+
+    def function_type(self, node, scope):
+        fn = self.functions.get(node.name)
+        if fn is None:
             candidates = {*self.functions, *self.structs, *BUILTINS}
             self.error(node, f"função não definida: {node.name}" + suggestion(node.name, candidates))
-        fn = self.functions[node.name]
         if len(node.args) != len(fn.params):
             self.error(node, f"quantidade incorreta de argumentos em {node.name}")
         bindings = {}
@@ -154,6 +134,31 @@ class ExpressionChecks:
             actual = self.contextual(arg, scope, expected)
             if not bind_type(actual, expected, fn.type_params, bindings):
                 self.error(arg, f"esperado {substitute(expected, bindings)}, recebido {actual}")
-        for variable in fn.type_params:
-            bindings.setdefault(variable, "?")
-        return substitute(fn.result_type, bindings)
+        return substitute(fn.result_type, complete_bindings(fn.type_params, bindings))
+
+    def task_function(self, node, argument):
+        """Return the one-parameter function named by the first argument."""
+        if len(node.args) != 2 or not isinstance(node.args[0], Literal) or type(node.args[0].value) is not str:
+            self.error(node, f"{node.name} exige nome literal de função e {argument}")
+        fn = self.functions.get(node.args[0].value)
+        if not isinstance(fn, Function) or len(fn.params) != 1:
+            self.error(node, f"{node.name} exige função Mini com um parâmetro")
+        return fn
+
+    def task_result(self, node, fn, actual, problem):
+        bindings = {}
+        if not bind_type(actual, fn.params[0][1], fn.type_params, bindings):
+            self.error(node, problem)
+        return substitute(fn.result_type, complete_bindings(fn.type_params, bindings))
+
+    def spawn_type(self, node, scope):
+        fn = self.task_function(node, "argumento")
+        actual = self.expression(node.args[1], scope)
+        return generic("Task", self.task_result(node, fn, actual, "argumento incompatível com a função"))
+
+    def parallel_map_type(self, node, scope):
+        fn = self.task_function(node, "lista")
+        sequence = self.expression(node.args[1], scope)
+        if not is_list(sequence):
+            self.error(node, "parallel_map exige lista")
+        return list_type(self.task_result(node, fn, element_type(sequence), "tipo da lista incompatível com a função"))

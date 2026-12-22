@@ -37,4 +37,3 @@ class ResourceTests(unittest.TestCase):
             with self.subTest(source=source):
                 with self.assertRaisesRegex(ValueError, "Linha 1, coluna"):
                     run(source)
-

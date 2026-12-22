@@ -10,7 +10,7 @@ class CollectionRollbackTests(unittest.TestCase):
             with self.subTest(key=key):
                 target = {"existing": 1}
                 stack = [target, key, 2]
-                with patch("mini_runtime.runtime.collections_ops.validate_scalar_update",
+                with patch("mini_runtime.runtime.collections_ops.validate_update",
                            side_effect=ValueError("limite")):
                     with self.assertRaisesRegex(ValueError, "limite"):
                         execute_collection("SET_INDEX", (), stack, [])

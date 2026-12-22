@@ -1,6 +1,7 @@
 """C type and value conversion helpers."""
 from mini_runtime.semantics.typesystem import split_type
 
+
 def c_string(value):
     if "\0" in value:
         raise ValueError("Nome de biblioteca ou símbolo contém byte nulo")

@@ -25,6 +25,15 @@ class QualityPriorityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     builtin_call(name, [1] * (arity + 1))
 
+    def test_untyped_calls_report_mini_errors(self):
+        for name in sorted(SCRIPT_NAMES - {"append"}):
+            for values in ([], [3], [3, 4], [None, ["a"], 1]):
+                with self.subTest(name=name, values=values):
+                    try:
+                        builtin_call(name, values)
+                    except ValueError as error:
+                        self.assertNotIn("unpack", str(error))
+
     def test_invalid_dictionary_key_annotation(self):
         for key in ("float", "list[int]", "Option[string]"):
             with self.subTest(key=key), self.assertRaises(ValueError):

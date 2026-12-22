@@ -1,117 +1,122 @@
 """Static checks for statements and control flow."""
-from mini_runtime.frontend.parser import (
-    Struct, Assign, SetIndex, Print, If, While, For, Break, Continue, Function,
-    Extern, Return, ExpressionStatement, Try,
-)
-from mini_runtime.semantics.typesystem import split_type, frozen_element
-
-
+from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.semantics.checker_scope import Scope
+from mini_runtime.semantics.typesystem import frozen_element, split_type
 
 
 class StatementChecks:
     def statements(self, nodes, scope, result_type=None):
-        if not self.collect_errors:
-            return self._statements(nodes, scope, result_type)
-        from mini_runtime.frontend.diagnostics import SourceError
+        """Check statements in order and tell whether they always return."""
         returns = False
         for node in nodes:
             try:
-                returns = self._statements([node], scope, result_type) or returns
+                returns = bool(self.visit_node("check_", node, scope, result_type)) or returns
             except SourceError as error:
+                if not self.collect_errors:
+                    raise
                 self.errors.append(error)
         return returns
 
-    def _statements(self, nodes, scope, result_type=None):
-        returns = False
-        for node in nodes:
-            if isinstance(node, Assign):
-                expected = node.type_name if node.declared else scope.lookup(node.name)
-                actual = self.contextual(node.value, scope, expected)
-                if node.declared:
-                    if node.name in scope.types:
-                        self.error(node, f"variável já declarada: {node.name}")
-                    if node.type_name:
-                        self.validate_type(node, node.type_name, self.type_vars)
-                        self.require(node.value, actual, node.type_name)
-                    elif "?" in actual:
-                        self.error(node, "declare o tipo da coleção ou variante incompleta")
-                    scope.types[node.name] = node.type_name or actual
-                    if node.constant:
-                        scope.constants.add(node.name)
-                else:
-                    expected = scope.lookup(node.name)
-                    if expected is None:
-                        self.error(node, f"use let para declarar {node.name}")
-                    if scope.is_constant(node.name):
-                        self.error(node, f"constante não pode ser reatribuída: {node.name}")
-                    self.require(node.value, actual, expected)
-            elif isinstance(node, SetIndex):
-                container = self.expression(node.target.value, scope)
-                index = self.expression(node.target.index, scope)
-                value = self.expression(node.value, scope)
-                base, args = split_type(container)
-                if base == "list":
-                    self.require(node.target.index, index, "int")
-                    self.require(node.value, value, args[0])
-                elif base == "dict":
-                    self.require(node.target.index, index, args[0])
-                    self.require(node.value, value, args[1])
-                else:
-                    self.error(node, "atribuição por índice exige lista ou dicionário")
-            elif isinstance(node, ExpressionStatement):
-                self.expression(node.value, scope)
-            elif isinstance(node, Print):
-                self.expression(node.value, scope)
-            elif isinstance(node, If):
-                self.require(node.condition, self.expression(node.condition, scope), "bool")
-                yes = self.statements(node.body, Scope(scope), result_type)
-                no = self.statements(node.otherwise, Scope(scope), result_type)
-                returns = returns or (yes and no)
-            elif isinstance(node, Try):
-                body_returns = self.statements(node.body, Scope(scope), result_type)
-                handler_scope = Scope(scope)
-                if node.name:
-                    handler_scope.types[node.name] = "string"
-                catch_returns = self.statements(node.handler, handler_scope, result_type)
-                final_returns = self.statements(node.final, Scope(scope), result_type)
-                returns = returns or final_returns or (body_returns and (not node.name or catch_returns))
-            elif isinstance(node, (While, For)):
-                inner = Scope(scope)
-                if isinstance(node, While):
-                    self.require(node.condition, self.expression(node.condition, scope), "bool")
-                else:
-                    iterable = self.expression(node.iterable, scope)
-                    base, args = split_type(iterable)
-                    frozen = base == "Frozen"
-                    if frozen:
-                        base, args = split_type(args[0])
-                    if iterable == "string":
-                        item_type = "string"
-                    elif base in ("list", "dict"):
-                        item_type = args[0]
-                        if frozen:
-                            item_type = frozen_element(item_type)
-                    else:
-                        self.error(node, "for exige lista, dicionário ou string")
-                    if item_type == "?":
-                        self.error(node, "declare o tipo da coleção antes de iterar")
-                    inner.types[node.name] = item_type
-                self.loop_depth += 1
-                try:
-                    self.statements(node.body, inner, result_type)
-                finally:
-                    self.loop_depth -= 1
-            elif isinstance(node, (Break, Continue)):
-                if not self.loop_depth:
-                    self.error(node, "comando fora de laço")
-            elif isinstance(node, Return):
-                if result_type is None:
-                    self.error(node, "return fora de função")
-                self.require(node, self.contextual(node.value, scope, result_type), result_type)
-                returns = True
-            elif isinstance(node, (Function, Extern, Struct)):
-                self.error(node, "funções e estruturas devem ser declaradas no nível principal")
-            else:
-                raise TypeError("Comando desconhecido")
-        return returns
+    def check_Assign(self, node, scope, result_type):
+        if node.declared:
+            self.declaration(node, scope)
+            return
+        expected = scope.lookup(node.name)
+        actual = self.contextual(node.value, scope, expected)
+        if expected is None:
+            self.error(node, f"use let para declarar {node.name}")
+        if scope.is_constant(node.name):
+            self.error(node, f"constante não pode ser reatribuída: {node.name}")
+        self.require(node.value, actual, expected)
+
+    def declaration(self, node, scope):
+        actual = self.contextual(node.value, scope, node.type_name)
+        if node.name in scope.types:
+            self.error(node, f"variável já declarada: {node.name}")
+        if node.type_name:
+            self.validate_type(node, node.type_name, self.type_vars)
+        elif "?" in actual:
+            self.error(node, "declare o tipo da coleção ou variante incompleta")
+        scope.types[node.name] = node.type_name or actual
+        if node.constant:
+            scope.constants.add(node.name)
+        # A wrong value does not make later uses of an annotated name wrong.
+        self.require(node.value, actual, scope.types[node.name])
+
+    def check_SetIndex(self, node, scope, result_type):
+        container = self.expression(node.target.value, scope)
+        index = self.expression(node.target.index, scope)
+        value = self.expression(node.value, scope)
+        base, args = split_type(container)
+        if base not in ("list", "dict"):
+            self.error(node, "atribuição por índice exige lista ou dicionário")
+        self.require(node.target.index, index, "int" if base == "list" else args[0])
+        self.require(node.value, value, args[-1])
+
+    def check_ExpressionStatement(self, node, scope, result_type):
+        self.expression(node.value, scope)
+
+    def check_Print(self, node, scope, result_type):
+        self.expression(node.value, scope)
+
+    def check_If(self, node, scope, result_type):
+        self.require(node.condition, self.expression(node.condition, scope), "bool")
+        yes = self.statements(node.body, Scope(scope), result_type)
+        no = self.statements(node.otherwise, Scope(scope), result_type)
+        return yes and no
+
+    def check_Try(self, node, scope, result_type):
+        body_returns = self.statements(node.body, Scope(scope), result_type)
+        handler_scope = Scope(scope)
+        if node.name:
+            handler_scope.types[node.name] = "string"
+        catch_returns = self.statements(node.handler, handler_scope, result_type)
+        final_returns = self.statements(node.final, Scope(scope), result_type)
+        return final_returns or (body_returns and (not node.name or catch_returns))
+
+    def check_While(self, node, scope, result_type):
+        self.require(node.condition, self.expression(node.condition, scope), "bool")
+        self.loop(node, Scope(scope), result_type)
+
+    def check_For(self, node, scope, result_type):
+        item_type = self.item_type(node, self.expression(node.iterable, scope))
+        inner = Scope(scope)
+        inner.types[node.name] = item_type
+        self.loop(node, inner, result_type)
+
+    def item_type(self, node, iterable):
+        base, args = split_type(iterable)
+        frozen = base == "Frozen"
+        if frozen:
+            base, args = split_type(args[0])
+        if iterable == "string":
+            return "string"
+        if base not in ("list", "dict"):
+            self.error(node, "for exige lista, dicionário ou string")
+        if args[0] == "?":
+            self.error(node, "declare o tipo da coleção antes de iterar")
+        return frozen_element(args[0]) if frozen else args[0]
+
+    def loop(self, node, scope, result_type):
+        self.loop_depth += 1
+        try:
+            self.statements(node.body, scope, result_type)
+        finally:
+            self.loop_depth -= 1
+
+    def check_Break(self, node, scope, result_type):
+        if not self.loop_depth:
+            self.error(node, "comando fora de laço")
+
+    check_Continue = check_Break
+
+    def check_Return(self, node, scope, result_type):
+        if result_type is None:
+            self.error(node, "return fora de função")
+        self.require(node, self.contextual(node.value, scope, result_type), result_type)
+        return True
+
+    def check_Function(self, node, scope, result_type):
+        self.error(node, "funções e estruturas devem ser declaradas no nível principal")
+
+    check_Extern = check_Struct = check_Function

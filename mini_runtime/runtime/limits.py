@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from threading import BoundedSemaphore, Lock
 from time import monotonic
+from mini_runtime.runtime.numeric import check_number
 from mini_runtime.runtime.policy import Policy
 
 
@@ -55,6 +56,11 @@ class Budget:
                 raise ValueError("Limite de instruções atingido")
             self.steps += 1
 
+    def restart(self):
+        """Give the next interactive entry a full instruction allowance."""
+        with self.lock:
+            self.steps = 0
+
     def share(self):
         """Switch to synchronized accounting before starting worker threads."""
         self.local = False
@@ -66,20 +72,25 @@ class Budget:
             self.tasks.add(task)
 
     def check_value(self, value):
-        from mini_runtime.runtime.numeric import check_number
-        check_number(value)
-        if type(value) is str and len(value) > self.limits.max_string_length:
-            raise ValueError("Limite de tamanho de string atingido")
-        if type(value) is int and value.bit_length() > self.limits.max_int_bits:
-            raise ValueError("Limite de tamanho de inteiro atingido")
-        if type(value) in (list, dict) and len(value) > self.limits.max_collection_items:
+        kind = type(value)
+        if kind is bool:
+            return
+        if kind is int or kind is float:
+            check_number(value)
+            if kind is int and value.bit_length() > self.limits.max_int_bits:
+                raise ValueError("Limite de tamanho de inteiro atingido")
+        elif kind is str:
+            if len(value) > self.limits.max_string_length:
+                raise ValueError("Limite de tamanho de string atingido")
+        elif (kind is list or kind is dict) and len(value) > self.limits.max_collection_items:
             raise ValueError("Limite de tamanho de coleção atingido")
 
     def before_operator(self, op, stack):
-        if op == "ADD" and len(stack) >= 2 and type(stack[-1]) is type(stack[-2]) is str:
-            if len(stack[-1]) + len(stack[-2]) > self.limits.max_string_length:
+        if op == "ADD":
+            if (len(stack) >= 2 and type(stack[-1]) is type(stack[-2]) is str
+                    and len(stack[-1]) + len(stack[-2]) > self.limits.max_string_length):
                 raise ValueError("Limite de tamanho de string atingido")
-        if op == "MUL" and len(stack) >= 2 and type(stack[-1]) is type(stack[-2]) is int:
+        elif op == "MUL" and len(stack) >= 2 and type(stack[-1]) is type(stack[-2]) is int:
             a, b = stack[-2:]
             if a and b and a.bit_length() + b.bit_length() - 1 > self.limits.max_int_bits:
                 raise ValueError("Limite de tamanho de inteiro atingido")
@@ -117,11 +128,9 @@ def add_limit_options(parser):
 
 
 def limits_from_args(args):
-    from mini_runtime.runtime.policy import Policy
     policy = Policy.load(args.policy) if args.policy else (None if args.unsafe else Policy())
     return Limits(policy=policy, max_steps=None if args.max_steps == 0 else args.max_steps,
                   max_depth=args.max_depth, max_tasks=args.max_tasks,
                   max_workers=args.workers, max_range=args.max_range,
                   max_string_length=args.max_string_length, max_int_bits=args.max_int_bits,
                   max_collection_items=args.max_collection_items)
-

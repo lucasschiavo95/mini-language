@@ -41,12 +41,12 @@ Os tipos genéricos são inferidos pelos argumentos. Parâmetros e retornos
 de funções exigem tipos na verificação estática. Estruturas usam `struct`
 e têm tipos nominais. Argumentos posicionais precedem os nomeados.
 
-\u0060\u0060\u0060mini
+```mini
 fn soma(a: int, b: int) -> int {
     return a + b
 }
 print(soma(b: 2, a: 1))
-\u0060\u0060\u0060
+```
 
 ## Coleções e erros
 
