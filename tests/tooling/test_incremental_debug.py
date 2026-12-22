@@ -15,7 +15,7 @@ from tests.tooling.test_toolchain import output
 class IncrementalTests(unittest.TestCase):
     def test_unwritable_cache_does_not_prevent_compilation(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch("mini_runtime.tooling.compilation_cache.write_cached",
+            with patch("mini_runtime.bytecode.cache.write_cached",
                        side_effect=PermissionError("read-only")):
                 code = prepare("print(42)", directory, typed=True, cache_dir=Path(directory) / "cache")
             self.assertEqual(output(code), ["42"])

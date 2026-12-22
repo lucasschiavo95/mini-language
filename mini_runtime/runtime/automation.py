@@ -6,10 +6,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from mini_runtime.runtime.atomic_files import write_atomic
 from mini_runtime.runtime.builtin_runtime import CallContext
+from mini_runtime.runtime.files.atomic import write_atomic
+from mini_runtime.runtime.files.directories import exists_scoped, list_scoped, make_scoped
 from mini_runtime.runtime.io_runtime import copy_file_scoped, process
-from mini_runtime.runtime.scoped_directories import exists_scoped, list_scoped, make_scoped
 from mini_runtime.runtime.stdlib.data import lexical_path
 from mini_runtime.semantics.builtin_catalog import AUTOMATION_SIGNATURES
 from mini_runtime.semantics.type_algebra import Variant, matches

@@ -5,11 +5,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from mini_runtime.bytecode.format import load, save
+from mini_runtime.editor.workspace import Workspace, apply_changes
 from mini_runtime.frontend.compiler import Compiler, parse_source
+from mini_runtime.native.generator import build, emit_c
 from mini_runtime.semantics.checker import check
-from mini_runtime.tooling.bytecode import load, save
-from mini_runtime.tooling.native import build, emit_c
-from mini_runtime.tooling.workspace import Workspace, apply_changes
 from tests.tooling.test_toolchain import output
 
 
@@ -89,7 +89,7 @@ class ExtensionTests(unittest.TestCase):
             self.assertEqual(result.path, a)
 
     def test_struct_symbols(self):
-        from mini_runtime.tooling.symbols import Symbols
+        from mini_runtime.editor.symbols import Symbols
         source = 'struct P { n: int }; let p: P = P(n: 3); print(p.n)'
         index = Symbols(source)
         owner = index.root.names["P"]

@@ -1,0 +1,106 @@
+"""C expressions of the built-in functions supported by the native backend.
+
+Each entry receives the result type, the argument types and the C names of the
+arguments.
+"""
+from mini_runtime.native.types import box, c_string, unbox
+from mini_runtime.semantics.typesystem import split_type
+
+VARIANT_TAGS = {"Nothing": 0, "Some": 1, "Ok": 2, "Err": 3}
+
+
+def helper(name, *extra):
+    """Call a C function with the arguments and optional fixed values."""
+    return lambda kind, types, args: f"{name}({', '.join([*args, *extra])})"
+
+
+def variant(name):
+    def call(kind, types, args):
+        value = box(types[0], args[0]) if args else "(MiniValue){0}"
+        return f"variant_new({VARIANT_TAGS[name]}, {value})"
+    return call
+
+
+def ok(kind, value):
+    return f"variant_new(2, {box(kind, value)})"
+
+
+def to_string(kind, types, args):
+    value = args[0]
+    return ok("string", {"int": f"integer_text({value})", "float": f"float_text({value})",
+                         "bool": f'({value} ? "true" : "false")', "string": value}[types[0]])
+
+
+def to_int(kind, types, args):
+    if types[0] == "bool":
+        return f"variant_new(3, {box('string', c_string('bool não é inteiro'))})"
+    if types[0] == "int":
+        return ok("int", args[0])
+    return f"{'text_to_int' if types[0] == 'string' else 'float_to_int'}({args[0]})"
+
+
+def to_float(kind, types, args):
+    if types[0] == "bool":
+        return f"variant_new(3, {box('string', c_string('bool não é número'))})"
+    return f"text_to_float({args[0]})" if types[0] == "string" else ok("float", f"(double){args[0]}")
+
+
+def value_or(kind, types, args):
+    option, default = args
+    return f"({option}->tag == 1 || {option}->tag == 2 ? {unbox(kind, f'{option}->value')} : {default})"
+
+
+def get(kind, types, args):
+    key_type = split_type(types[0])[1][0]
+    return f"dict_get_option({args[0]}, {box(key_type, args[1])})"
+
+
+def append(kind, types, args):
+    item_type = split_type(types[0])[1][0]
+    return f"list_append({args[0]}, {box(item_type, args[1])})"
+
+
+def length(kind, types, args):
+    return f"text_len({args[0]})" if types[0] == "string" else f"((int64_t){args[0]}->len)"
+
+
+def absolute(kind, types, args):
+    value = args[0]
+    return f"({value} < 0 ? sub_i(0, {value}) : {value})" if kind == "int" else f"fabs({value})"
+
+
+def number_range(kind, types, args):
+    start, end = args if len(args) == 2 else ("INT64_C(0)", *args)
+    return f"range_list({start}, {end})"
+
+
+BUILTIN_CALLS = {
+    **{name: variant(name) for name in VARIANT_TAGS},
+    "is_some": lambda kind, types, args: f"({args[0]}->tag == 1)",
+    "is_ok": lambda kind, types, args: f"({args[0]}->tag == 2)",
+    "unwrap": lambda kind, types, args: unbox(kind, f"variant_value({args[0]}, 0)"),
+    "unwrap_err": lambda kind, types, args: unbox(kind, f"variant_value({args[0]}, 3)"),
+    "value_or": value_or,
+    "to_string": to_string,
+    "to_int": to_int,
+    "to_float": to_float,
+    "get": get,
+    "keys": helper("dict_key_list"),
+    "append": append,
+    "len": length,
+    "range": number_range,
+    "sqrt": helper("root"),
+    "abs": absolute,
+    "assert": lambda kind, types, args: f"({args[0]} ? true : (fail_assert(), false))",
+    "trim": helper("text_trim"),
+    "starts_with": helper("text_starts_with"),
+    "ends_with": helper("text_ends_with"),
+    "split_text": helper("text_split"),
+    "join_text": helper("text_join"),
+    "result_context": helper("result_context"),
+    "parse_csv": helper("csv_parse"),
+    "format_csv": helper("csv_format"),
+    "path_stem": helper("path_stem_text", "false"),
+    "path_suffix": helper("path_stem_text", "true"),
+    "path_is_absolute": helper("path_absolute"),
+}

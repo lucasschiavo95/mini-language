@@ -1,7 +1,7 @@
 import unittest
 
-from mini_runtime.tooling.native import ctype, unbox
-from mini_runtime.tooling.native_equality import EqualityHelpers
+from mini_runtime.native.equality import EqualityHelpers
+from mini_runtime.native.generator import ctype, unbox
 
 
 class EqualityHelperTests(unittest.TestCase):

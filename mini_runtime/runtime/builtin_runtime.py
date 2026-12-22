@@ -8,7 +8,7 @@ from mini_runtime.runtime.conversions import convert
 from mini_runtime.runtime.frozen import Frozen, freeze, thaw
 from mini_runtime.runtime.io_runtime import fetch, read_text_limited, write_text_scoped
 from mini_runtime.runtime.numeric import check_number
-from mini_runtime.runtime.policy import check_builtin
+from mini_runtime.runtime.policy.capabilities import check_builtin
 from mini_runtime.runtime.stdlib import call as call_script
 from mini_runtime.semantics.builtin_catalog import AUTOMATION, SCRIPT_NAMES, check_arity
 from mini_runtime.semantics.type_algebra import JsonValue, Variant

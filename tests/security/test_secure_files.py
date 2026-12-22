@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from mini_runtime.runtime.files.secure import open_scoped
 from mini_runtime.runtime.io_runtime import copy_file_scoped, read_text_limited, write_text_scoped
-from mini_runtime.runtime.policy import Policy
-from mini_runtime.runtime.secure_files import open_scoped
+from mini_runtime.runtime.policy.capabilities import Policy
 
 
 class ScopedFileTests(unittest.TestCase):
@@ -67,14 +67,14 @@ class ScopedFileTests(unittest.TestCase):
             file = Path(directory) / "data"
             file.write_text("original", encoding="utf-8")
             policy = Policy(write=(directory,))
-            with patch("mini_runtime.runtime.secure_files._windows_final_path", return_value=Path(directory).parent / "outside"):
+            with patch("mini_runtime.runtime.files.secure._windows_final_path", return_value=Path(directory).parent / "outside"):
                 with self.assertRaises(ValueError):
                     open_scoped(file, "write", policy)
             self.assertEqual(file.read_text(encoding="utf-8"), "original")
 
     @unittest.skipUnless(os.name == "nt", "requer handles do Windows")
     def test_directory_check_failure_prevents_creation(self):
-        from mini_runtime.runtime import windows_files
+        from mini_runtime.runtime.files import windows as windows_files
         with tempfile.TemporaryDirectory() as directory:
             child = Path(directory) / "child"
             child.mkdir()

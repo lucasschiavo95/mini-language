@@ -9,23 +9,32 @@ O checker verifica tipos antes de o compiler gerar bytecode. A VM executa esse b
 
 | Diretório | Responsabilidade |
 | --- | --- |
-| `mini_runtime/frontend` | Tokens, AST, expressões, comandos, linker e compilador |
+| `mini_runtime/frontend` | Tokens, AST, expressões, comandos, linker, compilador e formatador |
 | `mini_runtime/semantics` | Tipos e verificação estática |
-| `mini_runtime/runtime` | VM, operadores, coleções, tarefas, funções embutidas e permissões |
-| `mini_runtime/tooling` | Bytecode, depurador, LSP, registro e backend C |
-| `tools` | Verificação de CI, publicação e ferramentas de desenvolvimento |
+| `mini_runtime/bytecode` | Formato, verificação, otimização e cache de bytecode |
+| `mini_runtime/runtime` | VM, operadores, coleções, tarefas e funções embutidas |
+| `mini_runtime/runtime/files` | Acesso restrito a arquivos e gravação atômica |
+| `mini_runtime/runtime/policy` | Permissões de arquivos, processos, rede e ambiente |
+| `mini_runtime/runtime/processes` | Execução e encerramento de processos |
+| `mini_runtime/runtime/stdlib` | Funções da biblioteca padrão |
+| `mini_runtime/native` | Backend C |
+| `mini_runtime/packages` | Projetos, pacotes, registro e assinaturas |
+| `mini_runtime/editor` | Servidor LSP, adaptador DAP e depurador |
+| `mini_runtime/tooling` | Execução de programas, REPL e medições |
+| `sandbox` | Imagem Docker, política e exemplos do contêiner |
+| `tools` | Verificações de CI, fuzzing, comparações e publicação |
 | `tests` | Testes automatizados |
+| `vscode` | Extensão do VS Code |
 
-O backend C coordena a geração em `tooling/native.py`. Expressões, comandos
-e conversões de tipos ficam em `native_expr.py`, `native_statements.py` e
-`native_types.py`. O runtime está em `native_runtime.py` e a invocação
-do compilador em `native_build.py`. A interface `emit_c` e `build`
-permanece disponível em `tooling/native.py`.
+O backend C coordena a geração em `native/generator.py`, que oferece `emit_c`
+e `build`. Expressões, comandos e conversões de tipos ficam em
+`expressions.py`, `statements.py` e `types.py`. O compilador C é chamado em
+`build.py`.
 
-As funções embutidas aceitas em C ficam na tabela de `native_builtins.py`.
+As funções embutidas aceitas em C ficam na tabela de `native/builtins.py`.
 
-O runtime C é montado em `native_runtime.py` a partir dos fragmentos
-`native_runtime_*.py`. O servidor LSP e o adaptador DAP trocam mensagens com
+O runtime C é montado em `native/runtime.py` a partir dos fragmentos
+`runtime_*.py`. O servidor LSP e o adaptador DAP trocam mensagens com
 `framing.py`. O adaptador delega o protocolo a `dap_protocol.py` e as
 requisições a `dap_requests.py`.
 
@@ -48,38 +57,35 @@ O verificador em `semantics/checker.py` coordena os módulos
 `checker_declarations.py`. Escopos estáticos e sugestões ficam em
 `checker_scope.py`. A VM delega chamadas a `runtime/vm_calls.py`.
 
-A classe `Policy` em `runtime/policy.py` reúne permissões de arquivos,
-processos e rede nos módulos `policy_files.py`, `policy_access.py` e
-`policy_network.py`. A leitura da configuração fica em `policy_config.py`.
+A classe `Policy` em `runtime/policy/capabilities.py` reúne permissões de arquivos,
+processos e rede nos módulos `files.py`, `access.py` e `network.py`.
+A leitura da configuração fica em `config.py`.
 
-Com uma política ativa, `secure_files.py`, `scoped_directories.py` e
-`atomic_files.py` abrem cada componente do caminho sem seguir links. No
-Windows, isso fica em `windows_files.py` e `windows_directories.py`.
+Com uma política ativa, `secure.py`, `directories.py` e `atomic.py`, em
+`runtime/files`, abrem cada componente do caminho sem seguir links. No
+Windows, isso fica em `windows.py` e `windows_directories.py`.
 Manifestos, pacotes e cache são gravados por `replace_file`, de
-`atomic_files.py`, que nunca expõe um arquivo incompleto.
+`atomic.py`, que nunca expõe um arquivo incompleto.
 
 Os argumentos mutáveis de `parallel_map` são copiados para cada tarefa.
 Efeitos externos continuam compartilhados com o sistema operacional.
 
-## Compatibilidade
+## Comandos
 
-Os pequenos módulos na raiz, como `compiler.py`, `parser.py`, `vm.py`,
-`typesystem.py` e `bytecode.py`, encaminham imports antigos aos pacotes
-atuais. Novos módulos devem importar diretamente de `mini_runtime`.
-Os lançadores da raiz preservam comandos como `python mini.py` e
-`python ci_verify.py`.
-
-O comando instalado `mini` usa `mini_runtime.entry`.
+`mini.py` inicia a CLI a partir do código e equivale ao comando instalado
+`mini` e a `python -m mini_runtime`. `main.py` mantém a interface por opções,
+usada pelo backend C e pelo modo dinâmico. As ferramentas de desenvolvimento
+são executadas com `python -m tools.NOME`.
 
 ## Verificação e editor
 
-`tooling/bytecode_verifier.py` verifica o estado da pilha, dos escopos e dos
+`bytecode/verifier.py` verifica o estado da pilha, dos escopos e dos
 iteradores nos caminhos alcançáveis ao carregar bytecode. A verificação estrutural
 não substitui as políticas de execução ou o isolamento do sistema operacional.
 
-`tooling/symbols.py` resolve símbolos por escopo para o servidor LSP.
+`editor/symbols.py` resolve símbolos por escopo para o servidor LSP.
 `tooling/runner.py` prepara e executa programas para `mini` e `main.py`.
-`tooling/packages.py` cuida de projetos e pacotes e `frontend/formatter.py`
+`packages/project.py` cuida de projetos e pacotes e `frontend/formatter.py`
 formata o código fonte.
 A extensão do VS Code registra os recursos do editor em `vscode/extension.js`
 e conversa com o servidor LSP em `vscode/client.js`.
@@ -90,7 +96,7 @@ As funções da biblioteca padrão ficam em `runtime/stdlib`, separadas por fun�
 
     python install.py
     python -m unittest discover
-    python ci_verify.py
+    python -m tools.ci_verify
 
 O instalador cria `.venv` por padrão. Use `--venv CAMINHO` para escolher outro diretório
 ou `--user` para instalar no ambiente de usuário do Python.

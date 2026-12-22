@@ -7,9 +7,9 @@ import tempfile
 import threading
 import unittest
 
-from mini_runtime.tooling.package_lock import package_path, verify
-from mini_runtime.tooling.packages import initialize, package_add
-from mini_runtime.tooling.registry import PackageHandler, handler, install, publish
+from mini_runtime.packages.lock import package_path, verify
+from mini_runtime.packages.project import initialize, package_add
+from mini_runtime.packages.registry import PackageHandler, handler, install, publish
 
 
 class QuietHandler(PackageHandler):
@@ -79,7 +79,7 @@ class PackageStorageTests(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("cryptography"), "cryptography indisponível")
     def test_key_generation_never_replaces_files(self):
-        from mini_runtime.tooling.signatures import generate
+        from mini_runtime.packages.signatures import generate
         private, public = self.root / "privada.pem", self.root / "publica.pem"
         public.write_text("existente", encoding="utf-8")
         with self.assertRaises(FileExistsError):

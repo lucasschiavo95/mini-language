@@ -4,13 +4,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from mini_runtime.bytecode.format import load, save
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.runtime.limits import Limits
-from mini_runtime.runtime.policy import Policy
+from mini_runtime.runtime.policy.capabilities import Policy
 from mini_runtime.runtime.stdlib import call
 from mini_runtime.runtime.vm import execute
 from mini_runtime.semantics.checker import check, diagnose
-from mini_runtime.tooling.bytecode import load, save
 
 
 class AutomationExtensions(unittest.TestCase):
@@ -71,7 +71,7 @@ print(read_number("erro"))
         errors = diagnose(parse_source(source))
         self.assertEqual(len(errors), 2)
         self.assertIn("parse_int", str(errors[0]))
-        from mini_runtime.tooling.lsp import diagnostics
+        from mini_runtime.editor.lsp import diagnostics
         with tempfile.TemporaryDirectory() as tmp:
             uri = (Path(tmp) / "test.mini").resolve().as_uri()
             self.assertEqual(len(diagnostics(uri, source)), 2)

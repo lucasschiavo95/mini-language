@@ -2,9 +2,9 @@ import contextlib
 import io
 import unittest
 
-from mini_runtime.semantics.checker import check
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.runtime.vm import execute
+from mini_runtime.semantics.checker import check
 
 
 def run(source, typed=False):

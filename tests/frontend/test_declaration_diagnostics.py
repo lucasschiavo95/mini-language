@@ -1,8 +1,8 @@
 import unittest
 
 from mini_runtime.frontend.compiler import parse_source
-from mini_runtime.semantics.checker import check, diagnose
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.semantics.checker import check, diagnose
 
 
 class DeclarationDiagnosticsTests(unittest.TestCase):

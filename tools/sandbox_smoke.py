@@ -8,11 +8,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    good = subprocess.run(docker_command(ROOT / "sandbox_examples/hello.mini"),
+    good = subprocess.run(docker_command(ROOT / "sandbox/examples/hello.mini"),
                           capture_output=True, text=True, timeout=60)
     if good.returncode or "Mini isolado" not in good.stdout:
         raise RuntimeError(f"Falha no script permitido: {good.stderr}")
-    denied = subprocess.run(docker_command(ROOT / "sandbox_examples/forbidden.mini"),
+    denied = subprocess.run(docker_command(ROOT / "sandbox/examples/forbidden.mini"),
                             capture_output=True, text=True, timeout=60)
     if denied.returncode == 0 or "Permissão" not in denied.stderr:
         raise RuntimeError(f"Política não negou rede: {denied.stdout} {denied.stderr}")

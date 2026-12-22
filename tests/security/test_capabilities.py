@@ -48,7 +48,7 @@ for row in snapshot { print(row[1]) }
             self.assertEqual(allowed.stdout.strip(), "ok")
 
     def test_source_and_bytecode_limits(self):
-        from mini_runtime.tooling.bytecode import load
+        from mini_runtime.bytecode.format import load
         with self.assertRaises(ValueError):
             parse_source("print(" + "(" * 500 + "1" + ")" * 500 + ")")
         with tempfile.TemporaryDirectory() as directory:
@@ -58,7 +58,7 @@ for row in snapshot { print(row[1]) }
                 load(path)
 
     def test_scoped_glob_rejects_escape(self):
-        from mini_runtime.runtime.policy import Policy
+        from mini_runtime.runtime.policy.capabilities import Policy
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             allowed = root / "allowed"
@@ -76,10 +76,10 @@ for row in snapshot { print(row[1]) }
     def test_signed_registry_and_tampering(self):
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-        from mini_runtime.tooling.signatures import key_id
-        from mini_runtime.tooling.registry import handler, install, publish
-        from mini_runtime.tooling.package_lock import verify
         from mini_runtime.cli import initialize
+        from mini_runtime.packages.lock import verify
+        from mini_runtime.packages.registry import handler, install, publish
+        from mini_runtime.packages.signatures import key_id
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             project = root / "project"

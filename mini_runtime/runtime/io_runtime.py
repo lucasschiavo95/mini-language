@@ -6,8 +6,8 @@ import tempfile
 from io import TextIOWrapper
 from time import monotonic
 
-from mini_runtime.runtime.process_tree import managed_process
-from mini_runtime.runtime.secure_files import open_scoped
+from mini_runtime.runtime.files.secure import open_scoped
+from mini_runtime.runtime.processes.tree import managed_process
 
 MAX_OUTPUT = 1_000_000
 
@@ -69,7 +69,7 @@ def process(argv, timeout=30, cancel=None, policy=None):
 def fetch(url, policy=None, cancel=None):
     # Loading HTTP support is slow and most programs do not use it.
     from http.client import HTTPException
-    from mini_runtime.runtime.policy_http import open_url
+    from mini_runtime.runtime.policy.http import open_url
     timeout = policy.timeout if policy else 5
     deadline = monotonic() + timeout
     data = bytearray()

@@ -63,9 +63,9 @@ que escapem do grupo no POSIX exigem isolamento externo.
 
 ## Contêiner
 
-    docker build -f Dockerfile.sandbox -t mini-sandbox:2.0 .
-    python sandbox_run.py --timeout 30 caminho/script.mini
-    python sandbox_run.py --project-dir caminho/projeto caminho/projeto/main.mini
+    docker build -f sandbox/Dockerfile -t mini-sandbox:2.0 .
+    python -m tools.sandbox_run --timeout 30 caminho/script.mini
+    python -m tools.sandbox_run --project-dir caminho/projeto caminho/projeto/main.mini
 
 Por padrão, apenas o arquivo do script é montado. `--project-dir` expõe todo
 o diretório informado para leitura. O contêiner limita CPU, memória e processos
@@ -84,8 +84,8 @@ o projeto e registre a impressão em `mini.trust.json`, por exemplo
 `{"<impressão digital>": "publica.pem"}`. Proteja a chave privada. O arquivo
 gerado não tem senha. Confirme a impressão por um canal independente.
 
-    python -m mini_runtime.tooling.registry publish http://127.0.0.1:8765 modulo.mini 1.0.0 --signing-key privada.pem
-    python -m mini_runtime.tooling.registry install http://127.0.0.1:8765 modulo 1.0.0
+    mini registry publish http://127.0.0.1:8765 modulo.mini 1.0.0 --signing-key privada.pem
+    mini registry install http://127.0.0.1:8765 modulo 1.0.0
 
 A publicação exige `MINI_REGISTRY_TOKEN`. A assinatura cobre nome, versão,
 hash e dependências. Instalações remotas exigem assinatura confiável.

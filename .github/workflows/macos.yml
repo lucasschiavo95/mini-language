@@ -30,7 +30,7 @@ jobs:
         run: |
           for version in 3.10 3.11 3.12 3.13; do
             echo "::group::Python $version"
-            "python$version" ci_verify.py
+            "python$version" -m tools.ci_verify
             "python$version" -m tools.run_native_tests
             "python$version" -m tools.check_spec
             "python$version" -m tools.fuzz --cases 100 --seed 20261217

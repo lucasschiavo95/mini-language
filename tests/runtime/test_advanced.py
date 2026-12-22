@@ -2,10 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mini_runtime.tooling.bytecode import load, save
-from mini_runtime.semantics.checker import check
+from mini_runtime.bytecode.format import load, save
 from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.tooling.native import emit_c
+from mini_runtime.native.generator import emit_c
+from mini_runtime.semantics.checker import check
 from tests.tooling.test_toolchain import output
 
 

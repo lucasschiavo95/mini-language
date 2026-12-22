@@ -23,7 +23,7 @@ METADATA = (
     "Description-Content-Type: text/markdown\n\n"
 )
 WHEEL = "Wheel-Version: 1.0\nGenerator: mini_build\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
-ENTRY = "[console_scripts]\nmini = mini_runtime.entry:main\n"
+ENTRY = "[console_scripts]\nmini = mini_runtime.cli:main\n"
 
 
 def metadata_files():
@@ -83,9 +83,9 @@ def build_sdist(sdist_directory, config_settings=None):
     destination = Path(sdist_directory)
     destination.mkdir(parents=True, exist_ok=True)
     files = set(package_files() + resources())
-    for pattern in ("*.py", "*.toml", "*.cmd", "*.sandbox", "sandbox-policy.json",
+    for pattern in ("*.py", "*.toml", "*.cmd",
                     "LICENSE", ".gitignore", ".gitattributes", ".dockerignore", ".coveragerc", ".github/workflows/*.yml",
-                    "tools/*.py", "tests/**/*.py", "tests/fixtures/**/*.md", "tests/fixtures/**/*.mini", "tests/fixtures/**/*.mbc", "sandbox_examples/*.mini",
+                    "tools/*.py", "tests/**/*.py", "tests/**/*.js", "tests/fixtures/**/*.md", "tests/fixtures/**/*.mini", "tests/fixtures/**/*.mbc", "sandbox/Dockerfile", "sandbox/*.*", "sandbox/examples/*.mini",
                     "reports/benchmarks/*.json", "reports/history/*.json"):
         files.update(ROOT.glob(pattern))
     prefix = f"{NAME}-{VERSION}"

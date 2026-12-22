@@ -5,11 +5,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mini_runtime.semantics.checker import check
 from mini_runtime.frontend.compiler import Compiler, parse_source
+from mini_runtime.semantics.checker import check
 from tests.tooling.test_toolchain import output
 from mini_runtime.runtime.limits import Limits
-from mini_runtime.runtime.policy import Policy
+from mini_runtime.runtime.policy.capabilities import Policy
 
 
 def run(source, limits=None):

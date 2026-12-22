@@ -40,14 +40,14 @@ dependências antes de consultar o cache.
 ## Testes e desempenho
 
     python -m unittest discover
-    python ci_verify.py
+    python -m tools.ci_verify
     python -m tools.check_spec
     python -m tools.run_native_tests
     python -m tools.check_conformance
     python -m tools.audit_native_memory
     python -m tools.fuzz --cases 3000 --seed 20261217
     python -m tools.fuzz_semantics --cases 1000 --seed 20261217
-    python bench.py --repeat 3
+    python mini.py bench --repeat 3
 
 Os testes da extensão do VS Code exigem Node.js e são pulados sem ele.
 O fuzzing de entrada exercita o parser e o carregador de bytecode sem
@@ -84,11 +84,11 @@ O relatório JSON é publicado como artefato. Para medir localmente, instale
 Gere relatórios na mesma máquina, com a mesma versão do Python e o mesmo
 número de repetições. Na revisão anterior, execute
 
-    python bench.py --repeat 7 --output antes.json
+    python mini.py bench --repeat 7 --output antes.json
 
 Na revisão atual, execute
 
-    python bench.py --repeat 7 --output depois.json
+    python mini.py bench --repeat 7 --output depois.json
     python -m tools.compare_benchmarks antes.json depois.json
 
 Os resultados variam com a carga do sistema. Repita as medições antes de
