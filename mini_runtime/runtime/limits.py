@@ -56,6 +56,11 @@ class Budget:
                 raise ValueError("Limite de instruções atingido")
             self.steps += 1
 
+    def restart(self):
+        """Give the next interactive entry a full instruction allowance."""
+        with self.lock:
+            self.steps = 0
+
     def share(self):
         """Switch to synchronized accounting before starting worker threads."""
         self.local = False

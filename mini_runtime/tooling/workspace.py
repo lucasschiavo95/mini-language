@@ -4,6 +4,7 @@ import os
 
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.ast_nodes import Import
+from mini_runtime.frontend.modules import project_root
 from mini_runtime.tooling.symbols import Symbols, key
 
 
@@ -43,11 +44,7 @@ class Workspace:
         return entry[1]
 
     def files(self, path, documents):
-        root = path.parent
-        for parent in (root, *root.parents):
-            if (parent / "mini.json").is_file():
-                root = parent
-                break
+        root = project_root(path.parent)
         result = dict(documents)
         for directory, dirs, names in os.walk(root):
             dirs[:] = [d for d in dirs if not d.startswith(".") and d not in

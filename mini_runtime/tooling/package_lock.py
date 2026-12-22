@@ -1,13 +1,19 @@
 """Pinned package manifests and reproducible installation."""
-import hashlib
 import json
 import os
-import re
 import tempfile
 from pathlib import Path
 
-NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
-HASH = re.compile(r"[0-9a-f]{64}")
+from mini_runtime.tooling.package_metadata import CHECKSUM, NAME, digest
+
+
+def package_path(root, name):
+    return Path(root) / "mini_packages" / name / (name + ".mini")
+
+
+def write_manifest(root, data):
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    (Path(root) / "mini.json").write_text(text, encoding="utf-8")
 
 
 def read_manifest(root):
@@ -19,7 +25,7 @@ def read_manifest(root):
         raise ValueError("Dependências inválidas")
     for name, dep in deps.items():
         if (not NAME.fullmatch(name) or not isinstance(dep, dict)
-                or not isinstance(dep.get("sha256"), str) or not HASH.fullmatch(dep["sha256"])):
+                or not isinstance(dep.get("sha256"), str) or not CHECKSUM.fullmatch(dep["sha256"])):
             raise ValueError("Dependência inválida")
         if ("registry" in dep) != ("version" in dep):
             raise ValueError("Registro ou versão ausente")
@@ -67,8 +73,8 @@ def verify(root):
     root = Path(root)
     for name, dep in locked(root).items():
         verify_signature(root, name, dep)
-        path = root / "mini_packages" / name / (name + ".mini")
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != dep["sha256"]:
+        path = package_path(root, name)
+        if not path.is_file() or digest(path.read_bytes()) != dep["sha256"]:
             raise ValueError(f"Hash do pacote {name} não confere ou arquivo ausente")
 
 
@@ -85,16 +91,16 @@ def sync(root):
     root = Path(root)
     for name, dep in locked(root).items():
         verify_signature(root, name, dep)
-        path = root / "mini_packages" / name / (name + ".mini")
+        path = package_path(root, name)
         if path.exists():
-            if hashlib.sha256(path.read_bytes()).hexdigest() != dep["sha256"]:
+            if digest(path.read_bytes()) != dep["sha256"]:
                 raise ValueError(f"Hash do pacote {name} não confere")
             continue
         if "registry" not in dep:
             raise ValueError(f"Pacote local ausente: {name}")
         with open_registry(address(dep["registry"], name, dep["version"])) as response:
             data = response.read(MAX_PACKAGE + 1)
-        if len(data) > MAX_PACKAGE or hashlib.sha256(data).hexdigest() != dep["sha256"]:
+        if len(data) > MAX_PACKAGE or digest(data) != dep["sha256"]:
             raise ValueError(f"Hash do pacote {name} não confere")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
