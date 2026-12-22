@@ -20,27 +20,29 @@ class Task:
             slots.release()
             raise
 
+        def finish():
+            slots.release()
+            if budget:
+                budget.discard(self)
+
         def run():
             try:
-                if self.future.set_running_or_notify_cancel():
-                    try:
-                        result = work(self.event)
-                        if self.event.is_set():
-                            raise ValueError("Tarefa cancelada")
-                        self.future.set_result(result)
-                    except BaseException as error:
-                        self.future.set_exception(ValueError(str(error)))
+                result = work(self.event)
+                if self.event.is_set():
+                    raise ValueError("Tarefa cancelada")
+                self.future.set_result(result)
+            except SystemExit as stop:
+                # exit() ends the program when the caller joins the task.
+                self.future.set_exception(stop)
+            except BaseException as error:
+                self.future.set_exception(ValueError(str(error)))
             finally:
-                slots.release()
-                if budget:
-                    budget.discard(self)
+                finish()
 
         try:
             Thread(target=run, daemon=True, name="mini-task").start()
         except BaseException:
-            slots.release()
-            if budget:
-                budget.discard(self)
+            finish()
             raise
 
     def __deepcopy__(self, memo):

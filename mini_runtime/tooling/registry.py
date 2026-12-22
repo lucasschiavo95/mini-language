@@ -4,7 +4,6 @@ import hmac
 import json
 import os
 import shutil
-import tempfile
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,9 +13,8 @@ from uuid import uuid4
 
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.ast_nodes import Function, Import
-from mini_runtime.tooling.package_lock import read_manifest, write_lock, write_manifest
+from mini_runtime.tooling.package_lock import load_manifest, read_manifest, save_manifest, store_module
 from mini_runtime.tooling.package_metadata import digest, parse_dependencies, valid_release
-from mini_runtime.tooling.packages import package_add
 
 MAX_PACKAGE = 1_000_000
 MAX_PACKAGES = 128
@@ -26,6 +24,11 @@ MAX_DEPTH = 32
 def validate(name, version):
     if not valid_release(name, version):
         raise ValueError("Nome ou versão inválidos; use nome e versão como 1.2.3")
+
+
+def same_text(left, right):
+    """Compare in constant time. Headers may hold characters outside ASCII."""
+    return hmac.compare_digest(left.encode("utf-8"), right.encode("utf-8"))
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -97,68 +100,71 @@ def load_package(directory):
     return data, headers
 
 
+class PackageHandler(BaseHTTPRequestHandler):
+    """Serve and receive packages. Subclasses define the directory and the token."""
+    root = None
+    token = None
+
+    def route(self):
+        parts = self.path.split("/")
+        if len(parts) != 4 or parts[1] != "packages":
+            raise ValueError("Rota inválida")
+        name, version = parts[2:]
+        validate(name, version)
+        return self.root / name / version
+
+    def respond(self, status, body, content_type="application/json", headers=None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        try:
+            data, headers = load_package(self.route())
+        except (ValueError, OSError):
+            self.respond(404, b'{"error":"not found"}')
+        else:
+            self.respond(200, data, "text/plain; charset=utf-8", headers)
+
+    def do_PUT(self):
+        supplied = self.headers.get("Authorization", "")
+        if not self.token or not same_text(supplied, "Bearer " + self.token):
+            self.respond(403, b'{"error":"forbidden"}')
+            return
+        try:
+            self.respond(201, json.dumps({"sha256": self.receive()}).encode())
+        except FileExistsError:
+            self.respond(409, b'{"error":"version exists"}')
+        except (ValueError, OSError):
+            self.respond(400, b'{"error":"invalid package"}')
+
+    def receive(self):
+        """Validate and store the package in the request body."""
+        directory = self.route()
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 0 < length <= MAX_PACKAGE:
+            raise ValueError("Tamanho inválido")
+        dependencies, attestation = exported_dependencies(self.headers)
+        if attestation is not None:
+            from mini_runtime.tooling.signatures import validate_attestation
+            validate_attestation(attestation)
+            require_same_dependencies(attestation, dependencies)
+        data = self.rfile.read(length)
+        if len(data) != length:
+            raise ValueError("Download incompleto")
+        nodes = parse_source(data.decode("utf-8-sig"))
+        if any(not isinstance(node, (Function, Import)) for node in nodes):
+            raise ValueError("Pacote deve exportar funções")
+        store_package(directory, data, dependencies, attestation)
+        return digest(data)
+
+
 def handler(root, token):
-    root = Path(root).resolve()
-
-    class Handler(BaseHTTPRequestHandler):
-        def route(self):
-            parts = self.path.split("/")
-            if len(parts) != 4 or parts[1] != "packages":
-                raise ValueError("Rota inválida")
-            name, version = parts[2:]
-            validate(name, version)
-            return root / name / version
-
-        def respond(self, status, body, content_type="application/json", headers=None):
-            self.send_response(status)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            for name, value in (headers or {}).items():
-                self.send_header(name, value)
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_GET(self):
-            try:
-                data, headers = load_package(self.route())
-            except (ValueError, OSError):
-                self.respond(404, b'{"error":"not found"}')
-            else:
-                self.respond(200, data, "text/plain; charset=utf-8", headers)
-
-        def do_PUT(self):
-            supplied = self.headers.get("Authorization", "")
-            if not token or not hmac.compare_digest(supplied, "Bearer " + token):
-                self.respond(403, b'{"error":"forbidden"}')
-                return
-            try:
-                self.respond(201, json.dumps({"sha256": self.receive()}).encode())
-            except FileExistsError:
-                self.respond(409, b'{"error":"version exists"}')
-            except (ValueError, OSError):
-                self.respond(400, b'{"error":"invalid package"}')
-
-        def receive(self):
-            """Validate and store the package in the request body."""
-            directory = self.route()
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= MAX_PACKAGE:
-                raise ValueError("Tamanho inválido")
-            dependencies, attestation = exported_dependencies(self.headers)
-            if attestation is not None:
-                from mini_runtime.tooling.signatures import validate_attestation
-                validate_attestation(attestation)
-                require_same_dependencies(attestation, dependencies)
-            data = self.rfile.read(length)
-            if len(data) != length:
-                raise ValueError("Download incompleto")
-            nodes = parse_source(data.decode("utf-8-sig"))
-            if any(not isinstance(node, (Function, Import)) for node in nodes):
-                raise ValueError("Pacote deve exportar funções")
-            store_package(directory, data, dependencies, attestation)
-            return digest(data)
-
-    return Handler
+    return type("Handler", (PackageHandler,), {"root": Path(root).resolve(), "token": token})
 
 
 def publish(base, source, version, token, signing_key=None):
@@ -195,7 +201,7 @@ def download(base, name, version, root, allow_unsigned):
         expected = response.headers.get("X-Mini-SHA256", "")
         dependencies, attestation = exported_dependencies(response.headers)
         data = response.read(MAX_PACKAGE + 1)
-    if len(data) > MAX_PACKAGE or not hmac.compare_digest(digest(data), expected):
+    if len(data) > MAX_PACKAGE or not same_text(digest(data), expected):
         raise ValueError("Hash do pacote baixado não confere")
     if attestation is not None:
         from mini_runtime.tooling.signatures import verify
@@ -239,20 +245,14 @@ def resolve(base, name, version, root, existing, allow_unsigned):
 
 def install(base, name, version, root, allow_unsigned=False):
     root = Path(root)
-    existing = read_manifest(root)
-    packages = resolve(base, name, version, root, existing, allow_unsigned)
-    with tempfile.TemporaryDirectory() as temp:
-        for package, item in packages.items():
-            if package not in existing:
-                source = Path(temp) / (package + ".mini")
-                source.write_bytes(item.data)
-                package_add(source, root)
-    manifest = json.loads((root / "mini.json").read_text(encoding="utf-8-sig"))
+    packages = resolve(base, name, version, root, read_manifest(root), allow_unsigned)
+    manifest = load_manifest(root)
     for package, item in packages.items():
+        store_module(root, package, item.data)
         proof = {"attestation": item.attestation} if item.attestation else {"unsigned": True}
-        manifest["dependencies"][package].update({"version": item.version, "registry": base, **proof})
-    write_manifest(root, manifest)
-    write_lock(root)
+        manifest["dependencies"].setdefault(package, {}).update(
+            {"sha256": item.checksum, "version": item.version, "registry": base, **proof})
+    save_manifest(root, manifest)
     return packages[name].checksum
 
 

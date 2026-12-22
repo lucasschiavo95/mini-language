@@ -109,8 +109,8 @@ class Budget:
         for task in tasks:
             try:
                 task.future.result(timeout=max(0, deadline - monotonic()))
-            except Exception:
-                pass
+            except (Exception, SystemExit):
+                pass  # Only join_task reports how a task ended.
 
 
 def add_limit_options(parser):

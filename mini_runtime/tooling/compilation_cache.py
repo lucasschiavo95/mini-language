@@ -1,12 +1,11 @@
 """Content-addressed, verified bytecode cache for incremental builds."""
 import hashlib
 import json
-import os
 from pathlib import Path
 import sys
-import tempfile
 
-from mini_runtime.tooling.bytecode import load, save
+from mini_runtime.runtime.atomic_files import replace_file
+from mini_runtime.tooling.bytecode import dump, load
 
 CACHE_VERSION = 5
 
@@ -29,10 +28,4 @@ def read_cached(directory, key):
 def write_cached(directory, key, code, typed, optimize):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=key + "-", suffix=".tmp", dir=directory)
-    os.close(fd)
-    try:
-        save(temporary, code, typed=typed, optimized=optimize)
-        os.replace(temporary, directory / (key + ".mbc"))
-    finally:
-        Path(temporary).unlink(missing_ok=True)
+    replace_file(directory / (key + ".mbc"), dump(code, typed, optimize))

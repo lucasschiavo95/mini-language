@@ -40,7 +40,10 @@ class Session:
             program = fold(program)
         trial = deepcopy(self.state)
         self.budget.restart()
-        execute(Compiler().program(program), state=trial, budget=self.budget)
+        try:
+            execute(Compiler().program(program), state=trial, budget=self.budget)
+        except KeyboardInterrupt:
+            raise ValueError("Interrompido") from None
         self.state, self.history = trial, combined
 
 
@@ -76,6 +79,8 @@ def interact(typed=False, optimize=False, limits=None):
             except (EOFError, KeyboardInterrupt):
                 print()
                 return
+            except RecursionError:
+                print("Erro: limite de recursão atingido")
             except (ValueError, ArithmeticError, OSError) as error:
                 print(f"Erro: {error}")
     finally:

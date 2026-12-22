@@ -1,9 +1,8 @@
 """Pinned package manifests and reproducible installation."""
 import json
-import os
-import tempfile
 from pathlib import Path
 
+from mini_runtime.runtime.atomic_files import replace_file
 from mini_runtime.tooling.package_metadata import CHECKSUM, NAME, digest
 
 
@@ -11,15 +10,36 @@ def package_path(root, name):
     return Path(root) / "mini_packages" / name / (name + ".mini")
 
 
-def write_manifest(root, data):
-    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    (Path(root) / "mini.json").write_text(text, encoding="utf-8")
+def write_json(path, data, **options):
+    replace_file(path, (json.dumps(data, indent=2, ensure_ascii=False, **options) + "\n").encode("utf-8"))
+
+
+def load_manifest(root):
+    data = json.loads((Path(root) / "mini.json").read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict):
+        raise ValueError("Manifesto inválido")
+    return data
+
+
+def save_manifest(root, data):
+    """Write mini.json and the matching mini.lock."""
+    write_json(Path(root) / "mini.json", data)
+    write_lock(root)
+
+
+def store_module(root, name, data):
+    """Save the source of a package. Never replace different contents."""
+    path = package_path(root, name)
+    if path.exists():
+        if digest(path.read_bytes()) != digest(data):
+            raise ValueError(f"Pacote {name} já existe com conteúdo diferente")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    replace_file(path, data)
 
 
 def read_manifest(root):
-    data = json.loads((root / "mini.json").read_text(encoding="utf-8-sig"))
-    if not isinstance(data, dict):
-        raise ValueError("Manifesto inválido")
+    data = load_manifest(root)
     deps = data.get("dependencies")
     if not isinstance(deps, dict):
         raise ValueError("Dependências inválidas")
@@ -42,17 +62,7 @@ def read_manifest(root):
 
 
 def write_lock(root):
-    root = Path(root)
-    data = {"format": 1, "dependencies": read_manifest(root)}
-    fd, temp = tempfile.mkstemp(dir=root, prefix=".mini-lock-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(data, stream, indent=2, sort_keys=True, ensure_ascii=False)
-            stream.write("\n")
-        os.replace(temp, root / "mini.lock")
-    finally:
-        if os.path.exists(temp):
-            os.unlink(temp)
+    write_json(Path(root) / "mini.lock", {"format": 1, "dependencies": read_manifest(root)}, sort_keys=True)
 
 
 def locked(root):
@@ -102,6 +112,5 @@ def sync(root):
             data = response.read(MAX_PACKAGE + 1)
         if len(data) > MAX_PACKAGE or digest(data) != dep["sha256"]:
             raise ValueError(f"Hash do pacote {name} não confere")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
+        store_module(root, name, data)
     verify(root)

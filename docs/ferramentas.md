@@ -48,8 +48,8 @@ dependências antes de consultar o cache.
     python -m tools.fuzz --cases 3000 --seed 20261217
     python -m tools.fuzz_semantics --cases 1000 --seed 20261217
     python bench.py --repeat 3
-    python -m tools.profile_performance --size 1500 --repeat 3
 
+Os testes da extensão do VS Code exigem Node.js e são pulados sem ele.
 O fuzzing de entrada exercita o parser e o carregador de bytecode sem
 executar bytecode corrompido. Os testes semânticos comparam resultados
 gerados com e sem otimização. Os benchmarks medem compilação e execução

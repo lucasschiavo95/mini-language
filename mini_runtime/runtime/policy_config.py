@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+from mini_runtime.runtime.policy_files import real_path
+
 
 def load_policy_values(filename):
     path = Path(filename).resolve()
@@ -15,10 +17,10 @@ def load_policy_values(filename):
         if not isinstance(items, list) or any(type(x) is not str or not x for x in items):
             raise ValueError(f"Lista inválida na política: {name}")
         if name in ("read", "write"):
-            items = [str((path.parent / x).resolve()) for x in items]
-        if name == "commands":
-            items = [str((path.parent / x).resolve()) if "/" in x or "\\" in x else x for x in items]
-        if name == "hosts":
+            items = [str(real_path(path.parent / x)) for x in items]
+        elif name == "commands":
+            items = [str(real_path(path.parent / x)) if "/" in x or "\\" in x else x for x in items]
+        elif name == "hosts":
             items = [x.lower() for x in items]
         values[name] = tuple(items)
     timeout = data.get("timeout", 30)

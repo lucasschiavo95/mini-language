@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 
+from mini_runtime.tooling.package_metadata import CHECKSUM, validate_dependencies
+
 
 def crypto():
     try:
@@ -40,11 +42,9 @@ def sign(key_path, name, version, digest, dependencies):
 
 
 def validate_attestation(attestation):
-    from mini_runtime.tooling.package_metadata import validate_dependencies
     if not isinstance(attestation, dict) or set(attestation) != {"key_id", "signature", "dependencies"}:
         raise ValueError("Assinatura de pacote inválida")
-    import re
-    if not isinstance(attestation["key_id"], str) or not re.fullmatch(r"[0-9a-f]{64}", attestation["key_id"]):
+    if not isinstance(attestation["key_id"], str) or not CHECKSUM.fullmatch(attestation["key_id"]):
         raise ValueError("Identificador de chave inválido")
     try:
         raw = base64.b64decode(attestation["signature"], validate=True)
@@ -75,22 +75,32 @@ def verify(root, name, version, digest, attestation):
         raise ValueError("Assinatura do pacote não confere") from None
 
 
-def main():
-    cli = argparse.ArgumentParser(description="Gerar chaves Ed25519 para pacotes Mini")
-    cli.add_argument("private_key", type=Path)
-    cli.add_argument("public_key", type=Path)
-    args = cli.parse_args()
+def generate(private_path, public_path):
+    """Create a key pair without replacing existing files and return its identifier."""
+    if public_path.exists():
+        raise FileExistsError(f"A chave pública já existe: {public_path}")
     serialization, ed25519, _ = crypto()
     key = ed25519.Ed25519PrivateKey.generate()
     private = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                 serialization.NoEncryption())
     public = key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
-    fd = os.open(args.private_key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    fd = os.open(private_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as stream:
         stream.write(private)
-    with args.public_key.open("xb") as stream:
+    with public_path.open("xb") as stream:
         stream.write(public)
-    print(key_id(key.public_key()))
+    return key_id(key.public_key())
+
+
+def main():
+    cli = argparse.ArgumentParser(description="Gerar chaves Ed25519 para pacotes Mini")
+    cli.add_argument("private_key", type=Path)
+    cli.add_argument("public_key", type=Path)
+    args = cli.parse_args()
+    try:
+        print(generate(args.private_key, args.public_key))
+    except (ValueError, OSError) as error:
+        cli.exit(1, f"Erro: {error}\n")
 
 
 if __name__ == "__main__":

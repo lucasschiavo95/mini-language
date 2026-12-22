@@ -1,9 +1,8 @@
 """Capability policies and built-in permission dispatch."""
 from dataclasses import dataclass
-from pathlib import Path
 from mini_runtime.runtime.policy_access import AccessPermissions
 from mini_runtime.runtime.policy_config import load_policy_values
-from mini_runtime.runtime.policy_files import FilePermissions
+from mini_runtime.runtime.policy_files import FilePermissions, real_path
 from mini_runtime.runtime.policy_network import NetworkPermissions
 
 
@@ -27,7 +26,7 @@ class Policy(FilePermissions, AccessPermissions, NetworkPermissions):
     def __post_init__(self):
         # Pin allowed roots when the policy is created.
         for name in ("read", "write"):
-            object.__setattr__(self, name, tuple(str(Path(root).resolve()) for root in getattr(self, name)))
+            object.__setattr__(self, name, tuple(str(real_path(root)) for root in getattr(self, name)))
 
     @classmethod
     def load(cls, filename):

@@ -15,6 +15,18 @@ from mini_runtime.tooling.native_statements import NativeStatements
 from mini_runtime.tooling.native_types import box, c_string, ctype, unbox
 
 
+def substitute_annotations(value, bindings):
+    """Replace type parameters in the declarations of a copied function body."""
+    if isinstance(value, Assign):
+        value.type_name = substitute(value.type_name, bindings)
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            substitute_annotations(item, bindings)
+    elif is_dataclass(value):
+        for field in dataclass_fields(value):
+            substitute_annotations(getattr(value, field.name), bindings)
+
+
 class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
     def __init__(self, nodes):
         self.checker = Checker()
@@ -60,17 +72,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
             concrete.params = [(p, substitute(t, bindings)) for p, t in fn.params]
             concrete.result_type = substitute(fn.result_type, bindings)
             concrete.type_params = []
-
-            def rewrite(value):
-                if isinstance(value, Assign):
-                    value.type_name = substitute(value.type_name, bindings)
-                if isinstance(value, (list, tuple)):
-                    for item in value:
-                        rewrite(item)
-                elif is_dataclass(value):
-                    for field in dataclass_fields(value):
-                        rewrite(getattr(value, field.name))
-            rewrite(concrete.body)
+            substitute_annotations(concrete.body, bindings)
             self.pending.append((cname, concrete))
         return self.specializations[key]
 

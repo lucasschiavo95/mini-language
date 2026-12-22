@@ -1,5 +1,34 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+Correções
+
+- `write_text_atomic`, `mini.json` e `mini.lock` mantêm as permissões do arquivo.
+  Antes, o arquivo ficava legível só para o dono.
+- `run_process` não entrega a entrada do Mini ao programa executado em Linux e
+  macOS, como já ocorria no Windows. O programa consumia a entrada do script
+  ou as mensagens do depurador.
+- `mini build`, `-o`, `--emit-c` e `--native` recusam gravar sobre o código fonte.
+- `exit(código)` em uma tarefa encerra o programa com o código em `join_task`.
+- `parse_int` e `parse_float` seguem as regras de `to_int` e `to_float`. Textos
+  como `"1_000"` ou com algarismos de outros alfabetos agora retornam `Err`.
+- `json_parse` retorna `Err` para números que não cabem em float, como `1e999`.
+- Links simbólicos em ciclo geram um erro do Mini com uma política ativa.
+- A pilha de chamadas de uma recursão profunda mostra só o início e o fim.
+- No REPL, Ctrl+C durante a execução volta à entrada e mantém o estado.
+- `write_text` grava as mesmas quebras de linha no Windows com e sem política.
+- A instalação interrompida de um pacote não deixa arquivos incompletos.
+- O registro responde a cabeçalhos com caracteres não ASCII em vez de cair.
+- A extensão do VS Code se recupera de mensagens inválidas e da falta do servidor.
+
+Melhorias
+
+- A extensão do VS Code encontra referências e destaca `try`, `catch`,
+  `finally`, `extern`, `from`, `as`, `Frozen` e `json`.
+- Remove `tools.profile_performance` e `tools.bench_budget`, que comparavam a VM
+  com implementações antigas.
+
 ## 2.4.0
 
 Correções

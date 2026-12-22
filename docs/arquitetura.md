@@ -40,6 +40,7 @@ Nomes, assinaturas e regras das funções embutidas ficam em
 precisa de uma entrada em cada tabela.
 
 A VM delega instruções de coleções a `collections_ops.py` e operadores a `operations.py`.
+Em `collections_ops.py`, `COLLECTION_OPS` associa cada instrução à sua função.
 Escopos e validação de mutações ficam em `runtime_values.py`.
 
 O verificador em `semantics/checker.py` coordena os módulos
@@ -50,6 +51,12 @@ O verificador em `semantics/checker.py` coordena os módulos
 A classe `Policy` em `runtime/policy.py` reúne permissões de arquivos,
 processos e rede nos módulos `policy_files.py`, `policy_access.py` e
 `policy_network.py`. A leitura da configuração fica em `policy_config.py`.
+
+Com uma política ativa, `secure_files.py`, `scoped_directories.py` e
+`atomic_files.py` abrem cada componente do caminho sem seguir links. No
+Windows, isso fica em `windows_files.py` e `windows_directories.py`.
+Manifestos, pacotes e cache são gravados por `replace_file`, de
+`atomic_files.py`, que nunca expõe um arquivo incompleto.
 
 Os argumentos mutáveis de `parallel_map` são copiados para cada tarefa.
 Efeitos externos continuam compartilhados com o sistema operacional.
@@ -74,6 +81,8 @@ não substitui as políticas de execução ou o isolamento do sistema operaciona
 `tooling/runner.py` prepara e executa programas para `mini` e `main.py`.
 `tooling/packages.py` cuida de projetos e pacotes e `frontend/formatter.py`
 formata o código fonte.
+A extensão do VS Code registra os recursos do editor em `vscode/extension.js`
+e conversa com o servidor LSP em `vscode/client.js`.
 `frontend/diagnostics.py` reúne a localização e a apresentação dos erros.
 As funções da biblioteca padrão ficam em `runtime/stdlib`, separadas por função.
 

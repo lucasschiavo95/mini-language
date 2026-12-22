@@ -147,10 +147,14 @@ def decode(data):
     return code
 
 
-def save(path, code, typed=False, optimized=False):
+def dump(code, typed=False, optimized=False):
     data = {"format": "Mini", "version": VERSION, "typed": typed,
             "optimized": optimized, "code": encode(code)}
-    Path(path).write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    return json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+
+def save(path, code, typed=False, optimized=False):
+    Path(path).write_bytes(dump(code, typed, optimized))
 
 
 def load(path):

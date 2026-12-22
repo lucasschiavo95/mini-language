@@ -1,7 +1,6 @@
 """Resolve imports and join module functions into one program."""
 from dataclasses import fields, is_dataclass
 from hashlib import sha256
-import json
 from pathlib import Path
 
 from mini_runtime.frontend.compiler import parse_source
@@ -58,12 +57,11 @@ class Linker:
         return package
 
     def verify_package(self, name, path):
-        from mini_runtime.tooling.package_lock import locked, verify_signature
+        from mini_runtime.tooling.package_lock import load_manifest, locked, verify_signature
         if (self.root / "mini.lock").exists():
             locked(self.root)
         try:
-            manifest = json.loads((self.root / "mini.json").read_text(encoding="utf-8-sig"))
-            dependency = manifest["dependencies"][name]
+            dependency = load_manifest(self.root)["dependencies"][name]
             expected = dependency["sha256"]
         except (OSError, ValueError, KeyError, TypeError):
             raise ValueError(f"Pacote {name} sem hash no mini.json") from None

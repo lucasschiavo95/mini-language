@@ -13,17 +13,19 @@ def _absolute_path(path):
 
 
 @contextmanager
-def _posix_directory(path, create=False, roots=()):
+def posix_directory(path, create=False, roots=()):
+    """Open a directory one component at a time, refusing links."""
     path = _absolute_path(path)
     if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
         raise ValueError("Acesso restrito a diretórios indisponível")
     fd = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY)
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     current = Path(path.anchor)
     try:
         for part in path.parts[1:]:
             current /= part
             try:
-                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                child = os.open(part, flags, dir_fd=fd)
             except FileNotFoundError:
                 if not create or not any(current.is_relative_to(Path(root)) for root in roots):
                     raise
@@ -31,7 +33,7 @@ def _posix_directory(path, create=False, roots=()):
                     os.mkdir(part, dir_fd=fd)
                 except FileExistsError:
                     pass
-                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                child = os.open(part, flags, dir_fd=fd)
             os.close(fd)
             fd = child
         yield fd
@@ -45,7 +47,7 @@ def list_scoped(path):
         from mini_runtime.runtime.windows_directories import list_directory
         return list_directory(path)
     if os.name == "posix":
-        with _posix_directory(path) as fd:
+        with posix_directory(path) as fd:
             return os.listdir(fd)
     raise ValueError("Acesso restrito a diretórios indisponível")
 
@@ -59,7 +61,7 @@ def make_scoped(path, roots):
         from mini_runtime.runtime.windows_directories import make_directory
         make_directory(path, roots)
     elif os.name == "posix":
-        with _posix_directory(path, create=True, roots=roots):
+        with posix_directory(path, create=True, roots=roots):
             pass
     else:
         raise ValueError("Acesso restrito a diretórios indisponível")
@@ -73,9 +75,9 @@ def kind_scoped(path):
         return file_mode(path)
     if os.name == "posix":
         if path == Path(path.anchor):
-            with _posix_directory(path) as fd:
+            with posix_directory(path) as fd:
                 return os.fstat(fd).st_mode
-        with _posix_directory(path.parent) as fd:
+        with posix_directory(path.parent) as fd:
             info = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
             if stat.S_ISLNK(info.st_mode):
                 raise ValueError("Link substituído durante a operação")
