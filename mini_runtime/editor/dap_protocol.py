@@ -12,7 +12,7 @@ class DapProtocol:
         self.send({"type": "event", "event": name, "body": body or {}})
 
     def response(self, request, body=None, error=None):
-        message = {"type": "response", "request_seq": request["seq"], "command": request["command"],
+        message = {"type": "response", "request_seq": request.get("seq", 0), "command": request.get("command", ""),
                    "success": error is None}
         if body is not None:
             message["body"] = body
@@ -32,3 +32,5 @@ class DapProtocol:
                     break
             except (ValueError, KeyError, OSError) as error:
                 self.response(request, error=error)
+            except Exception as error:
+                self.response(request, error=f"Erro interno: {type(error).__name__}: {error}")

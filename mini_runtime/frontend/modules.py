@@ -76,6 +76,8 @@ class Linker:
             nodes = parse_source(source, source_name=str(path))
         except SourceError:
             raise
+        except FileNotFoundError:
+            raise ValueError(f"Módulo {path.name} não encontrado em {path.parent}") from None
         except (ValueError, OSError) as error:
             raise ValueError(f"Módulo {path.name}: {error}") from None
         if any(not isinstance(node, (Import, Function)) for node in nodes):
@@ -87,8 +89,13 @@ class Linker:
         names = {}
         for node in nodes:
             if isinstance(node, Import):
-                names.update({f"{node.name}.{name}": internal
-                              for name, internal in self.load(node.name, directory).items()})
+                try:
+                    exports = self.load(node.name, directory)
+                except SourceError:
+                    raise
+                except (ValueError, OSError) as error:
+                    raise SourceError(str(error), node.token) from None
+                names.update({f"{node.name}.{name}": internal for name, internal in exports.items()})
         return names
 
     def load(self, name, directory):

@@ -1,4 +1,5 @@
 """Source locations shared by the CLI and language server."""
+import os
 import re
 from pathlib import Path
 import unicodedata
@@ -60,6 +61,18 @@ def render(error, source=None):
     width = max(1, sum(width_of(c) for c in line[start:start + len(token.value)]))
     padding = "".join("\t" if c == "\t" else " " * width_of(c) for c in line[:start])
     return f"{error}\n  {line}\n  {padding}{'^' * width}"
+
+
+def describe(error, source=None):
+    """Explain an error, without the operating system's wording for the common file errors."""
+    if isinstance(error, OSError) and error.filename is not None:
+        if isinstance(error, FileNotFoundError):
+            return f"Arquivo ou diretório não encontrado: {error.filename}"
+        if isinstance(error, IsADirectoryError) or os.path.isdir(error.filename):
+            return f"Informe um arquivo, não um diretório: {error.filename}"
+        if isinstance(error, PermissionError):
+            return f"O sistema negou o acesso a {error.filename}"
+    return render(error, source)
 
 
 def units(text):

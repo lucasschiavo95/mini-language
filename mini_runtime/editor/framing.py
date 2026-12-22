@@ -17,6 +17,15 @@ def read_message(stream):
             return None
         if line in (b"\r\n", b"\n"):
             break
-        name, value = line.decode("ascii").split(":", 1)
+        name, _, value = line.partition(b":")
         headers[name.strip().lower()] = value.strip()
-    return json.loads(stream.read(int(headers["content-length"])))
+    size = headers.get(b"content-length", b"")
+    if not size.isdigit():
+        raise ValueError("Mensagem sem Content-Length")
+    try:
+        message = json.loads(stream.read(int(size)))
+    except ValueError:
+        message = None
+    if not isinstance(message, dict):
+        raise ValueError("Mensagem não é um objeto JSON")
+    return message

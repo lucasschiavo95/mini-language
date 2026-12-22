@@ -188,5 +188,8 @@ def serve():
                 reply = {"error": {"code": -32601, "message": "Método desconhecido"}}
         except (ValueError, KeyError, OSError) as error:
             reply = {"error": {"code": -32602, "message": str(error)}}
+        except Exception as error:
+            # A malformed request or a defect here must not end the editing session.
+            reply = {"error": {"code": -32603, "message": f"Erro interno: {type(error).__name__}: {error}"}}
         if ident is not None:
             send({"id": ident, **reply})

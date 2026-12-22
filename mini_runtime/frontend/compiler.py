@@ -229,9 +229,6 @@ class Compiler(NodeVisitor):
         self.expression(node.value)
         self.emit("RETURN")
 
-    def statement_Function(self, node):
-        raise ValueError("Funções só podem ser declaradas no nível principal")
-
     def program(self, nodes):
         names = set(BUILTINS)
         for node in nodes:

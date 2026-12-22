@@ -1,5 +1,16 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- `import`, `struct` ou `extern` dentro de um bloco mostra um erro com posição, em vez de uma
+  falha interna que também encerrava o servidor do editor.
+- Um pedido malformado deixa de encerrar o servidor do editor e o depurador.
+- O modo interativo numera as linhas a partir de cada entrada e mostra o trecho com erro.
+- Módulos ausentes, circulares ou inválidos indicam a linha do `import`.
+- Erros de operador citam os tipos, como em `< não aceita int e string`.
+- `print` de uma tarefa mostra `Task[int]`, e não o endereço de um objeto interno.
+- `tools.fuzz` altera programas reais e percorre verificador e compilador.
+
 ## 2.7.0
 
 - `mini build` aceita `--emit-c` e `--native`, com `--unsafe`, para gerar C ou um executável.

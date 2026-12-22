@@ -7,7 +7,7 @@ from pathlib import Path
 
 from mini_runtime.bytecode.format import load, save
 from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.frontend.diagnostics import render
+from mini_runtime.frontend.diagnostics import describe, render
 from mini_runtime.frontend.modules import Linker, link
 from mini_runtime.frontend.optimizer import fold
 from mini_runtime.frontend.source import read_source
@@ -129,18 +129,6 @@ def run_job(job, limits):
         return 0
     except (ValueError, ArithmeticError, OSError) as error:
         return fail(error, source)
-
-
-def describe(error, source=None):
-    """Explain an error, without the operating system's wording for the common file errors."""
-    if isinstance(error, OSError) and error.filename is not None:
-        if isinstance(error, FileNotFoundError):
-            return f"Arquivo ou diretório não encontrado: {error.filename}"
-        if isinstance(error, IsADirectoryError) or os.path.isdir(error.filename):
-            return f"Informe um arquivo, não um diretório: {error.filename}"
-        if isinstance(error, PermissionError):
-            return f"O sistema negou o acesso a {error.filename}"
-    return render(error, source)
 
 
 def fail(error, source=None):

@@ -115,8 +115,3 @@ class StatementChecks:
             self.error(node, "return fora de função")
         self.require(node, self.contextual(node.value, scope, result_type), result_type)
         return True
-
-    def check_Function(self, node, scope, result_type):
-        self.error(node, "funções e estruturas devem ser declaradas no nível principal")
-
-    check_Extern = check_Struct = check_Function

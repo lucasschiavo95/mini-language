@@ -74,6 +74,9 @@ class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks)
     def contextual(self, node, scope, expected):
         """Check collection literals against an explicit annotation."""
         base, args = split_type(expected) if expected else ("", ())
+        if len(args) != TYPE_ARITIES.get(base, 0):
+            # The declaration already reported this annotation.
+            return self.expression(node, scope)
         if isinstance(node, ListLiteral) and base == "list":
             for item in node.items:
                 self.require(item, self.contextual(item, scope, args[0]), args[0])
