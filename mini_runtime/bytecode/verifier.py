@@ -5,10 +5,10 @@ from collections import deque
 STACK = {
     **dict.fromkeys(("PUSH", "LOAD", "ITER_NEXT"), (0, 1)),
     **dict.fromkeys(("DECLARE", "CONST", "STORE", "POP", "PRINT", "ITER_INIT", "JUMP_IF_FALSE"), (1, -1)),
-    **dict.fromkeys(("NEG", "NOT", "CHECK_BOOL", "FIELD", "PROPAGATE"), (1, 0)),
+    **dict.fromkeys(("NEG", "NOT", "CHECK_BOOL", "FIELD", "PROPAGATE", "IS_VARIANT", "VARIANT_FIELD"), (1, 0)),
     **dict.fromkeys(("ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "INDEX"), (2, -1)),
     **dict.fromkeys(("ENTER", "LEAVE", "UNWIND", "ITER_END", "JUMP", "LOOP_DISPATCH", "ESCAPE", "RETURN",
-                     "RETURN_NOTHING", "DEF", "EXTERN", "STRUCT", "TRY"), (0, 0)),
+                     "RETURN_NOTHING", "DEF", "EXTERN", "STRUCT", "ENUM", "TRY"), (0, 0)),
     "SET_INDEX": (3, -3),
     "SET_FIELD": (2, -2),
 }

@@ -1,8 +1,8 @@
 """Recursive-descent parser for Mini statements."""
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Block, Break, Case, Continue, Extern, ExpressionStatement, For, Function, If, Import, Index, Match, Member, Print,
-    Return, SetField, SetIndex, Struct, Try, Update, Variable, While,
+    Assign, Block, Break, Case, Continue, Enum, Extern, ExpressionStatement, For, Function, If, Import, Index, Literal, Match,
+    Member, Print, Return, SetField, SetIndex, Struct, Try, Update, Variable, While,
 )
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
@@ -10,7 +10,7 @@ from mini_runtime.frontend.matching import VARIANTS, literal, validate_cases
 
 
 # "try", "catch" and "finally" are only reserved where a statement starts,
-# and "match" only where a value to match follows it.
+# "match" only where a value to match follows it and "enum" only before a name.
 KEYWORDS = frozenset((
     "let", "const", "if", "else", "while", "print", "true", "false", "fn", "return", "and", "or", "not",
     "import", "struct", "extern", "from", "as", "for", "in", "break", "continue",
@@ -19,7 +19,7 @@ KEYWORDS = frozenset((
 
 DECLARATIONS = {
     "import": "importações só podem aparecer",
-    **dict.fromkeys(("fn", "extern", "struct"), "funções e estruturas devem ser declaradas"),
+    **dict.fromkeys(("fn", "extern", "struct", "enum"), "funções, estruturas e enums devem ser declarados"),
 }
 
 
@@ -91,7 +91,7 @@ class Parser(ExpressionParser):
             result.append(node)
             if (self.current.kind not in ("NEWLINE", "EOF")
                     and self.current.value not in (";", "}")
-                    and not isinstance(node, (If, Match, While, For, Function, Struct, Try))):
+                    and not isinstance(node, (If, Match, While, For, Function, Struct, Enum, Try))):
                 self.error("esperada quebra de linha ou ';'")
             self.separators()
         return result
@@ -108,7 +108,7 @@ class Parser(ExpressionParser):
 
     def statement(self):
         token = self.current
-        if self.current.value in STATEMENTS and (self.current.value != "match" or self.starts_match()):
+        if self.current.value in STATEMENTS and self.starts_statement():
             if self.depth and token.value in DECLARATIONS:
                 self.error(DECLARATIONS[token.value] + " no nível principal")
             self.advance()
@@ -188,17 +188,30 @@ class Parser(ExpressionParser):
         return Import(self.name())
 
     def struct_statement(self):
+        return Struct(self.name(), self.members(self.typed_name, "campos"))
+
+    def enum_statement(self):
         name = self.name()
+        variants = self.members(self.variant, "variantes")
+        if not variants:
+            self.error("enum exige ao menos uma variante")
+        return Enum(name, variants)
+
+    def variant(self):
+        return self.name(), self.items(")", self.typed_name) if self.accept("(") else []
+
+    def members(self, parse_item, label):
+        """Parse the body of a declaration, separated by line breaks, commas or semicolons."""
         self.separators()
         self.expect("{")
-        fields = []
+        result = []
         self.separators()
         while not self.accept("}"):
-            fields.append(self.typed_name())
+            result.append(parse_item())
             if not self.accept(",") and self.current.value not in ("}", ";") and self.current.kind != "NEWLINE":
-                self.error("esperada separação de campos")
+                self.error(f"esperada separação de {label}")
             self.separators()
-        return Struct(name, fields)
+        return result
 
     def function_statement(self):
         name = self.name()
@@ -253,9 +266,14 @@ class Parser(ExpressionParser):
         start = self.current
         return Block([self.statement()], start, self.tokens[self.index - 1])
 
-    def starts_match(self):
-        """Tell the statement from a variable or function with the name match."""
+    def starts_statement(self):
+        """Tell the statement from a variable or function with the name match or enum."""
         following = self.tokens[self.index + 1]
+        if self.current.value == "enum":
+            return following.kind == "NAME" and following.value not in KEYWORDS
+        return self.current.value != "match" or self.starts_match(following)
+
+    def starts_match(self, following):
         if following.value != "(":
             return (following.kind in ("NAME", "NUMBER", "STRING") and following.value not in ("and", "or", "in")
                     or following.value == "-")
@@ -288,14 +306,14 @@ class Parser(ExpressionParser):
         return node
 
     def match_case(self):
-        tag, values, name = None, [], None
+        tag, values, names = None, [], []
         if self.accept("else"):
             tag = "else"
         elif self.current.value in VARIANTS:
             tag = self.advance().value
             if tag != "Nothing":
                 self.expect("(")
-                name = self.name()
+                names.append(self.name())
                 self.expect(")")
             elif self.accept("("):
                 self.expect(")")
@@ -303,10 +321,25 @@ class Parser(ExpressionParser):
             values.append(self.match_value())
             while self.accept(","):
                 values.append(self.match_value())
+        elif self.current.kind == "NAME" and self.current.value not in KEYWORDS:
+            tag = "enum"
+            values.append(self.variant_name())
+            if self.accept("("):
+                names = self.items(")", self.name)
+            while not names and self.accept(","):
+                values.append(self.variant_name())
         else:
-            self.error("esperado caso: Some(nome), Nothing, Ok(nome), Err(nome), constantes ou else")
+            self.error("esperado caso: Some(nome), Nothing, Ok(nome), Err(nome), variante de enum, constantes ou else")
         self.separators()
-        return Case(tag, values, name, self.block())
+        return Case(tag, values, names, self.block())
+
+    def variant_name(self):
+        token = self.current
+        name = self.name()
+        if self.current.value == ".":
+            self.advance()
+            self.error(f"escreva só o nome da variante, sem {name}.")
+        return self.mark(Literal(name), token)
 
     def match_value(self):
         token = self.current
@@ -341,6 +374,7 @@ STATEMENTS = {
     "extern": Parser.extern_statement,
     "import": Parser.import_statement,
     "struct": Parser.struct_statement,
+    "enum": Parser.enum_statement,
     "fn": Parser.function_statement,
     "try": Parser.try_statement,
     "return": Parser.return_statement,

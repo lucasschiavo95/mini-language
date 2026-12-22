@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.2 specification."""
+"""Executable examples for the Mini 2.3 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.2"
+SPEC_VERSION = "2.3"
 CASES = [
     ('const n = 4; print(n + 1)', ["5"], None),
     ('const n = 4; n = 5', None, "constante"),
@@ -18,6 +18,8 @@ CASES = [
     ('print($"{[1]}")', None, "recebido list"),
     ('print("b" in {"a": 1}); print("a" < "b")', ["false", "true"], None),
     ("fn f() { return }; f(); print(f())", None, "não retorna valor"),
+    ("enum E { A(n: int); B }; let e = E.A(2); match e { A(n) { print(n) } B { print(0) } }", ["2"], None),
+    ("enum E { A; B }; match E.A { A { } }", None, "match incompleto: falta B"),
     ('try { fail("x") } catch e { print(e) }', ["x"], None),
     ('match parse_int("7") { Ok(n) { print(n) } Err(e) { print(e) } }', ["7"], None),
     ('match parse_int("7") { Ok(n) { print(n) } }', None, "match incompleto: falta Err"),

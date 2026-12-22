@@ -47,7 +47,7 @@ Blocos criam escopos locais. `const` impede a reatribuição do vínculo.
 Há também `else if`, `while`, `break`, `continue` e `return`.
 
 `match` escolhe um bloco pelo valor. Ele aceita constantes `int`, `string` e
-`bool`, várias por caso, e as variantes de `Option` e `Result`.
+`bool`, várias por caso, e as variantes de `Option`, `Result` e `enum`.
 
 ```mini
 fn tipo_de_dia(dia: int) -> string {
@@ -102,6 +102,38 @@ let conta = Conta("Ana", 10)
 depositar(conta, 5)
 print(conta.saldo)
 ```
+
+## Enums
+
+Um `enum` reúne as formas que um valor pode ter. Cada variante pode levar
+campos, e uma variante pode conter outros valores do mesmo enum.
+
+```mini
+enum Pagamento {
+    Dinheiro
+    Pix(chave: string)
+    Cartao(numero: string, parcelas: int)
+}
+fn descrever(pagamento: Pagamento) -> string {
+    match pagamento {
+        Dinheiro { return "em dinheiro" }
+        Pix(chave) { return $"Pix para {chave}" }
+        Cartao(_, parcelas) { return $"cartão em {parcelas} vezes" }
+    }
+}
+print(descrever(Pagamento.Dinheiro))
+print(descrever(Pagamento.Cartao(numero: "1234", parcelas: 3)))
+```
+
+Para criar um valor, escreva o nome do enum e o da variante. No `match`, só o
+da variante. Os campos são lidos pelos nomes entre parênteses, na ordem da
+declaração; `_` ignora um campo, e sem parênteses todos são ignorados. Um caso
+pode juntar variantes, como em `Dinheiro, Pix { ... }`. Se faltar uma variante
+e não houver `else`, o programa é recusado.
+
+Os valores de um enum não mudam depois de criados e podem ser comparados com
+`==`. Como as estruturas, enums só existem no arquivo principal, pois módulos
+contêm apenas funções. `enum` continua válido como nome de variável e função.
 
 ## Coleções e erros
 

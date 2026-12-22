@@ -1,6 +1,6 @@
 """Translate match, compound assignment and $"..." strings to simpler nodes for the checker, the VM and the C backend."""
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Binary, Call, Index, Literal, Member, SetField, SetIndex, Unary, Variable,
+    Assign, Binary, Call, Index, IsVariant, Literal, Member, SetField, SetIndex, Unary, Variable, VariantField,
 )
 from mini_runtime.frontend.matching import VARIANTS
 
@@ -35,18 +35,23 @@ def branches(node):
 def condition(case):
     value = at(case.token, Variable(SUBJECT))
     if case.values:
-        tests = [at(case.token, Binary(value, "==", option)) for option in case.values]
+        tests = [at(case.token, IsVariant(value, option.value) if case.tag == "enum" else Binary(value, "==", option))
+                 for option in case.values]
         return balanced(case.token, "or", tests)
     test = at(case.token, Call("is_some" if VARIANTS[case.tag] == "Option" else "is_ok", [value]))
     return test if case.tag in ("Some", "Ok") else at(case.token, Unary("not", test))
 
 
 def binding(case):
-    """Return the statement that names the value inside a variant."""
-    if not case.name:
-        return []
-    value = Call("unwrap_err" if case.tag == "Err" else "unwrap", [at(case.token, Variable(SUBJECT))])
-    return [at(case.token, Assign(case.name, at(case.token, value), declared=True))]
+    """Return the statements that name the values inside a variant."""
+    value = at(case.token, Variable(SUBJECT))
+    if case.tag == "enum":
+        # The name _ stands for a field that the case does not use.
+        parts = [(name, VariantField(value, case.values[0].value, position))
+                 for position, name in enumerate(case.names) if name != "_"]
+    else:
+        parts = [(name, Call("unwrap_err" if case.tag == "Err" else "unwrap", [value])) for name in case.names]
+    return [at(case.token, Assign(name, at(case.token, part), declared=True)) for name, part in parts]
 
 
 def update(node):

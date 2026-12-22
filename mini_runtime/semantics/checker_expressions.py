@@ -1,8 +1,8 @@
 """Static checks for expressions and function calls."""
 from mini_runtime.frontend.ast_nodes import Function, Literal
+from mini_runtime.frontend.enums import constant_variant, suggestion
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.builtin_signatures import builtin_type
-from mini_runtime.semantics.checker_scope import suggestion
 from mini_runtime.semantics.typesystem import (
     BUILTINS, PRIMITIVES, bind_type, compatible, complete_bindings, element_type, frozen_element, generic, is_list,
     list_type, split_type, substitute, type_variables, value_type,
@@ -29,6 +29,8 @@ class ExpressionChecks:
             hint = suggestion(node.name, scope.visible())
             if node.name in BUILTINS or node.name in self.functions:
                 hint = f"; para chamar a função, escreva {node.name}(...)"
+            elif node.name in self.enums:
+                hint = f"; {node.name} é um enum, escreva {node.name}.{next(iter(self.enums[node.name]))}"
             self.error(node, f"variável não declarada: {node.name}{hint}")
         return found
 
@@ -43,8 +45,23 @@ class ExpressionChecks:
             self.error(node, "chaves devem ser string, int ou bool")
         return generic("dict", key, self.common(node, values, "valores"))
 
+    def type_of_IsVariant(self, node, scope):
+        return "bool"
+
+    def type_of_VariantField(self, node, scope):
+        fields = self.enums[self.expression(node.value, scope)][node.variant]
+        return list(fields.values())[node.position]
+
     def type_of_Member(self, node, scope):
+        name = constant_variant(node, self.enums)
+        if name:
+            kind, fields = self.constructor(node, name)
+            if fields:
+                self.error(node, f"{node.name} tem campos; escreva {name}({', '.join(fields)})")
+            return kind
         value = self.expression(node.value, scope)
+        if value in self.enums:
+            self.error(node, f"{value} é um enum; use match para ler os campos de cada variante")
         fields = self.structs.get(value)
         if fields is None or node.name not in fields:
             self.error(node, f"campo {node.name} não existe em {value}" + suggestion(node.name, fields or ()))
@@ -130,15 +147,16 @@ class ExpressionChecks:
 
     def call_type(self, node, scope):
         """Return the type of a call, or None if the function returns no value."""
-        builtin = node.name in BUILTINS and node.name not in self.functions and node.name not in self.structs
+        constructor = self.constructor(node, node.name)
+        builtin = node.name in BUILTINS and node.name not in self.functions and not constructor
         if node.labels and builtin:
             self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
         if node.name == "spawn":
             return self.spawn_type(node, scope)
         if node.name == "parallel_map":
             return self.parallel_map_type(node, scope)
-        if node.name in self.structs:
-            return self.struct_type(node, scope)
+        if constructor:
+            return self.record_type(node, scope, *constructor)
         if builtin:
             types = [self.expression(arg, scope) for arg in node.args]
             try:
@@ -147,17 +165,34 @@ class ExpressionChecks:
                 self.error(node, str(error))
         return self.function_type(node, scope)
 
-    def struct_type(self, node, scope):
-        fields = self.structs[node.name]
+    def constructor(self, node, name):
+        """Return the type and the fields that a name builds, or None if it is not a structure or variant."""
+        if name in self.structs:
+            return name, self.structs[name]
+        enum, _, variant = name.rpartition(".")
+        if enum not in self.enums:
+            return None
+        if variant not in self.enums[enum]:
+            self.error(node, f"{enum} não tem a variante {variant}{suggestion(variant, self.enums[enum])}")
+        return enum, self.enums[enum][variant]
+
+    def field_types(self, name):
+        """Return the types that a structure or any variant of an enum can hold."""
+        groups = self.enums[name].values() if name in self.enums else [self.structs.get(name, {})]
+        return [kind for fields in groups for kind in fields.values()]
+
+    def record_type(self, node, scope, kind, fields):
         if len(node.args) != len(fields):
             self.error(node, f"{node.name} espera {len(fields)} campos")
         for arg, expected in zip(self.ordered(node, list(fields.items())), fields.values()):
             self.require(arg, self.contextual(arg, scope, expected), expected)
-        return node.name
+        return kind
 
     def function_type(self, node, scope):
         fn = self.functions.get(node.name)
         if fn is None:
+            if node.name in self.enums:
+                self.error(node, f"{node.name} é um enum, escreva {node.name}.{next(iter(self.enums[node.name]))}")
             candidates = {*self.functions, *self.structs, *BUILTINS}
             owner, _, method = node.name.rpartition(".")
             hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else suggestion(node.name, candidates)

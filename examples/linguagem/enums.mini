@@ -1,0 +1,36 @@
+# Enum com variantes simples e com dados, e uma árvore de expressões.
+enum Forma {
+    Circulo(raio: float)
+    Retangulo(largura: float, altura: float)
+    Ponto
+}
+
+fn area(forma: Forma) -> float {
+    match forma {
+        Circulo(raio) { return 3.14 * raio * raio }
+        Retangulo(largura, altura) { return largura * altura }
+        Ponto { return 0.0 }
+    }
+}
+
+for forma in [Forma.Circulo(2.0), Forma.Retangulo(largura: 3.0, altura: 1.5), Forma.Ponto] {
+    print($"{area(forma)}")
+}
+
+enum Expressao {
+    Numero(valor: int)
+    Soma(esquerda: Expressao, direita: Expressao)
+    Produto(esquerda: Expressao, direita: Expressao)
+}
+
+fn calcular(expressao: Expressao) -> int {
+    match expressao {
+        Numero(valor) { return valor }
+        Soma(a, b) { return calcular(a) + calcular(b) }
+        Produto(a, b) { return calcular(a) * calcular(b) }
+    }
+}
+
+let conta = Expressao.Soma(Expressao.Numero(2), Expressao.Produto(Expressao.Numero(3), Expressao.Numero(4)))
+print(conta)
+print(calcular(conta))

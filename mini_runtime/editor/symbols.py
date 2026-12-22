@@ -1,7 +1,7 @@
 """Lexical symbol resolution for editor features."""
 from dataclasses import dataclass, fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Call, Extern, Function, Literal, Member, Struct, Variable
+from mini_runtime.frontend.ast_nodes import Call, Enum, Extern, Function, Literal, Member, Struct, Variable
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.lexer import tokenize
 
@@ -60,6 +60,8 @@ class Symbols:
         for node in nodes:
             if isinstance(node, Struct):
                 self.struct_fields(node)
+            elif isinstance(node, Enum):
+                self.variants(node)
         # Functions see global names even when they are declared later.
         for node in nodes:
             if not isinstance(node, Function):
@@ -74,6 +76,8 @@ class Symbols:
         for node in nodes:
             if isinstance(node, Struct):
                 self.define(self.after(node.token), "struct", self.root)
+            elif isinstance(node, Enum):
+                self.define(self.after(node.token), "enum", self.root).type_name = node.name
             elif isinstance(node, (Function, Extern)):
                 symbol = self.define(self.after(node.token), "function", self.root)
                 symbol.type_name = node.result_type
@@ -98,6 +102,27 @@ class Symbols:
             members[name].type_name = kind
             i += 1
 
+    def variants(self, node):
+        """Define the variants of an enum and their fields."""
+        members = self.members[self.root.lookup(node.name)] = {}
+        scope = Scope()
+        i = self.find(self.indices[key(node.token)] + 2, "{") + 1
+        for name, parts in node.variants:
+            i = self.find(i, name)
+            members[name] = self.define(self.tokens[i], "variant", scope)
+            members[name].type_name = node.name
+            i += 1
+            params, inner = self.parameters.setdefault(members[name], {}), Scope()
+            for field, _ in parts:
+                # A name in a type is never followed by a colon.
+                i = self.find(i, field)
+                while self.tokens[i + 1].value != ":":
+                    i = self.find(i + 1, field)
+                params[field] = self.define(self.tokens[i], "field", inner)
+                i += 1
+            if parts:
+                i = self.find(i, ")")
+
     def labels(self):
         for callee, call in self.named_calls:
             params = self.parameters.get(callee, {})
@@ -111,7 +136,7 @@ class Symbols:
                 return i
             token = self.tokens[i]
             symbol = self.root.lookup(token.value)
-            if symbol and symbol.kind == "struct":
+            if symbol and symbol.kind in ("struct", "enum"):
                 self.refer(symbol, token)
             i += 1
             if i < len(self.tokens) and self.tokens[i].value == "[":
@@ -128,7 +153,7 @@ class Symbols:
             symbol = scope.lookup(node.name)
             return symbol.type_name if symbol else None
         if isinstance(node, Call):
-            symbol = self.root.lookup(node.name)
+            symbol = self.root.lookup(node.name.partition(".")[0])
             return node.name if symbol and symbol.kind == "struct" else symbol.type_name if symbol else None
         if isinstance(node, Member):
             owner = self.root.lookup(self.type_of(node.value, scope))
@@ -155,13 +180,15 @@ class Symbols:
             self.refer(symbol, token)
 
     def refer(self, symbol, token):
+        if self.references.get(key(token)) is symbol:
+            return
         symbol.uses.append(token)
         self.references[key(token)] = symbol
 
-    def block(self, body, parent, name=None):
-        """Visit a block in its own scope, which may declare a name first."""
+    def block(self, body, parent, *names):
+        """Visit a block in its own scope, which may declare names first."""
         scope = Scope(parent, body.start, body.end)
-        if name:
+        for name in names:
             self.define(name, "variable", scope)
         for node in body:
             self.visit(node, scope)
@@ -214,7 +241,15 @@ class Symbols:
         self.use(node.token, scope)
 
     def visit_Call(self, node, scope):
-        if "." in node.name:
+        owner, _, variant = node.name.partition(".")
+        enum = scope.lookup(owner)
+        if variant and enum and enum.kind == "enum":
+            self.use(node.token, scope)
+            symbol = self.members[enum].get(variant)
+            if symbol:
+                self.refer(symbol, self.tokens[self.indices[key(node.token)] + 2])
+                self.named_calls.append((symbol, node))
+        elif variant:
             member = self.indices[key(node.token)] + 2 * node.name.count(".")
             self.qualified.append((node, self.tokens[member]))
         else:
@@ -260,10 +295,29 @@ class Symbols:
 
     def visit_Match(self, node, scope):
         self.visit(node.value, scope)
+        members = self.case_variants(node, scope)
         for case in node.cases:
-            # The name of a variant follows its tag and a bracket.
-            name = self.tokens[self.indices[key(case.token)] + 2] if case.name else None
-            self.block(case.body, scope, name)
+            for option in case.values if case.tag == "enum" else ():
+                if option.value in members:
+                    self.refer(members[option.value], option.token)
+            # The names follow the tag and a bracket, with commas between them.
+            start = self.indices[key(case.token)] + 2
+            names = [self.tokens[start + 2 * i] for i, name in enumerate(case.names) if case.tag != "enum" or name != "_"]
+            self.block(case.body, scope, *names)
+
+    def case_variants(self, node, scope):
+        """Return the variants of the enum that a match selects from, if there is no doubt."""
+        if node.family != "enum":
+            return {}
+        names = {option.value for case in node.cases for option in case.values}
+        found = [members for enum, members in self.members.items() if enum.kind == "enum" and names <= set(members)]
+        known = self.members.get(self.root.lookup(self.type_of(node.value, scope)))
+        if known in found or len(found) == 1:
+            return known if known in found else found[0]
+        for members in found:
+            # Renaming a variant could miss these cases.
+            self.ambiguous.update(members[name] for name in names)
+        return {}
 
     def visit_While(self, node, scope):
         self.visit(node.condition, scope)
@@ -280,7 +334,7 @@ class Symbols:
     def visit_Struct(self, node, scope):
         """Declarations are collected before the visit."""
 
-    visit_Extern = visit_Struct
+    visit_Extern = visit_Enum = visit_Struct
 
     def at(self, position):
         for token in self.tokens:
@@ -298,7 +352,7 @@ class Symbols:
         result = {}
         while scope:
             for name, symbol in scope.names.items():
-                if symbol.kind in ("function", "struct", "parameter") or key(symbol.token) <= position:
+                if symbol.kind in ("function", "struct", "enum", "parameter") or key(symbol.token) <= position:
                     result.setdefault(name, symbol)
             scope = scope.parent
         return result

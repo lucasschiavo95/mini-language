@@ -2,9 +2,10 @@
 from mini_runtime.frontend.ast_nodes import DictLiteral, ListLiteral, NodeVisitor
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.enums import suggestion
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
 from mini_runtime.semantics.checker_expressions import ExpressionChecks
-from mini_runtime.semantics.checker_scope import Scope, suggestion
+from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, split_type, merge_types, freezable
 
@@ -13,6 +14,7 @@ class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks)
     def __init__(self):
         self.functions = {}
         self.structs = {}
+        self.enums = {}
         self.global_scope = Scope()
         self.type_vars = set()
         self.loop_depth = 0
@@ -47,8 +49,8 @@ class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks)
                 self.error(node, "Frozen exige coleção de valores primitivos")
             for arg in args:
                 self.validate_type(node, arg, variables)
-        elif args or base not in {"int", "float", "bool", "string", "json", *self.structs, *variables}:
-            candidates = {"int", "float", "bool", "string", "json", *TYPE_ARITIES, *self.structs, *variables}
+        elif args or base not in {"int", "float", "bool", "string", "json", *self.structs, *self.enums, *variables}:
+            candidates = {"int", "float", "bool", "string", "json", *TYPE_ARITIES, *self.structs, *self.enums, *variables}
             self.error(node, f"tipo desconhecido: {name}" + suggestion(name, candidates))
 
     def common(self, node, types, label):

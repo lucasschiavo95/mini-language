@@ -126,10 +126,14 @@ class If:
 
 @dataclass
 class Case:
-    """One alternative of a match: a variant, some constants or else."""
+    """One alternative of a match.
+
+    The tag is Some, Nothing, Ok, Err or else, "enum" when the values are
+    names of variants, or None when they are constants.
+    """
     tag: str | None
     values: list
-    name: str | None
+    names: list
     body: list
 
 
@@ -194,6 +198,27 @@ class Extern:
 class Struct:
     name: str
     fields: list
+
+
+@dataclass
+class Enum:
+    name: str
+    variants: list  # Pairs of a name and its fields, which are pairs like those of a structure.
+
+
+@dataclass
+class IsVariant:
+    """Tell whether an enum value has a variant."""
+    value: object
+    variant: str
+
+
+@dataclass
+class VariantField:
+    """Read a field of a variant by its position."""
+    value: object
+    variant: str
+    position: int
 
 
 @dataclass

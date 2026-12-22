@@ -4,8 +4,9 @@ from mini_runtime.semantics.typesystem import split_type
 
 
 class EqualityHelpers:
-    def __init__(self, structs, ctype, unbox):
+    def __init__(self, structs, ctype, unbox, enums=None):
         self.structs = structs
+        self.enums = enums or {}
         self.ctype = ctype
         self.unbox = unbox
         self.names = {}
@@ -61,6 +62,13 @@ class EqualityHelpers:
                 for field, field_type in self.structs[kind].items():
                     condition = self.compare(field_type, f"a->f_{field}", f"b->f_{field}", "&pair")
                     lines.append(f"    if (!{condition}) return false;")
+            elif kind in self.enums:
+                lines.append("    if (a->tag != b->tag) return false;")
+                for tag, fields in enumerate(self.enums[kind].values()):
+                    for field, field_type in fields.items():
+                        place = f"as.v_{tag}.f_{field}"
+                        condition = self.compare(field_type, f"a->{place}", f"b->{place}", "&pair")
+                        lines.append(f"    if (a->tag == {tag} && !{condition}) return false;")
             else:
                 raise ValueError(f"Comparação nativa não suportada para {kind}")
             lines.extend(["    return true;", "}"])

@@ -180,6 +180,8 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                     externals[instruction[1]] = instruction[2:]
                 elif op == "STRUCT":
                     structures[instruction[1]] = instruction[2]
+                elif op == "ENUM":
+                    structures.update((f"{instruction[1]}.{variant}", fields) for variant, fields in instruction[2])
                 else:
                     raise ValueError(f"Instrução desconhecida: {op}")
             except MiniRuntimeError as error:

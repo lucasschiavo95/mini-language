@@ -79,7 +79,7 @@ for i in range(6) {
             'match 5 { 1 { } "a" { } else { } }': "mesmo tipo",
             "match 5 { else { } 1 { } }": "último caso",
             "match 5 { 1.5 { } else { } }": "apenas int, string e bool",
-            "match 5 { x { } }": "esperado caso",
+            "match 5 { x { } }": "os casos são de um enum",
             "match 5 { Some(x) { } Nothing { } }": "exigem Option, recebido int",
             "match Nothing() { Some(x) { } Nothing { } }": "declare o tipo",
             "fn f(n: int) -> int { match n { 1 { return 1 } else { } } }": "todos os caminhos",

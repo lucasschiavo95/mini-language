@@ -16,7 +16,8 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/bytecode"
 class CompatibilityTests(unittest.TestCase):
     def test_bytecode_from_released_versions(self):
         cases = {"mini-1.2.0": (2, ["42"]), "mini-2.7.1": (4, ["20.0", "fora do intervalo", "3"]),
-                 "mini-2.9.0": (5, ["2", "vazio"])}
+                 "mini-2.9.0": (5, ["2", "vazio"]),
+                 "mini-2.10.0": (6, ["só há 3", "true"])}
         for name, (version, expected) in cases.items():
             with self.subTest(name=name):
                 fixture = FIXTURES / f"{name}.mbc"
@@ -24,10 +25,10 @@ class CompatibilityTests(unittest.TestCase):
                 self.assertEqual(output(load(fixture)), expected)
 
     def test_supported_bytecode_versions(self):
-        # Minimal synthetic files in the common subset of versions 1–5.
+        # Minimal synthetic files in the common subset of versions 1–6.
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.mbc"
-            for version in (1, 2, 3, 4, 5):
+            for version in (1, 2, 3, 4, 5, 6):
                 with self.subTest(version=version):
                     path.write_text(json.dumps({
                         "format": "Mini", "version": version,

@@ -30,7 +30,7 @@ def ctype(name):
     if base in ("Option", "Result"):
         return "MiniVariant *"
     if not args and base.isidentifier() and base not in types and base not in ("json",):
-        return f"mini_{base} *"
+        return f"type_{base} *"
     if name not in types:
         raise ValueError(f"Tipo não suportado pelo backend C: {name}")
     return types[name]

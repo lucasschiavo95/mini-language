@@ -61,7 +61,7 @@ class NativeStatements:
         reached, pending = set(), [kind]
         while pending:
             base, args = split_type(pending.pop())
-            for inner in args or self.checker.structs.get(base, {}).values():
+            for inner in args or self.checker.field_types(base):
                 if inner == kind:
                     self.line(f'if (mini_holds({value}, {container})) fail("cyclic values are not allowed");')
                     return

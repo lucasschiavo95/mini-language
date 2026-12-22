@@ -13,15 +13,18 @@ PRIMITIVES = {"int": int, "float": float, "bool": bool, "string": str}
 PRIMITIVE_NAMES = {kind: name for name, kind in PRIMITIVES.items()}
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class Record:
     type_name: str
     values: dict
     field_types: dict | None = None
+    variant: str | None = None  # Only the values of an enum have one.
 
     def __str__(self):
         fields = ", ".join(f"{key}={value}" for key, value in self.values.items())
-        return f"{self.type_name}({fields})"
+        return self.variant if self.variant and not fields else f"{self.variant or self.type_name}({fields})"
+
+    __repr__ = __str__
 
 
 @dataclass(frozen=True)
@@ -32,13 +35,15 @@ class JsonValue:
         return json.dumps(self.value, ensure_ascii=False)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class Variant:
     tag: str
     value: object
 
     def __str__(self):
         return "Nothing" if self.tag == "Nothing" else f"{self.tag}({self.value})"
+
+    __repr__ = __str__
 
 
 def generic(name, *args):

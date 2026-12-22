@@ -1,5 +1,17 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Adiciona `enum`, com variantes simples ou com campos, como `Pagamento.Pix("chave")`.
+  `match` seleciona a variante, lê os campos e avisa quando falta uma.
+- Mostra estruturas e variantes dentro de listas e dicionários como `[P(x=1)]` e
+  `[Some(1)]`, em vez do formato interno do Python. O backend C passa a aceitar essa
+  impressão e a de estruturas que contêm o próprio tipo.
+- Corrige a compilação em C de estruturas com nomes como `alloc` e `bucket`.
+- Corrige a renomeação no editor de estruturas usadas em dicionários, que alterava o
+  mesmo lugar duas vezes.
+- O bytecode passa para a versão 7. As versões 1 a 6 continuam legíveis.
+
 ## 2.10.0
 
 - Adiciona `+=`, `-=`, `*=`, `/=` e `%=` e a troca de campos, como em `conta.saldo += 5`.

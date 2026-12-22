@@ -32,10 +32,11 @@ class ReplTests(unittest.TestCase):
     def test_expressions_show_their_value(self):
         output = io.StringIO()
         lines = ["let xs = [1]", "xs", "append(xs, 2)", "len(xs) + 40", '"a" + "b"',
-                 "fn oi(n: int) { print(n) }", "oi(7)", ":quit"]
+                 "fn oi(n: int) { print(n) }", "oi(7)",
+                 "enum Cor { Azul; Verde }", "let c = Cor.Azul", "match c { Azul { print(1) } Verde { print(2) } }", "Cor.Verde", ":quit"]
         with patch("builtins.input", side_effect=lines), contextlib.redirect_stdout(output):
             interact(typed=True)
-        self.assertEqual(output.getvalue().splitlines()[1:], ["[1]", "42", "ab", "7"])
+        self.assertEqual(output.getvalue().splitlines()[1:], ["[1]", "42", "ab", "7", "1", "Verde"])
 
     def test_repl_state_reset_and_errors(self):
         output = io.StringIO()
