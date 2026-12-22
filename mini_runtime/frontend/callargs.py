@@ -1,3 +1,4 @@
+"""Match named and positional arguments to parameters."""
 def argument_order(params, labels):
     """Map declared parameter positions to evaluated argument positions."""
     if len(params) != len(labels):
@@ -17,4 +18,3 @@ def argument_order(params, labels):
     if any(index is None for index in order):
         raise ValueError("Argumento obrigatório ausente")
     return order
-

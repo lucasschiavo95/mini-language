@@ -39,6 +39,7 @@ def render(error, source=None):
         return str(error)
     line = lines[token.line - 1].rstrip("\r")
     start = max(0, token.col - 1)
+
     def width_of(char):
         if unicodedata.combining(char):
             return 0

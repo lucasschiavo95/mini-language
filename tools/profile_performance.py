@@ -12,7 +12,6 @@ from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
 
-
 def validate_everything(environments):
     """Previous rule: check the whole live object graph after each update."""
     visited = set()

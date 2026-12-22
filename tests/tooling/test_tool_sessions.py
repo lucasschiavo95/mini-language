@@ -1,6 +1,5 @@
 import contextlib
 import io
-import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -68,6 +67,7 @@ class ToolSessionTests(unittest.TestCase):
         env.declare("items", [1, 2], "list[int]")
         adapter.mode = "continue"
         adapter.trace(Token("NAME", "let", 1, 1), "DECLARE", env, 0, 1, 0)
+
         def request(seq, command, **arguments):
             adapter.handle({"seq": seq, "command": command, "arguments": arguments})
         request(1, "initialize")

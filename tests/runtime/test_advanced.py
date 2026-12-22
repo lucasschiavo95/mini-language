@@ -44,6 +44,3 @@ class AdvancedTests(unittest.TestCase):
     def test_native_rejects_unsupported_types(self):
         with self.assertRaises(ValueError):
             emit_c(parse_source('print(json_parse("{}"))'))
-
-
-

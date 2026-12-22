@@ -1,6 +1,3 @@
-import contextlib
-import hashlib
-import io
 import json
 import tempfile
 import unittest
@@ -92,8 +89,6 @@ print(n)
         self.assertIn("for (volatile int64_t", code)
         self.assertIn("continue;", code)
 
-
-
     def test_tasks(self):
         source = ('fn dobro(x: int) -> int { return x * 2 }; '
                   'let tarefa: Task[int] = spawn("dobro", 21); print(join_task(tarefa))')
@@ -116,4 +111,3 @@ print(n)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("42", result.stdout)
             self.assertIn("Mini linha 2", result.stderr)
-

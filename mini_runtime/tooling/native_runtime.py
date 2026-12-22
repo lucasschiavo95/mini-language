@@ -28,4 +28,3 @@ static void *mini_symbol(const char *library, const char *symbol) {
 }
 #endif
 """
-

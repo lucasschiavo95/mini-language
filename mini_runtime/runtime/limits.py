@@ -134,4 +134,3 @@ def limits_from_args(args):
                   max_workers=args.workers, max_range=args.max_range,
                   max_string_length=args.max_string_length, max_int_bits=args.max_int_bits,
                   max_collection_items=args.max_collection_items)
-

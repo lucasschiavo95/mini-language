@@ -49,4 +49,3 @@ if __name__ == "__main__":
     cli.add_argument("--seed", type=int, default=20261217)
     args = cli.parse_args()
     print(json.dumps(run_fuzz(args.cases, args.seed), indent=2))
-

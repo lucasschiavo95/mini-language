@@ -1,5 +1,27 @@
 # Alterações do Mini
 
+## Não lançado
+
+Correções
+
+- `spawn` e `parallel_map` funcionam dentro de módulos importados.
+- `mini test` não esconde falhas de arquivos executados depois de `exit(0)`.
+- Recursão profunda, índices fora do intervalo, URLs malformadas e argumentos
+  de tipo errado geram erros do Mini com posição, sem expor exceções do Python.
+- Mensagens e pilhas de chamadas mostram o nome original das funções de módulos.
+- `glob_files` com política retorna uma lista vazia quando o diretório não existe.
+- Cada entrada do REPL recebe seu próprio limite de instruções.
+- `join_text([], separador)` é aceito pela verificação de tipos.
+- Um valor de tipo errado em `let` com anotação não gera erros de variável não declarada.
+- O editor calcula posições corretas em arquivos com separadores de linha Unicode.
+
+Melhorias
+
+- `mini run` executa arquivos `.mbc`.
+- Alterações em listas e dicionários deixam de percorrer a coleção inteira nos
+  casos comuns, o que acelera laços que montam coleções grandes.
+- Reduz o custo de chamadas, laços e tarefas paralelas na VM.
+
 ## 2.3.0
 
 - Adiciona escrita atômica, CSV, opções de scripts e consultas de caminhos.

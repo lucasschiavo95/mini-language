@@ -17,10 +17,6 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - O backend C aceita um subconjunto da linguagem e não aplica as políticas da VM.
   A geração nativa exige `--unsafe`.
 
-Alterações incompatíveis exigem uma nova versão da especificação e casos de
-regressão. O formato de bytecode tem versionamento próprio. Arquivos antigos
-podem falhar se violarem as regras numéricas atuais.
-
 ## Léxico
 
 Arquivos usam UTF-8. Identificadores usam letras ASCII, dígitos e

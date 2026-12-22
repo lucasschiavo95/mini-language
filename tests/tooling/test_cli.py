@@ -51,7 +51,7 @@ class CommandLineTests(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
 
     def test_program_exit_status_and_arguments(self):
-        result = self.mini("run", self.write("sair.mini", "print(len(args())); exit(7)"), "--max", "a")
+        result = self.mini("run", self.write("sair.mini", "print(len(args())); exit(7)"), "--", "--max", "a")
         self.assertEqual((result.returncode, result.stdout.strip()), (7, "2"))
 
     def test_repl_gives_each_entry_its_own_budget(self):

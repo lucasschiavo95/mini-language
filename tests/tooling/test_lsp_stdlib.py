@@ -54,4 +54,3 @@ class StandardLibraryTests(unittest.TestCase):
                                 capture_output=True, timeout=10, check=True)
         self.assertIn(b"publishDiagnostics", result.stdout)
         self.assertIn(b"esperado int", result.stdout)
-

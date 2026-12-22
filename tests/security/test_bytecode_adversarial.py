@@ -4,7 +4,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.policy import Policy
 from mini_runtime.runtime.vm import execute

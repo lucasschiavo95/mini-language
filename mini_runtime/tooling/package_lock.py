@@ -105,4 +105,3 @@ def sync(root):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     verify(root)
-

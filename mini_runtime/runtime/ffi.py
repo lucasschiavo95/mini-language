@@ -46,4 +46,3 @@ def invoke(declaration, values):
         return result
     except (AttributeError, OSError, UnicodeError, ctypes.ArgumentError) as error:
         raise ValueError(f"Falha na chamada C: {error}") from None
-

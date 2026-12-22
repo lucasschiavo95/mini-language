@@ -165,18 +165,3 @@ def load(path):
         return verify(decode(data["code"]))
     except (KeyError, TypeError, IndexError, RecursionError) as error:
         raise ValueError("Arquivo de bytecode inválido") from error
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

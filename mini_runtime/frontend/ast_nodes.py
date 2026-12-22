@@ -120,6 +120,7 @@ class Break:
 class Continue:
     pass
 
+
 @dataclass
 class Try:
     body: list

@@ -12,6 +12,7 @@ from mini_runtime.frontend.diagnostics import render
 from mini_runtime.tooling.bytecode import load, save
 from mini_runtime.tooling.lsp import diagnostics
 from mini_runtime.tooling.symbols import Symbols, cursor_key
+from mini_runtime.tooling.workspace import apply_changes
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -96,6 +97,7 @@ print(value)
     def test_scope_resolution_and_utf16(self):
         index = Symbols(self.source)
         lines = self.source.splitlines()
+
         def symbol(line):
             return index.at(cursor_key(self.source, {"line": line, "character": lines[line].rindex("value")}))
         self.assertEqual(symbol(4).token.line, 4)
@@ -140,6 +142,18 @@ print(value)
         edits = replies[2]["result"]["changes"][uri]
         self.assertEqual({e["range"]["start"]["line"] for e in edits}, {3, 4})
         self.assertEqual(replies[3]["result"]["range"]["start"]["line"], 3)
+
+    def test_wrong_value_keeps_annotated_name(self):
+        errors = diagnostics("file:///tmp/x.mini", 'let n: int = "a"\nprint(n)\nlet m: int = n')
+        self.assertEqual(len(errors), 1)
+        self.assertIn("esperado int", errors[0]["message"])
+
+    def test_unicode_line_separator_is_not_a_line_break(self):
+        source = 'let s = "a\u2028b"\nlet n: int = s\n'
+        self.assertEqual(diagnostics("file:///tmp/x.mini", source)[0]["range"],
+                         {"start": {"line": 1, "character": 13}, "end": {"line": 1, "character": 14}})
+        change = {"range": {"start": {"line": 1, "character": 4}, "end": {"line": 1, "character": 5}}, "text": "m"}
+        self.assertEqual(apply_changes(source, [change]), source.replace("let n", "let m"))
 
     def test_diagnostic_span_and_render(self):
         source = 'let number: int = "wrong"'

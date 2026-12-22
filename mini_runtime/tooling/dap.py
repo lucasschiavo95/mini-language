@@ -51,7 +51,6 @@ class Adapter(DapProtocol, DapRequests):
         self.allow_system_access = False
         self.worker = None
 
-
     def trace(self, token, op, env, depth, code_id, pc):
         if self.abort:
             raise DebugAbort()
@@ -82,7 +81,6 @@ class Adapter(DapProtocol, DapRequests):
             if self.abort:
                 raise DebugAbort()
 
-
     def run(self):
         try:
             source = read_source(self.program)
@@ -98,7 +96,6 @@ class Adapter(DapProtocol, DapRequests):
             self.event("output", {"category": "stderr", "output": str(error) + "\n"})
         finally:
             self.event("terminated")
-
 
     def remember(self, value):
         reference = self.next_reference

@@ -45,6 +45,7 @@ class DebugAdapterTests(unittest.TestCase):
             process = subprocess.Popen([sys.executable, "-m", "mini_runtime.cli", "debug-adapter"],
                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             messages = queue.Queue()
+
             def reader():
                 try:
                     while True:
@@ -62,6 +63,7 @@ class DebugAdapterTests(unittest.TestCase):
                     messages.put(error)
             threading.Thread(target=reader, daemon=True).start()
             seq, saved = 0, []
+
             def wait_for(predicate):
                 for i, message in enumerate(saved):
                     if predicate(message):
@@ -73,6 +75,7 @@ class DebugAdapterTests(unittest.TestCase):
                     if predicate(message):
                         return message
                     saved.append(message)
+
             def request(command, arguments=None):
                 nonlocal seq
                 seq += 1
