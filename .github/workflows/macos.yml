@@ -1,0 +1,41 @@
+name: Mini macOS
+# GitHub has few macOS runners and may keep a job waiting for a long time, so
+# this check uses a single runner and does not hold back the CI or a release.
+on:
+  push:
+    branches: [main]
+    paths: ["mini_runtime/**", "tests/**", "tools/**", ".github/workflows/macos.yml"]
+  pull_request:
+    paths: [".github/workflows/macos.yml"]
+  workflow_dispatch:
+concurrency:
+  group: mini-macos-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: |
+            3.10
+            3.11
+            3.12
+            3.13
+      - name: Test every Python version
+        run: |
+          for version in 3.10 3.11 3.12 3.13; do
+            echo "::group::Python $version"
+            "python$version" ci_verify.py
+            "python$version" -m tools.run_native_tests
+            "python$version" -m tools.check_spec
+            "python$version" -m tools.fuzz --cases 100 --seed 20261217
+            "python$version" -m tools.fuzz_semantics --cases 200 --seed 20261220
+            "python$version" -m tools.check_differential --cases 100 --seed 20261221
+            echo "::endgroup::"
+          done
+      - run: python3.12 -m tools.audit_native_memory
