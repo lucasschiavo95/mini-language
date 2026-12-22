@@ -44,32 +44,45 @@ WORKLOADS = {
 }
 
 
+def new_report(**settings):
+    """Start a report with the data that two reports must share to be compared."""
+    return {"python": platform.python_version(), "platform": platform.platform(), **settings, "workloads": {}}
+
+
+def measure(source, expected, *, repeat, warmup=0, directory=".", argv=(), limits=None):
+    """Return the compilation and execution times, in milliseconds, of each repetition."""
+    compile_times, run_times = [], []
+    for _ in range(warmup + repeat):
+        start = perf_counter()
+        code = prepare(source, directory, typed=True)
+        compiled = perf_counter()
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            execute(code, state={"argv": list(argv)}, limits=limits)
+        finished = perf_counter()
+        if output.getvalue().replace("\r\n", "\n") != expected:
+            raise ValueError(f"Resultado inesperado: {output.getvalue()!r}")
+        compile_times.append((compiled - start) * 1000)
+        run_times.append((finished - compiled) * 1000)
+    return compile_times[warmup:], run_times[warmup:]
+
+
+def medians(compile_times, run_times):
+    return {"compile_ms_median": round(statistics.median(compile_times), 3),
+            "run_ms_median": round(statistics.median(run_times), 3)}
+
+
 def run_benchmarks(repeat=3):
     if not 1 <= repeat <= 100:
         raise ValueError("repeat deve estar entre 1 e 100")
-    report = {"python": platform.python_version(), "platform": platform.platform(),
-              "repeat": repeat, "workloads": {}}
+    report = new_report(repeat=repeat)
     with tempfile.TemporaryDirectory(prefix="mini-bench-") as tmp:
-        policy = Policy(read=(tmp,), write=(tmp,), commands=(sys.executable,))
+        limits = Limits(max_steps=2_000_000,
+                        policy=Policy(read=(tmp,), write=(tmp,), commands=(sys.executable,)))
+        arguments = {"file_io": [str(Path(tmp) / "sample.txt")], "process": [sys.executable, "-c", "print(42)"]}
         for name, (source, expected) in WORKLOADS.items():
-            compile_times, run_times = [], []
-            argv = [str(Path(tmp) / "sample.txt")] if name == "file_io" else []
-            if name == "process":
-                argv = [sys.executable, "-c", "print(42)"]
-            for _ in range(repeat):
-                start = perf_counter()
-                code = prepare(source, Path(tmp), typed=True)
-                compiled = perf_counter()
-                output = io.StringIO()
-                with contextlib.redirect_stdout(output):
-                    execute(code, state={"argv": argv}, limits=Limits(max_steps=2_000_000, policy=policy))
-                finished = perf_counter()
-                if output.getvalue().replace("\r\n", "\n") != expected:
-                    raise ValueError(f"Resultado inesperado em {name}: {output.getvalue()!r}")
-                compile_times.append((compiled - start) * 1000)
-                run_times.append((finished - compiled) * 1000)
-            report["workloads"][name] = {"compile_ms_median": round(statistics.median(compile_times), 3),
-                                         "run_ms_median": round(statistics.median(run_times), 3)}
+            report["workloads"][name] = medians(*measure(
+                source, expected, repeat=repeat, directory=Path(tmp), argv=arguments.get(name, ()), limits=limits))
     return report
 
 

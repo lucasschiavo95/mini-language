@@ -2,13 +2,13 @@
 import argparse
 import gc
 import json
-import platform
 import statistics
 import tracemalloc
 from pathlib import Path
 
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.vm import execute
+from mini_runtime.tooling.bench import new_report
 from mini_runtime.tooling.runner import prepare
 
 WORKLOADS = {
@@ -21,8 +21,7 @@ WORKLOADS = {
 def measure(repeat=3):
     if not 1 <= repeat <= 20:
         raise ValueError("repeat deve estar entre 1 e 20")
-    result = {"python": platform.python_version(), "platform": platform.platform(),
-              "repeat": repeat, "workloads": {}}
+    result = new_report(repeat=repeat)
     for name, source in WORKLOADS.items():
         compile_peaks, run_peaks = [], []
         for _ in range(repeat):
