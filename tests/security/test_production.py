@@ -6,6 +6,7 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError
 
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.tooling.runner import prepare
@@ -69,6 +70,11 @@ class ProductionTests(unittest.TestCase):
                 b.with_suffix(".mini.json").write_text('{"a":"1.0.0"}', encoding="utf-8")
                 publish(base, a, "1.0.0", "token")
                 publish(base, b, "1.0.0", "token")
+                with self.assertRaises(HTTPError) as repeated:
+                    publish(base, a, "1.0.0", "token")
+                self.assertEqual(repeated.exception.code, 409)
+                repeated.exception.close()
+                self.assertEqual([p.name for p in (root / "registry" / "a").iterdir()], ["1.0.0"])
                 project = root / "project"
                 initialize(project)
                 install(base, "b", "1.0.0", project, allow_unsigned=True)
