@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.6.1
 
 - Atualizações de listas e dicionários ficam mais rápidas.
 - Separa escopos, validação de mutações e erros da VM em módulos próprios.
