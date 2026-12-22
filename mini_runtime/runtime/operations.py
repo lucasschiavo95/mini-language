@@ -4,15 +4,15 @@ from mini_runtime.runtime.numeric import arithmetic, check_number
 from mini_runtime.runtime.environment import boolean
 
 BINARY = {
-    "ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "DIV": operator.truediv,
+    "ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "DIV": operator.truediv, "MOD": operator.mod,
     "EQ": operator.eq, "NE": operator.ne, "LT": operator.lt, "LE": operator.le,
     "GT": operator.gt, "GE": operator.ge,
 }
 OPERATIONS = {
-    "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV",
+    "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "%": "MOD",
     "==": "EQ", "!=": "NE", "<": "LT", "<=": "LE", ">": "GT", ">=": "GE",
 }
-ARITHMETIC = {"ADD", "SUB", "MUL", "DIV"}
+ARITHMETIC = {"ADD", "SUB", "MUL", "DIV", "MOD"}
 NUMERIC = (int, float)
 OPERATOR_OPS = {*BINARY, "NEG", "NOT", "CHECK_BOOL"}
 

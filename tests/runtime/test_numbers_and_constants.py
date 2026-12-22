@@ -50,6 +50,21 @@ try { print(1 / 0) } catch e { print("zero") }
             with self.subTest(source=source), self.assertRaises(ValueError):
                 check(parse_source(source))
 
+    def test_remainder_follows_the_divisor(self):
+        cases = {"-7 % 3": "2", "7 % -3": "-2", "-7 % -3": "-1", "2 + 7 * 5 % 4": "5", "-7.5 % 2.0": "0.5",
+                 "-9223372036854775808 % -1": "0", "(0 - 1) % 5": "4"}
+        for optimize in (False, True):
+            for expression, expected in cases.items():
+                with self.subTest(expression=expression, optimize=optimize):
+                    self.assertEqual(output(prepare(f"print({expression})", ".", typed=True, optimize=optimize)),
+                                     [expected])
+        for expression in ("7 % 0", "7.0 % 0.0"):
+            with self.subTest(expression=expression), self.assertRaisesRegex(ValueError, "divisão por zero"):
+                output(prepare(f"print({expression})", ".", typed=True))
+        for expression in ("7 % 2.0", '"a" % 2', "true % 2"):
+            with self.subTest(expression=expression), self.assertRaises(ValueError):
+                check(parse_source(f"print({expression})"))
+
     def test_conversion_overflow_is_result(self):
         self.assertEqual(output(prepare('print(is_ok(to_int("9223372036854775808")))', ".", typed=True)), ["false"])
 

@@ -15,8 +15,8 @@ def expression(rng, depth):
         return str(n), n
     left, a = expression(rng, depth - 1)
     right, b = expression(rng, depth - 1)
-    op = rng.choice(("+", "-", "*"))
-    value = {"+": lambda: a + b, "-": lambda: a - b, "*": lambda: a * b}[op]()
+    op = rng.choice(("+", "-", "*", "%") if b else ("+", "-", "*"))
+    value = {"+": lambda: a + b, "-": lambda: a - b, "*": lambda: a * b, "%": lambda: a % b}[op]()
     return f"({left} {op} {right})", value
 
 

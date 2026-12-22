@@ -21,6 +21,7 @@ def generated_source(seed, count):
              'let n = result_context(to_int(s), "numero")?; return Ok(n + 1) }']
     paths = ["", ".", "..", "a.", ".hidden", "a.tar.gz", "/a/b.txt", "a/b/",
              "C:\\dir\\file.txt", "//server/share/file.csv", "ação/😀.txt"]
+    limits = [0, 1, -1, 9223372036854775807, -9223372036854775808]
     for _ in range(count):
         rows = [["".join(rng.choices(["a", "é", "😀", ",", '"', "\n", "\r", " "], k=rng.randrange(6)))
                  for _ in range(rng.randrange(4))] for _ in range(rng.randrange(4))]
@@ -28,6 +29,10 @@ def generated_source(seed, count):
         literal = json.dumps(rows, ensure_ascii=False)
         lines.extend([f'print(unwrap(parse_csv(format_csv({literal}))) == {literal})',
                       f'print(number({quote(rng.choice(["0", "-42", "bad", "123"]))}))'])
+        a, b = rng.choice(limits + [rng.randrange(-50, 51)]), rng.choice(limits + [rng.randrange(-9, 10)])
+        x, y = rng.randrange(-80, 81) / 8, rng.randrange(-24, 25) / 8
+        lines.extend(f'try {{ print(({left}) % ({right})) }} catch e {{ print("zero") }}'
+                     for left, right in ((a, b), (x, y)))
         path = quote(rng.choice(paths))
         lines.extend(f'print({name}({path}))' for name in ("path_stem", "path_suffix", "path_is_absolute"))
     return "\n".join(lines)

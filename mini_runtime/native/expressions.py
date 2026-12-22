@@ -8,7 +8,7 @@ from mini_runtime.native.types import box, c_string, ctype, member_field, unbox
 from mini_runtime.semantics.typesystem import merge_types, split_type
 
 SCALARS = ("int", "float", "bool")
-INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i"}
+INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i"}
 
 
 class NativeExpressions:
@@ -187,7 +187,7 @@ class NativeExpressions:
         if kind == "int":
             return f"{INTEGER_HELPERS[op]}({left}, {right})"
         if kind == "float":
-            return f"checked_f({left} {op} {right})"
+            return f"mod_f({left}, {right})" if op == "%" else f"checked_f({left} {op} {right})"
         return f"({left} {op} {right})"
 
     def expr_Call(self, node, kind, scope, symbols):
