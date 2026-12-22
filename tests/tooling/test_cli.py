@@ -26,7 +26,7 @@ class CommandLineTests(unittest.TestCase):
 
     def mini(self, *arguments):
         return subprocess.run([sys.executable, str(ROOT / "mini.py"), *map(str, arguments)], cwd=self.root,
-                              capture_output=True, text=True, encoding="utf-8", timeout=60)
+                              capture_output=True, text=True, timeout=60)
 
     def test_exit_in_a_test_file_does_not_hide_later_failures(self):
         self.write("test_a.mini", "exit(0)")
