@@ -11,7 +11,7 @@ from pathlib import Path
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.packages.registry import handler, install, publish
 from mini_runtime.semantics.checker import check
-from tests.tooling.test_toolchain import output
+from tests.support import output
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.vm import execute
 

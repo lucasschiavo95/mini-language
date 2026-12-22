@@ -50,7 +50,8 @@ precisa de uma entrada em cada tabela.
 
 A VM delega instruções de coleções a `collections_ops.py` e operadores a `operations.py`.
 Em `collections_ops.py`, `COLLECTION_OPS` associa cada instrução à sua função.
-Escopos e validação de mutações ficam em `runtime_values.py`.
+Escopos ficam em `environment.py`, a validação de mutações em `mutations.py`
+e os erros com posição e pilha de chamadas em `errors.py`.
 
 O verificador em `semantics/checker.py` coordena os módulos
 `checker_expressions.py`, `checker_statements.py` e

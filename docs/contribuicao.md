@@ -6,9 +6,10 @@ Adicione testes de regressão em `tests/` ao corrigir um defeito. Mudanças
 incompatíveis exigem revisão da versão da especificação e, quando aplicável,
 do formato de bytecode.
 
-Organize os testes em `frontend/`, `runtime/`, `security/`, `native/`
-ou `tooling/`, dentro de `tests/`. Use
-`python -m unittest discover` para executar todos os grupos.
+Os diretórios de `tests/` seguem os pacotes de `mini_runtime`. Testes de
+permissões e isolamento ficam em `security/` e programas completos em
+`integration/`. Auxiliares comuns, como `output` e `run_typed`, ficam em
+`tests/support.py`. Use `python -m unittest discover` para executar todos.
 
 Antes de enviar uma alteração, execute os testes descritos em
 [ferramentas](ferramentas.md). Para mudanças no backend, compare também a

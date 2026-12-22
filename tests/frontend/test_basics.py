@@ -1,23 +1,10 @@
-import contextlib
-import io
+"""Core syntax, scopes and evaluation order."""
 import unittest
 
-from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.runtime.vm import execute
-from mini_runtime.semantics.checker import check
+from tests.support import run
 
 
-def run(source, typed=False):
-    nodes = parse_source(source)
-    if typed:
-        check(nodes)
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output):
-        execute(Compiler().program(nodes))
-    return output.getvalue().splitlines()
-
-
-class MiniTests(unittest.TestCase):
+class BasicsTests(unittest.TestCase):
     def test_precedence(self):
         self.assertEqual(run("print(2 + 3 * 4); print(-(2 + 3))"), ["14", "-5"])
 
@@ -73,6 +60,6 @@ print(fat(5))
     def test_dynamic_function(self):
         self.assertEqual(run("fn dobro(x) { return x * 2 }; print(dobro(4))"), ["8"])
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_multiple_arguments(self):
+        source = "fn soma(a: int, b: int) -> int { return a + b }; print(soma(10, 20))"
+        self.assertEqual(run(source, True), ["30"])

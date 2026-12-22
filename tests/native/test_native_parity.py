@@ -11,7 +11,7 @@ from pathlib import Path
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.native.generator import build, emit_c
 from mini_runtime.tooling.runner import prepare
-from tests.tooling.test_toolchain import output
+from tests.support import output
 
 
 @unittest.skipUnless(any(shutil.which(c) for c in ("clang", "gcc", "cc", "cl")), "compilador C indisponível")

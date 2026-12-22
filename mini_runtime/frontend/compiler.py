@@ -269,7 +269,3 @@ def parse_source(source, source_name=None):
         return nodes
     except RecursionError:
         raise ValueError("Código fonte excede a profundidade máxima") from None
-
-
-def compile_source(source):
-    return Compiler().program(parse_source(source))

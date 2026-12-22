@@ -28,6 +28,33 @@ def stack_effect(op, args):
     return STACK.get(op)
 
 
+def misplaced(op, state, function, protected):
+    """Return why an instruction cannot appear in this context, or None."""
+    height, _, iterators = state
+    if op == "PROPAGATE" and not function:
+        return "? fora de função"
+    if op == "RETURN" and (not function or height != 1):
+        return "retorno inválido"
+    if op == "ESCAPE" and not protected:
+        return "saída de laço fora de try"
+    if op in ("ITER_NEXT", "ITER_END") and not iterators:
+        return "iterador ausente"
+    return None
+
+
+def next_states(pc, op, args, state, change, leaving):
+    """Return every position that can follow an instruction and its state."""
+    height, scopes, iterators = state
+    after = (height + change, scopes - leaving + (op == "ENTER"),
+             iterators + (op == "ITER_INIT") - (op == "ITER_END"))
+    # A finished iteration jumps without pushing an item; a loop that goes on keeps its scopes.
+    jump = state if op == "ITER_NEXT" else after
+    following = [(target, jump) for target in jump_targets(op, args)]
+    if op != "JUMP":
+        following.append((pc + 1, state if op == "LOOP_DISPATCH" else after))
+    return following
+
+
 def verify(code, *, function=False, protected=False):
     """Check stack, scope and iterator state on every reachable control-flow edge."""
     pending = deque([(0, (0, 0, 0))])
@@ -46,7 +73,6 @@ def verify(code, *, function=False, protected=False):
                 fail(pc, "estados incompatíveis na junção de fluxos")
             continue
         states[pc] = state
-        height, scopes, iterators = state
         if pc == size:
             if any(state):
                 fail(pc, "pilha, escopos ou iteradores pendentes")
@@ -60,29 +86,16 @@ def verify(code, *, function=False, protected=False):
         elif op == "TRY":
             for child in (args[0], args[2], args[3]):
                 verify(child, function=function, protected=True)
-        elif op == "PROPAGATE" and not function:
-            fail(pc, "? fora de função")
-        elif op == "RETURN" and (not function or height != 1):
-            fail(pc, "retorno inválido")
-        elif op == "ESCAPE" and not protected:
-            fail(pc, "saída de laço fora de try")
-        elif op in ("ITER_NEXT", "ITER_END") and not iterators:
-            fail(pc, "iterador ausente")
+        problem = misplaced(op, state, function, protected)
+        if problem:
+            fail(pc, problem)
         if op in ("RETURN", "ESCAPE"):
             continue
         need, change = effect
-        if height < need:
+        if state[0] < need:
             fail(pc, "pilha insuficiente")
         leaving = {"LEAVE": 1, "UNWIND": args[0] if args else 0, "LOOP_DISPATCH": args[-1] if args else 0}.get(op, 0)
-        if leaving > scopes:
+        if leaving > state[1]:
             fail(pc, "escopo insuficiente")
-        after = (height + change, scopes - leaving + (op == "ENTER"),
-                 iterators + (op == "ITER_INIT") - (op == "ITER_END"))
-        # A finished iteration jumps without pushing an item; a loop that goes on keeps its scopes.
-        jump = (height, scopes, iterators) if op == "ITER_NEXT" else after
-        pending.extend((target, jump) for target in jump_targets(op, args))
-        if op == "LOOP_DISPATCH":
-            after = state
-        if op != "JUMP":
-            pending.append((pc + 1, after))
+        pending.extend(next_states(pc, op, args, state, change, leaving))
     return code

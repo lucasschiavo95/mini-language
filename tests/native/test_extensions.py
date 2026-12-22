@@ -10,7 +10,7 @@ from mini_runtime.editor.workspace import Workspace, apply_changes
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.native.generator import build, emit_c
 from mini_runtime.semantics.checker import check
-from tests.tooling.test_toolchain import output
+from tests.support import output
 
 
 class ExtensionTests(unittest.TestCase):
