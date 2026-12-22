@@ -104,7 +104,9 @@ static void mini_unwind_scratch(void *mark) {
     while (mini_scratch && mini_scratch != mark) list_discard(mini_scratch->list);
 }
 typedef struct { MiniValue key, value; } MiniEntry;
-typedef struct { size_t len, cap; char key_type; MiniEntry *items; } MiniDict;
+/* Entries keep insertion order. Larger dictionaries also have a hash index whose
+   slots hold the position of an entry plus one; there is no removal. */
+typedef struct { size_t len, cap; char key_type; MiniEntry *items; size_t *slots, slot_count; } MiniDict;
 static MiniDict *dict_new(char key_type) {
     MiniDict *d = mini_alloc(sizeof(*d));
     if (!d) fail("out of memory");
@@ -116,7 +118,36 @@ static bool key_equal(char type, MiniValue a, MiniValue b) {
     if (type == 'b') return a.b == b.b;
     return a.i == b.i;
 }
+static size_t key_hash(char type, MiniValue key) {
+    uint64_t hash = UINT64_C(14695981039346656037);
+    if (type == 's') {
+        for (const unsigned char *p = (const unsigned char *)key.s; *p; ++p)
+            hash = (hash ^ *p) * UINT64_C(1099511628211);
+    } else hash = (type == 'b' ? (uint64_t)key.b : (uint64_t)key.i) * UINT64_C(11400714819323198485);
+    return (size_t)(hash ^ (hash >> 32));
+}
+static size_t *dict_slot(MiniDict *d, MiniValue key) {
+    size_t mask = d->slot_count - 1, i = key_hash(d->key_type, key) & mask;
+    while (d->slots[i] && !key_equal(d->key_type, d->items[d->slots[i] - 1].key, key)) i = (i + 1) & mask;
+    return &d->slots[i];
+}
+static void dict_index(MiniDict *d) {
+    if (d->slot_count ? d->len <= d->slot_count / 2 : d->len <= 8) {
+        if (d->slot_count) *dict_slot(d, d->items[d->len - 1].key) = d->len;
+        return;
+    }
+    mini_free(d->slots);
+    d->slots = NULL;
+    d->slot_count = d->slot_count ? d->slot_count * 2 : 32;
+    d->slots = mini_array(d->slot_count, sizeof(size_t));
+    (((MiniAllocation *)d->slots) - 1)->info.scan = false;
+    for (size_t i = 0; i < d->len; ++i) *dict_slot(d, d->items[i].key) = i + 1;
+}
 static size_t dict_find(MiniDict *d, MiniValue key) {
+    if (d->slot_count) {
+        size_t slot = *dict_slot(d, key);
+        return slot ? slot - 1 : d->len;
+    }
     for (size_t i = 0; i < d->len; ++i)
         if (key_equal(d->key_type, d->items[i].key, key)) return i;
     return d->len;
@@ -137,6 +168,7 @@ static void dict_put(MiniDict *d, MiniValue key, MiniValue value) {
             d->items = items; d->cap = cap;
         }
         d->items[i].key = key; ++d->len;
+        dict_index(d);
     }
     d->items[i].value = value;
 }
