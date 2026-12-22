@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.11.0
 
 - Adiciona `enum`, com variantes simples ou com campos, como `Pagamento.Pix("chave")`.
   `match` seleciona a variante, lê os campos e avisa quando falta uma.
