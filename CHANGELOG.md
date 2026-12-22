@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.7.0
 
 - `mini build` aceita `--emit-c` e `--native`, com `--unsafe`, para gerar C ou um executável.
 - `mini fmt` recusa bytecode, que antes era regravado, e só grava o arquivo quando algo muda.
