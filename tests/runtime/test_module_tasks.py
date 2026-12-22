@@ -6,7 +6,7 @@ from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.modules import link
 from mini_runtime.semantics.checker import diagnose
 from mini_runtime.tooling.runner import prepare
-from tests.tooling.test_toolchain import output
+from tests.support import output
 
 MODULE = """fn dobro(n: int) -> int { return n * 2 }
 fn todos(xs: list[int]) -> list[int] { return parallel_map("dobro", xs) }

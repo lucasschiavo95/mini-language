@@ -1,3 +1,4 @@
+"""Command line behavior."""
 import contextlib
 import io
 import os
@@ -68,3 +69,16 @@ class CommandLineTests(unittest.TestCase):
             interact(typed=True, limits=Limits(max_steps=200))
         self.assertNotIn("Erro", output.getvalue())
         self.assertIn("42", output.getvalue())
+
+    def test_cli_compiled_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            source = path / "programa.mini"
+            binary = path / "programa.mbc"
+            source.write_text("print(6 * 7)", encoding="utf-8")
+            main = Path(__file__).resolve().parents[2] / "main.py"
+            subprocess.run([sys.executable, str(main), "-f", str(source), "-o", str(binary),
+                            "--typed", "--optimize"], check=True, capture_output=True)
+            result = subprocess.run([sys.executable, str(main), "-f", str(binary)],
+                                    check=True, capture_output=True, text=True)
+            self.assertEqual(result.stdout.strip(), "42")

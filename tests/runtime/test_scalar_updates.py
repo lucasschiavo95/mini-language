@@ -5,7 +5,7 @@ from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.runtime.runtime_values import only_scalars
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
-from tests.tooling.test_toolchain import output
+from tests.support import output
 
 
 class ScalarUpdateTests(unittest.TestCase):
