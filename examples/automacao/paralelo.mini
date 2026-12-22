@@ -5,4 +5,3 @@ fn quadrado(n: int) -> int {
 let valores: list[int] = [1, 2, 3, 4]
 let resultados: list[int] = parallel_map("quadrado", valores)
 print(resultados)
-

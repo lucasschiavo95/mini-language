@@ -13,7 +13,7 @@ TEXT_RESULTS = {
     "json_parse": "Result[json, string]",
     "http_get": "Result[string, string]",
 }
-STRINGS_RESULTS = {"upper": "string", "lower": "string", "trim": "string", "read_text": "string", "write_text": "bool"}
+STRINGS_RESULTS = {**dict.fromkeys(("upper", "lower", "trim", "read_text"), "string"), "write_text": "bool", "fail": "bool"}
 CONVERSIONS = {"to_int": "int", "to_float": "float", "to_string": "string"}
 
 
@@ -177,3 +177,10 @@ def number_type(name, value):
     if value not in ("int", "float"):
         raise ValueError(f"{name} exige número")
     return "float" if name == "sqrt" else value
+
+
+@rule("min", "max")
+def smaller_or_larger_type(name, first, second):
+    if first not in ("int", "float") or first != second:
+        raise ValueError(f"{name} exige dois números do mesmo tipo")
+    return first

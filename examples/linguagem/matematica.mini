@@ -1,4 +1,3 @@
 fn quadrado(x: int) -> int {
     return x * x
 }
-

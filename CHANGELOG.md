@@ -1,5 +1,19 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Adiciona `+=`, `-=`, `*=`, `/=` e `%=` e a troca de campos, como em `conta.saldo += 5`.
+- Adiciona strings com valores, como em `$"{nome}: {total}"`.
+- Adiciona `in` e `not in` e a comparação de strings com `<`, `<=`, `>` e `>=`.
+- Funções podem não retornar valor. Basta omitir `->`.
+- Adiciona `fail`, `sort`, `slice`, `remove`, `replace`, `min`, `max` e o passo de `range`.
+  Um programa que já declara uma função com um desses nomes continua usando a dele.
+- Aceita números como `1_000` e `1e3`.
+- Explica melhor os erros de quem vem de outras linguagens, como `&&` e `lista.append(x)`.
+- Corrige `mini build --native` e `--emit-c`, que recusavam programas com números negativos.
+- O backend C passa a recusar um valor que contém a si mesmo, como a VM.
+- O bytecode passa para a versão 6. As versões 1 a 5 continuam legíveis.
+
 ## 2.9.0
 
 - Adiciona `match`, para constantes e para as variantes de `Option` e `Result`, na VM e no

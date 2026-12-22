@@ -4,7 +4,7 @@ from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_scope import suggestion
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, bind_type, compatible, complete_bindings, element_type, frozen_element, generic, is_list,
+    BUILTINS, PRIMITIVES, bind_type, compatible, complete_bindings, element_type, frozen_element, generic, is_list,
     list_type, split_type, substitute, type_variables, value_type,
 )
 
@@ -26,7 +26,10 @@ class ExpressionChecks:
     def type_of_Variable(self, node, scope):
         found = scope.lookup(node.name)
         if found is None:
-            self.error(node, f"variável não declarada: {node.name}" + suggestion(node.name, scope.visible()))
+            hint = suggestion(node.name, scope.visible())
+            if node.name in BUILTINS or node.name in self.functions:
+                hint = f"; para chamar a função, escreva {node.name}(...)"
+            self.error(node, f"variável não declarada: {node.name}{hint}")
         return found
 
     def type_of_ListLiteral(self, node, scope):
@@ -82,6 +85,9 @@ class ExpressionChecks:
             self.require(node.left, left, "bool")
             self.require(node.right, right, "bool")
             return "bool"
+        if node.op == "in":
+            self.membership(node, left, right)
+            return "bool"
         numeric = left in NUMBERS and right in NUMBERS
         if numeric and left != right:
             self.error(node, "números de tipos diferentes exigem conversão explícita")
@@ -89,16 +95,43 @@ class ExpressionChecks:
             if not numeric and not (compatible(left, right) or compatible(right, left)):
                 self.error(node, f"não é possível comparar {left} e {right}")
             return "bool"
-        if node.op == "+" and left == right == "string":
-            return "string"
+        if left == right == "string" and node.op in ("+", "<", "<=", ">", ">="):
+            return "string" if node.op == "+" else "bool"
         if not numeric:
-            self.error(node, f"{node.op} não aceita {left} e {right}")
+            hint = '; use $"{valor}" para formar o texto' if node.op == "+" and "string" in (left, right) else ""
+            self.error(node, f"{node.op} não aceita {left} e {right}{hint}")
         if node.op in ("<", "<=", ">", ">="):
             return "bool"
         return "float" if node.op == "/" else left
 
+    def membership(self, node, item, container):
+        base, args = split_type(container)
+        frozen = base == "Frozen"
+        if frozen:
+            base, args = split_type(args[0])
+        if container != "string" and base not in ("list", "dict"):
+            self.error(node, f"in exige string, lista ou dicionário, recebido {container}")
+        expected = "string" if container == "string" else frozen_element(args[0]) if frozen else args[0]
+        if not (compatible(item, expected) or compatible(expected, item)):
+            self.error(node, f"{container} não contém {item}")
+
+    def type_of_Interpolation(self, node, scope):
+        for part in node.parts:
+            kind = self.expression(part, scope)
+            if kind not in PRIMITIVES:
+                self.error(part, f"texto aceita int, float, bool e string entre chaves, recebido {kind}")
+        return "string"
+
     def type_of_Call(self, node, scope):
-        if node.labels and node.name in BUILTINS:
+        result = self.call_type(node, scope)
+        if result is None:
+            self.error(node, f"{node.name} não retorna valor")
+        return result
+
+    def call_type(self, node, scope):
+        """Return the type of a call, or None if the function returns no value."""
+        builtin = node.name in BUILTINS and node.name not in self.functions and node.name not in self.structs
+        if node.labels and builtin:
             self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
         if node.name == "spawn":
             return self.spawn_type(node, scope)
@@ -106,7 +139,7 @@ class ExpressionChecks:
             return self.parallel_map_type(node, scope)
         if node.name in self.structs:
             return self.struct_type(node, scope)
-        if node.name in BUILTINS:
+        if builtin:
             types = [self.expression(arg, scope) for arg in node.args]
             try:
                 return builtin_type(node.name, types)
@@ -126,7 +159,9 @@ class ExpressionChecks:
         fn = self.functions.get(node.name)
         if fn is None:
             candidates = {*self.functions, *self.structs, *BUILTINS}
-            self.error(node, f"função não definida: {node.name}" + suggestion(node.name, candidates))
+            owner, _, method = node.name.rpartition(".")
+            hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else suggestion(node.name, candidates)
+            self.error(node, f"função não definida: {node.name}{hint}")
         if len(node.args) != len(fn.params):
             self.error(node, f"quantidade incorreta de argumentos em {node.name}")
         bindings = {}
@@ -145,6 +180,8 @@ class ExpressionChecks:
         fn = self.functions.get(node.args[0].value)
         if not isinstance(fn, Function) or len(fn.params) != 1:
             self.error(node, f"{node.name} exige função Mini com um parâmetro")
+        if not fn.result_type:
+            self.error(node, f"{node.name} exige função que retorne um valor")
         return fn
 
     def task_result(self, node, fn, actual, problem):

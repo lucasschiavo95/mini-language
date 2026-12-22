@@ -18,7 +18,7 @@ fn descreve(texto: string) -> string {
 
 fn preco(tabela: dict[string, int], item: string) -> string {
     match get(tabela, item) {
-        Some(valor) { return item + ": " + unwrap(to_string(valor)) }
+        Some(valor) { return $"{item}: {valor}" }
         Nothing { return item + ": sem preço" }
     }
 }

@@ -4,9 +4,15 @@ from mini_runtime.frontend.diagnostics import hide_module_prefix
 FIRST_FRAMES, LAST_FRAMES = 10, 5
 
 
+class ProgramFailure(ValueError):
+    """An error raised by the program itself with fail."""
+
+
 class MiniRuntimeError(ValueError):
     def __init__(self, message):
         super().__init__(message)
+        # The text given to fail, which catch receives without a position.
+        self.reported = None
         self.frames = []
 
     def add_frame(self, name, token):
@@ -34,4 +40,6 @@ def located(error, token):
         location = f"{token.source}: " + location
     failure = MiniRuntimeError(location + hide_module_prefix(message))
     failure.token = token
+    if isinstance(error, ProgramFailure):
+        failure.reported = str(error)
     return failure

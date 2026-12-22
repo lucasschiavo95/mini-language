@@ -1,6 +1,7 @@
 """Collection bytecode instructions."""
+from mini_runtime.runtime.environment import check_type
 from mini_runtime.runtime.frozen import Frozen
-from mini_runtime.runtime.mutations import validate_update
+from mini_runtime.runtime.mutations import SCALARS, validate_acyclic, validate_update
 from mini_runtime.semantics.typesystem import Record
 
 KEY_TYPES = (str, int, bool)
@@ -74,6 +75,17 @@ def field(args, stack, environments, max_items):
     stack.append(value.values[args[0]])
 
 
+def set_field(args, stack, environments, max_items):
+    record, value = take(stack, 2)
+    name = args[0]
+    if not isinstance(record, Record) or name not in record.values:
+        raise ValueError(f"Campo não encontrado: {name}")
+    check_type(name, value, (record.field_types or {}).get(name))
+    if type(value) not in SCALARS:
+        validate_acyclic(record, value)
+    record.values[name] = value
+
+
 def build_list(args, stack, environments, max_items):
     if args[0] > max_items:
         raise ValueError(LIMIT_MESSAGE)
@@ -107,4 +119,4 @@ def index(args, stack, environments, max_items):
     stack.append(value[position])
 
 
-COLLECTION_OPS = {"SET_INDEX": set_index, "FIELD": field, "DICT": build_dict, "LIST": build_list, "INDEX": index}
+COLLECTION_OPS = {"SET_INDEX": set_index, "FIELD": field, "SET_FIELD": set_field, "DICT": build_dict, "LIST": build_list, "INDEX": index}

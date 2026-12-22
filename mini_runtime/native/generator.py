@@ -46,6 +46,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
         self.loop_depth = 0
         self.loop_resources = []
         self.text_temporaries = None
+        self.displayed = []  # Structures around the value being printed.
         self.main_scope = None
         self.global_slots = {symbol: i for i, (symbol, _) in enumerate(
             pair for name, pair in self.globals.items()
@@ -150,7 +151,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
         functions = []
         for name, fn in self.pending:
             functions += self.capture(self.emit_extern if isinstance(fn, Extern) else self.emit_function, name, fn)
-        prototypes = [f"static {ctype(fn.result_type)} {name}({parameters(fn)});" for name, fn in self.pending]
+        prototypes = [f"static {signature(name, fn)};" for name, fn in self.pending]
         helpers = self.equality.emit() + self.clones.emit()
         return "\n".join([*header, *helpers, *storage, *prototypes, *functions, *main]) + "\n"
 
@@ -193,7 +194,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
             self.end_roots()
 
     def emit_function(self, name, fn):
-        with self.braces(f"static {ctype(fn.result_type)} {name}({parameters(fn, named=True)}) {{"):
+        with self.braces(f"static {signature(name, fn, named=True)} {{"):
             self.begin_roots()
             for i, (_, kind) in enumerate(fn.params):
                 self.root_pointer(f"p_{i}", kind)
@@ -205,11 +206,14 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
             self.statements(fn.body, scope, symbols)
             self.checker.return_type = None
             self.line("mini_roots = root_frame.prev;")
+            if fn.result_type:
+                # Every path already returned or failed, but some compilers require this.
+                self.line("return 0;")
             self.end_roots()
 
     def emit_extern(self, name, fn):
         args = ", ".join(f"p_{i}" for i in range(len(fn.params)))
-        with self.braces(f"static {ctype(fn.result_type)} {name}({parameters(fn, named=True)}) {{"):
+        with self.braces(f"static {signature(name, fn, named=True)} {{"):
             self.line(f"typedef {ctype(fn.result_type)} (*fn_type)({parameters(fn)});")
             self.line("static fn_type function = NULL;")
             self.line("if (!function) { union { void *p; fn_type f; } u; "
@@ -225,6 +229,10 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
 def parameters(fn, named=False):
     names = [f" volatile p_{i}" if named else "" for i in range(len(fn.params))]
     return ", ".join(ctype(kind) + name for (_, kind), name in zip(fn.params, names)) or "void"
+
+
+def signature(name, fn, named=False):
+    return f"{ctype(fn.result_type) if fn.result_type else 'void'} {name}({parameters(fn, named)})"
 
 
 def emit_c(nodes):

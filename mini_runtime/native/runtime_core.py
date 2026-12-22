@@ -131,6 +131,7 @@ static void mini_collect(void) {
         for (size_t i = 0; i < r->count; ++i) mini_mark((uintptr_t)r->slots[i], &work);
     extern void *mini_scratch_root(void);
     mini_mark((uintptr_t)mini_scratch_root(), &work);
+    mini_mark((uintptr_t)mini_error, &work);
     while (work) {
         MiniAllocation *a = work; work = a->info.work_next;
         if (!a->info.scan) continue;
@@ -153,6 +154,26 @@ static void mini_collect(void) {
     }
     mini_threshold = mini_live > (SIZE_MAX / 2) ? SIZE_MAX : mini_live * 2;
     if (mini_threshold < 1048576) mini_threshold = 1048576;
+}
+/* Tell whether a value holds the target. The marks are cleared before returning. */
+static bool mini_holds(const void *value, const void *target) {
+    MiniAllocation *first = mini_lookup((uintptr_t)value), *last = first;
+    bool found = false;
+    if (first) { first->info.marked = true; first->info.work_next = NULL; }
+    for (MiniAllocation *a = first; a && !found; a = a->info.work_next) {
+        found = (const void *)(a + 1) == target;
+        if (!a->info.scan) continue;
+        const unsigned char *bytes = (const unsigned char *)(a + 1);
+        for (size_t i = 0; i + sizeof(uintptr_t) <= a->info.size; i += sizeof(uintptr_t)) {
+            uintptr_t word; memcpy(&word, bytes + i, sizeof(word));
+            MiniAllocation *next = mini_lookup(word);
+            if (!next || next->info.marked) continue;
+            next->info.marked = true; next->info.work_next = NULL;
+            last->info.work_next = next; last = next;
+        }
+    }
+    for (MiniAllocation *a = first; a; a = a->info.work_next) a->info.marked = false;
+    return found;
 }
 static void *mini_array(size_t n, size_t size) {
     if (size && n > SIZE_MAX / size) fail("allocation overflow");

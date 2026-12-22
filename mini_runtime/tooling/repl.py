@@ -1,8 +1,9 @@
 """Interactive terminal that keeps the state of accepted entries."""
 from copy import deepcopy
+from dataclasses import fields, is_dataclass
 from pathlib import Path
 
-from mini_runtime.frontend.ast_nodes import Call, ExpressionStatement, Extern, Function, Import, Print, Struct
+from mini_runtime.frontend.ast_nodes import Call, ExpressionStatement, Extern, Function, Import, Print, Return, Struct
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.diagnostics import describe
 from mini_runtime.frontend.lexer import tokenize
@@ -14,16 +15,28 @@ from mini_runtime.semantics.checker import check
 
 DECLARATIONS = (Function, Extern, Struct)
 # These only confirm that they ran.
-ACTIONS = {"append", "assert", "eprint", "log_info", "log_warn", "log_error", "write_text"}
+ACTIONS = {"append", "assert", "eprint", "fail", "log_info", "log_warn", "log_error", "write_text"}
 
 
-def shown(nodes):
+def returns_value(node):
+    if isinstance(node, (list, tuple)):
+        return any(map(returns_value, node))
+    if isinstance(node, Return):
+        return node.value is not None
+    return is_dataclass(node) and any(returns_value(getattr(node, field.name)) for field in fields(node))
+
+
+def show_result(nodes):
     """Print the value of an entry that ends in an expression."""
     last = nodes[-1] if nodes else None
-    if isinstance(last, ExpressionStatement) and not (isinstance(last.value, Call) and last.value.name in ACTIONS):
-        nodes[-1] = Print(last.value)
-        nodes[-1].token = last.token
-    return nodes
+    if not isinstance(last, ExpressionStatement):
+        return
+    if isinstance(last.value, Call):
+        function = next((node for node in nodes if isinstance(node, Function) and node.name == last.value.name), None)
+        if not returns_value(function) if function else last.value.name in ACTIONS:
+            return
+    nodes[-1] = Print(last.value)
+    nodes[-1].token = last.token
 
 
 class Session:
@@ -39,12 +52,14 @@ class Session:
 
     def run(self, source):
         """Run an entry and keep its effects only if it succeeds."""
-        current = shown(parse_source(source))
+        current = parse_source(source)
         count = sum(not isinstance(node, (*DECLARATIONS, Import)) for node in current)
         # Each entry keeps its own line numbers; the name tells apart errors in earlier entries.
         earlier = [node for number, entry in enumerate(self.entries, 1)
                    for node in parse_source(entry, source_name=f"<entrada {number}>")]
         nodes = link(earlier + current, Path.cwd())
+        if count:
+            show_result(nodes)
         if self.typed:
             check(nodes)
         program = [node for node in nodes if isinstance(node, DECLARATIONS)]

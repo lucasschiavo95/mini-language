@@ -1,4 +1,4 @@
-# Especificação do Mini 2.1
+# Especificação do Mini 2.2
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -14,6 +14,15 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - `match` avalia o valor uma vez e executa um único caso. Os casos devem ser do
   mesmo tipo do valor, sem repetição, e cobrir todas as possibilidades; `else`
   só pode ser o último. Sem isso, o programa é recusado antes de rodar.
+- `x += v` equivale a `x = x + v`, e assim para `-=`, `*=`, `/=` e `%=`. O
+  recipiente e o índice do destino são avaliados uma vez.
+- Campos de estruturas são mutáveis e compartilhados, como listas e dicionários.
+  Um valor não pode conter a si mesmo.
+- `in` exige `string`, `list`, `dict` ou `Frozen` à direita e retorna `bool`.
+- Strings são ordenadas pelos pontos de código Unicode.
+- Em `$"..."`, cada expressão deve ter tipo primitivo e vira texto como em `to_string`.
+- Uma função sem tipo de retorno não produz valor e não pode ser usada em expressões.
+- `fail` encerra a execução com a mensagem recebida, que `catch` recebe sem posição.
 - `const` impede reatribuição do vínculo. `freeze` cria uma cópia imutável
   profunda de listas e dicionários de valores primitivos. `thaw` cria uma cópia
   mutável independente.
@@ -26,7 +35,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 
 Arquivos usam UTF-8. Identificadores usam letras ASCII, dígitos e
 sublinhado e não podem começar com dígito. Comentários começam com `#`.
-Strings usam aspas duplas e escapes JSON. Números decimais usam ponto.
+Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
+`_` entre dígitos e expoente com `e`, que produz `float`.
 
 ## Gramática resumida
 
@@ -46,13 +56,15 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto.
     tipo         = nome [ "[" tipo { "," tipo } "]" ] ;
     bloco        = "{" { separador | comando } "}" ;
     comando      = declaracao | ("let" | "const") nome [ ":" tipo ] "=" expressao
-                 | destino "=" expressao | "print" "(" expressao ")"
+                 | destino atribuicao expressao | "print" "(" expressao ")"
                  | condicional | selecao
                  | "while" expressao bloco | "for" nome "in" expressao bloco
                  | "try" bloco ( "catch" nome bloco [ "finally" bloco ]
                               | "finally" bloco )
-                 | "break" | "continue" | "return" expressao | expressao ;
-    destino      = nome | expressao "[" expressao "]" ;
+                 | "break" | "continue" | "return" [ expressao ] | expressao ;
+    atribuicao   = "=" | "+=" | "-=" | "*=" | "/=" | "%=" ;
+    destino      = nome | expressao "[" expressao "]" | expressao "." nome ;
+    interpolada  = "$" '"' { texto | "{" expressao "}" } '"' ;
     condicional  = "if" expressao bloco [ "else" ( bloco | condicional ) ] ;
     selecao      = "match" expressao "{" caso { caso } "}" ;
     caso         = padrao bloco ;
@@ -65,7 +77,7 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto.
     separador    = quebra_de_linha | ";" ;
 ```
 
-Expressões incluem literais, nomes, chamadas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação, soma e subtração, multiplicação, divisão e resto, negação e acesso por índice ou campo.
+Expressões incluem literais, nomes, chamadas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão e resto, negação e acesso por índice ou campo.
 
 O operador postfixo `?` tem a mesma precedência de acesso por índice e
 campo. Ele extrai um `Ok` ou retorna um `Err` da função atual.
@@ -92,7 +104,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 5 e grava na versão 5.
+O runtime lê bytecode nas versões 1 a 6 e grava na versão 6.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

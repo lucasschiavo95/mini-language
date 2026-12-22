@@ -41,6 +41,8 @@ requisições a `dap_requests.py`.
 O parser usa `ast_nodes.py` para representar a árvore e `expressions.py` para a gramática de expressões.
 Parser, verificador, compilador e backend C têm um método por tipo de nó,
 escolhido por `NodeVisitor`. Para acrescentar um nó, crie o método em cada etapa.
+`lowering.py` traduz `match`, `+=` e `$"..."` para nós mais simples, e a VM e o
+backend C usam a mesma tradução. As regras dos casos de `match` ficam em `matching.py`.
 
 Os tipos e a compatibilidade entre eles ficam em `semantics/type_algebra.py`.
 Nomes, assinaturas e regras das funções embutidas ficam em

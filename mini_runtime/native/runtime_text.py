@@ -65,6 +65,33 @@ static const char *text_add(const char *a, const char *b) {
     memcpy(out + n, b, m + 1);
     return out;
 }
+/* Turn a position that may count from the end into one between 0 and length. */
+static int64_t slice_position(int64_t position, int64_t length) {
+    if (position < 0) position += length;
+    return position < 0 ? 0 : position > length ? length : position;
+}
+static const char *text_slice(const char *s, int64_t start, int64_t end) {
+    int64_t length = text_len(s);
+    start = slice_position(start, length); end = slice_position(end, length);
+    for (int64_t i = 0; i < start; ++i) s += utf8_width((unsigned char)*s);
+    const char *last = s;
+    for (int64_t i = start; i < end; ++i) last += utf8_width((unsigned char)*last);
+    return text_piece(s, (size_t)(last - s));
+}
+static const char *text_replace(const char *s, const char *old, const char *new_text) {
+    size_t width = strlen(old), added = strlen(new_text), count = 0, length = strlen(s);
+    if (!width) fail("empty search text");
+    for (const char *p = s; (p = strstr(p, old)) != NULL; p += width) ++count;
+    if (added > width && count > (SIZE_MAX - length - 1) / (added - width)) fail("string overflow");
+    char *result = mini_alloc(length - count * width + count * added + 1), *out = result;
+    (((MiniAllocation *)result) - 1)->info.scan = false;
+    for (const char *next; (next = strstr(s, old)) != NULL; s = next + width) {
+        memcpy(out, s, (size_t)(next - s)); out += next - s;
+        memcpy(out, new_text, added); out += added;
+    }
+    memcpy(out, s, strlen(s) + 1);
+    return result;
+}
 static const char *text_copy(const char *source) {
     size_t size = strlen(source) + 1;
     char *copy = mini_alloc(size);

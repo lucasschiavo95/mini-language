@@ -13,4 +13,3 @@ fn fatorial(n: int) -> int {
 let resultado: int = soma(10, 20)
 print(resultado)
 print(fatorial(5))
-

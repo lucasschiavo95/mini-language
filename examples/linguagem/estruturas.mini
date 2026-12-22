@@ -6,4 +6,3 @@ struct Pessoa {
 let pessoa: Pessoa = Pessoa("Ana", 25)
 print(pessoa.nome)
 print(pessoa.idade)
-

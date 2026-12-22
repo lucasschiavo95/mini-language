@@ -1,4 +1,3 @@
 # Compile mathmini.c antes de executar. Ajuste a biblioteca para seu sistema.
 extern fn soma(a: int, b: int) -> int from "./mathmini.dll" as "soma_i64"
 print(soma(20, 22))
-

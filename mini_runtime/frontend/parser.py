@@ -1,8 +1,8 @@
 """Recursive-descent parser for Mini statements."""
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Block, Break, Case, Continue, Extern, ExpressionStatement, For, Function, If, Import, Index, Match, Print,
-    Return, SetIndex, Struct, Try, While,
+    Assign, Block, Break, Case, Continue, Extern, ExpressionStatement, For, Function, If, Import, Index, Match, Member, Print,
+    Return, SetField, SetIndex, Struct, Try, Update, Variable, While,
 )
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
@@ -160,11 +160,16 @@ class Parser(ExpressionParser):
 
     def expression_statement(self):
         value = self.expression()
-        if not self.accept("="):
+        operator = self.current.value
+        if operator not in ("=", "+=", "-=", "*=", "/=", "%="):
             return ExpressionStatement(value)
-        if not isinstance(value, Index):
-            self.error("atribuição exige variável ou índice")
-        return SetIndex(value, self.expression())
+        # A plain assignment to a name was already parsed; here the name is between parentheses.
+        if not isinstance(value, (Index, Member) if operator == "=" else (Variable, Index, Member)):
+            self.error("atribuição exige variável, índice ou campo")
+        self.advance()
+        if operator != "=":
+            return Update(value, operator[0], self.expression())
+        return (SetIndex if isinstance(value, Index) else SetField)(value, self.expression())
 
     def extern_statement(self):
         self.expect("fn")
@@ -229,7 +234,8 @@ class Parser(ExpressionParser):
         return Try(body, name, handler, self.optional_block("finally"))
 
     def return_statement(self):
-        return Return(self.expression())
+        ends = self.current.kind in ("NEWLINE", "EOF") or self.current.value in (";", "}")
+        return Return(None if ends else self.expression())
 
     def if_statement(self):
         condition = self.expression()
@@ -251,7 +257,7 @@ class Parser(ExpressionParser):
         """Tell the statement from a variable or function with the name match."""
         following = self.tokens[self.index + 1]
         if following.value != "(":
-            return (following.kind in ("NAME", "NUMBER", "STRING") and following.value not in ("and", "or")
+            return (following.kind in ("NAME", "NUMBER", "STRING") and following.value not in ("and", "or", "in")
                     or following.value == "-")
         index, depth = self.index + 1, 0
         while self.tokens[index].kind != "EOF":

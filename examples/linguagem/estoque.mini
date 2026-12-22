@@ -1,0 +1,40 @@
+# Campos que mudam, texto com valores, busca, ordenação e erros próprios.
+struct Produto {
+    nome: string
+    quantidade: int
+    preco: float
+}
+
+fn retirar(produto: Produto, quantidade: int) {
+    if quantidade > produto.quantidade {
+        fail($"só há {produto.quantidade} de {produto.nome}")
+    }
+    produto.quantidade -= quantidade
+}
+
+fn mostrar(produto: Produto) {
+    if produto.quantidade == 0 { return }
+    print($"{produto.nome}: {produto.quantidade} a R$ {produto.preco}")
+}
+
+let estoque = [Produto("café", 10, 12.5), Produto("chá", 3, 8.0), Produto("açúcar", 1, 4.75)]
+for pedido in [2, 3, 1] {
+    let produto = estoque[pedido - 1]
+    try {
+        retirar(produto, 3)
+    } catch erro {
+        print($"Recusado: {erro}")
+    }
+}
+
+let nomes: list[string] = []
+for produto in estoque {
+    mostrar(produto)
+    append(nomes, produto.nome)
+}
+print(sort(nomes))
+print(slice(nomes, 0, 2))
+if "café" in nomes and "leite" not in nomes {
+    remove(nomes, 0)
+}
+print(join_text(nomes, ", "))

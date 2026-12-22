@@ -83,6 +83,41 @@ static size_t list_index(MiniList *l, int64_t i) {
     if (i < 0 || (uint64_t)i >= l->len) fail("index out of bounds");
     return (size_t)i;
 }
+static bool sorts_before(char type, MiniValue a, MiniValue b) {
+    return type == 's' ? strcmp(a.s, b.s) < 0 : type == 'f' ? a.f < b.f : a.i < b.i;
+}
+/* Merge sort, which keeps equal elements in order as the VM does. */
+static MiniList *list_sort(MiniList *source, char type) {
+    size_t n = source->len;
+    MiniList *list = list_new(n);
+    if (!n) return list;
+    MiniValue *from = list->items, *to = mini_array(n, sizeof(MiniValue));
+    memcpy(from, source->items, n * sizeof(MiniValue));
+    for (size_t width = 1; width < n; width *= 2) {
+        for (size_t start = 0; start < n; start += 2 * width) {
+            size_t middle = n - start < width ? n : start + width, end = n - middle < width ? n : middle + width;
+            size_t a = start, b = middle;
+            for (size_t i = start; i < end; ++i)
+                to[i] = b < end && (a == middle || sorts_before(type, from[b], from[a])) ? from[b++] : from[a++];
+        }
+        MiniValue *swap = from; from = to; to = swap;
+    }
+    list->items = from;
+    mini_free(to);
+    return list;
+}
+static MiniList *list_slice(MiniList *source, int64_t start, int64_t end) {
+    start = slice_position(start, (int64_t)source->len); end = slice_position(end, (int64_t)source->len);
+    MiniList *list = list_new(end > start ? (size_t)(end - start) : 0);
+    if (list->len) memcpy(list->items, source->items + start, list->len * sizeof(MiniValue));
+    return list;
+}
+static MiniValue list_remove(MiniList *list, int64_t position) {
+    size_t i = list_index(list, position);
+    MiniValue value = list->items[i];
+    memmove(list->items + i, list->items + i + 1, (--list->len - i) * sizeof(MiniValue));
+    return value;
+}
 typedef struct MiniScratch { MiniList *list; struct MiniScratch *prev; } MiniScratch;
 static MiniScratch *mini_scratch = NULL;
 void *mini_scratch_root(void) { return mini_scratch; }
@@ -105,7 +140,7 @@ static void mini_unwind_scratch(void *mark) {
 }
 typedef struct { MiniValue key, value; } MiniEntry;
 /* Entries keep insertion order. Larger dictionaries also have a hash index whose
-   slots hold the position of an entry plus one; there is no removal. */
+   slots hold the position of an entry plus one. A removal fills them again. */
 typedef struct { size_t len, cap; char key_type; MiniEntry *items; size_t *slots, slot_count; } MiniDict;
 static MiniDict *dict_new(char key_type) {
     MiniDict *d = mini_alloc(sizeof(*d));
@@ -172,6 +207,17 @@ static void dict_put(MiniDict *d, MiniValue key, MiniValue value) {
     }
     d->items[i].value = value;
 }
+static MiniValue dict_remove(MiniDict *d, MiniValue key) {
+    size_t i = dict_find(d, key);
+    if (i == d->len) fail("key not found");
+    MiniValue value = d->items[i].value;
+    memmove(d->items + i, d->items + i + 1, (--d->len - i) * sizeof(MiniEntry));
+    if (d->slot_count) {
+        memset(d->slots, 0, d->slot_count * sizeof(size_t));
+        for (size_t n = 0; n < d->len; ++n) *dict_slot(d, d->items[n].key) = n + 1;
+    }
+    return value;
+}
 static MiniList *dict_key_list(MiniDict *d) {
     MiniList *l = list_new(d->len);
     for (size_t i = 0; i < d->len; ++i) l->items[i] = d->items[i].key;
@@ -192,11 +238,14 @@ static MiniList *text_chars(const char *s) {
     }
     return scratch_list(list);
 }
-static MiniList *range_list(int64_t start, int64_t end) {
-    uint64_t count = end > start ? (uint64_t)end - (uint64_t)start : 0;
+static MiniList *range_list(int64_t start, int64_t end, int64_t step) {
+    if (!step) fail("range step is zero");
+    uint64_t distance = step > 0 ? (uint64_t)end - (uint64_t)start : (uint64_t)start - (uint64_t)end;
+    uint64_t size = step > 0 ? (uint64_t)step : 0 - (uint64_t)step;
+    uint64_t count = (step > 0 ? end > start : end < start) ? (distance - 1) / size + 1 : 0;
     if (count > 100000) fail("range too large");
     MiniList *list = list_new((size_t)count);
-    for (size_t i = 0; i < list->len; ++i) list->items[i].i = add_i(start, (int64_t)i);
+    for (size_t i = 0; i < list->len; ++i) list->items[i].i = i ? list->items[i - 1].i + step : start;
     return list;
 }
 static MiniList *list_copy(MiniList *source) {

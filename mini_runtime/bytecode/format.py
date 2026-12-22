@@ -10,7 +10,7 @@ from mini_runtime.frontend.lexer import Token
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, split_type
 
 
-VERSION = 5  # Version 5 adds MOD.
+VERSION = 6  # Version 5 added MOD. Version 6 adds IN, SET_FIELD and RETURN_NOTHING.
 MAX_BYTES = 16_000_000
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 C_TYPES = ("int", "float", "bool", "string")
@@ -67,7 +67,7 @@ def labels(value):
 OPERANDS = {
     **{op: ((), "") for op in (
         "PROPAGATE", "ENTER", "LEAVE", "INDEX", "RETURN", "NEG", "NOT", "CHECK_BOOL", "ADD", "SUB", "MUL", "DIV",
-        "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "PRINT", "POP", "ITER_INIT", "ITER_END")},
+        "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "RETURN_NOTHING", "PRINT", "POP", "ITER_INIT", "ITER_END")},
     "PUSH": ((constant,), "Constante inválida"),
     "LOAD": ((text,), "Variável inválida"),
     **{op: ((text, valid_type), "Variável inválida") for op in ("DECLARE", "CONST", "STORE")},
@@ -75,7 +75,7 @@ OPERANDS = {
     **{op: ((count,), "Salto inválido") for op in ("JUMP", "JUMP_IF_FALSE", "ITER_NEXT")},
     "LOOP_DISPATCH": ((count, count, count), "Destino de laço inválido"),
     "ESCAPE": ((lambda value: value in ("break", "continue"),), "Saída de laço inválida"),
-    "FIELD": ((text,), "Campo inválido"),
+    **{op: ((text,), "Campo inválido") for op in ("FIELD", "SET_FIELD")},
     "SET_INDEX": ((optional_text,), "Destino inválido"),
     "CALL": ((text, count), "Chamada inválida"),
     "CALL_NAMED": ((text, count, labels), "Chamada inválida"),

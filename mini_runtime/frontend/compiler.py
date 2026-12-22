@@ -4,11 +4,11 @@ from dataclasses import dataclass, field
 from mini_runtime.frontend.ast_nodes import Break, Extern, For, Function, Index, Member, NodeVisitor, Struct, Variable
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.lexer import tokenize
-from mini_runtime.frontend.matching import branches, subject
+from mini_runtime.frontend.lowering import branches, joined, subject, update
 from mini_runtime.frontend.parser import Parser
 from mini_runtime.frontend.source import MAX_SOURCE_BYTES, validate_tree
 from mini_runtime.runtime.operations import OPERATIONS
-from mini_runtime.semantics.typesystem import BUILTINS
+from mini_runtime.semantics.typesystem import RESERVED_BUILTINS
 
 
 class Code(list):
@@ -102,6 +102,9 @@ class Compiler(NodeVisitor):
         self.expression(node)
         self.emit("CHECK_BOOL")
 
+    def expression_Interpolation(self, node):
+        self.expression(joined(node))
+
     def expression_DictLiteral(self, node):
         for key, value in node.items:
             self.expression(key)
@@ -155,6 +158,18 @@ class Compiler(NodeVisitor):
         while isinstance(root, (Index, Member)):
             root = root.value
         self.emit("SET_INDEX", root.name if isinstance(root, Variable) else None)
+
+    def statement_SetField(self, node):
+        self.expression(node.target.value)
+        self.expression(node.value)
+        self.emit("SET_FIELD", node.target.name)
+
+    def statement_Update(self, node):
+        nodes = update(node)
+        if len(nodes) == 1:
+            self.statements(nodes)
+        else:
+            self.block(nodes)
 
     def statement_ExpressionStatement(self, node):
         self.expression(node.value)
@@ -245,11 +260,14 @@ class Compiler(NodeVisitor):
     def statement_Return(self, node):
         if not self.in_function:
             raise SourceError("return fora de função", node.token)
+        if node.value is None:
+            self.emit("RETURN_NOTHING")
+            return
         self.expression(node.value)
         self.emit("RETURN")
 
     def program(self, nodes):
-        names = set(BUILTINS)
+        names = set(RESERVED_BUILTINS)
         for node in nodes:
             if isinstance(node, Struct):
                 self.token = node.token

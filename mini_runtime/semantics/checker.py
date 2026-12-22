@@ -9,7 +9,6 @@ from mini_runtime.semantics.checker_statements import StatementChecks
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, split_type, merge_types, freezable
 
 
-
 class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks):
     def __init__(self):
         self.functions = {}
@@ -32,7 +31,7 @@ class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks)
             elif actual == "string" and expected in ("int", "float"):
                 hint = f"; use parse_{expected} e trate o Result"
             elif expected == "string" and actual in ("int", "float", "bool"):
-                hint = "; use to_string e trate o Result"
+                hint = '; use $"{valor}" para formar o texto'
             self.error(node, f"esperado {expected}, recebido {actual}{hint}")
 
     def validate_type(self, node, name, variables=()):
