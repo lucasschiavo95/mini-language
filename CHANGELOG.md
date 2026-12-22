@@ -13,6 +13,9 @@ Correções
 - Cada entrada do REPL recebe seu próprio limite de instruções.
 - `join_text([], separador)` é aceito pela verificação de tipos.
 - Um valor de tipo errado em `let` com anotação não gera erros de variável não declarada.
+- `print` escreve o código de caracteres que a saída não representa, como emoji
+  no Windows com a saída redirecionada, em vez de falhar.
+- O registro de pacotes grava cada versão de uma vez, sem expor pacotes incompletos.
 - O editor calcula posições corretas em arquivos com separadores de linha Unicode.
 
 Melhorias
@@ -20,6 +23,8 @@ Melhorias
 - `mini run` executa arquivos `.mbc`.
 - Alterações em listas e dicionários deixam de percorrer a coleção inteira nos
   casos comuns, o que acelera laços que montam coleções grandes.
+- Dicionários do backend C usam índice por hash e o coletor de lixo acompanha a
+  quantidade de objetos.
 - Reduz o custo de chamadas, laços e tarefas paralelas na VM.
 
 ## 2.3.0
