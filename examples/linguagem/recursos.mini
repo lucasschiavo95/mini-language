@@ -3,7 +3,7 @@ let nome: string = "Lucas"
 let notas: list[int] = [8, 9, 10]
 let media: float = (notas[0] + notas[1] + notas[2]) / 3
 
-if media >= 7 and nome != "" {
+if media >= 7.0 and nome != "" {
     print("Aprovado: " + nome)
     print(media)
 }

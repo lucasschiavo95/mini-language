@@ -6,10 +6,8 @@ from mini_runtime.semantics.checker_declarations import DeclarationChecks
 from mini_runtime.semantics.checker_expressions import ExpressionChecks
 from mini_runtime.semantics.checker_scope import Scope, suggestion
 from mini_runtime.semantics.checker_statements import StatementChecks
-from mini_runtime.semantics.typesystem import compatible, split_type, merge_types, freezable
+from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, split_type, merge_types, freezable
 
-
-TYPE_ARITIES = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
 
 
 class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks):

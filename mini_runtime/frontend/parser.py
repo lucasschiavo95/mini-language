@@ -1,14 +1,16 @@
 """Recursive-descent parser for Mini statements."""
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Block, Break, Continue, Extern, ExpressionStatement, For, Function, If, Import, Index, Print,
+    Assign, Block, Break, Case, Continue, Extern, ExpressionStatement, For, Function, If, Import, Index, Match, Print,
     Return, SetIndex, Struct, Try, While,
 )
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
+from mini_runtime.frontend.matching import VARIANTS, literal, validate_cases
 
 
-# "try", "catch" and "finally" are only reserved where a statement starts.
+# "try", "catch" and "finally" are only reserved where a statement starts,
+# and "match" only where a value to match follows it.
 KEYWORDS = frozenset((
     "let", "const", "if", "else", "while", "print", "true", "false", "fn", "return", "and", "or", "not",
     "import", "struct", "extern", "from", "as", "for", "in", "break", "continue",
@@ -89,7 +91,7 @@ class Parser(ExpressionParser):
             result.append(node)
             if (self.current.kind not in ("NEWLINE", "EOF")
                     and self.current.value not in (";", "}")
-                    and not isinstance(node, (If, While, For, Function, Struct, Try))):
+                    and not isinstance(node, (If, Match, While, For, Function, Struct, Try))):
                 self.error("esperada quebra de linha ou ';'")
             self.separators()
         return result
@@ -106,7 +108,7 @@ class Parser(ExpressionParser):
 
     def statement(self):
         token = self.current
-        if self.current.value in STATEMENTS and self.current.kind != "EOF":
+        if self.current.value in STATEMENTS and (self.current.value != "match" or self.starts_match()):
             if self.depth and token.value in DECLARATIONS:
                 self.error(DECLARATIONS[token.value] + " no nível principal")
             self.advance()
@@ -232,7 +234,77 @@ class Parser(ExpressionParser):
     def if_statement(self):
         condition = self.expression()
         self.separators()
-        return If(condition, self.block(), self.optional_block("else"))
+        return If(condition, self.block(), self.alternative())
+
+    def alternative(self):
+        """Parse else, which may be followed by a block or directly by another if."""
+        saved = self.index
+        self.separators()
+        if self.current.value != "else" or self.tokens[self.index + 1].value != "if":
+            self.index = saved
+            return self.optional_block("else")
+        self.advance()
+        start = self.current
+        return Block([self.statement()], start, self.tokens[self.index - 1])
+
+    def starts_match(self):
+        """Tell the statement from a variable or function with the name match."""
+        following = self.tokens[self.index + 1]
+        if following.value != "(":
+            return (following.kind in ("NAME", "NUMBER", "STRING") and following.value not in ("and", "or")
+                    or following.value == "-")
+        index, depth = self.index + 1, 0
+        while self.tokens[index].kind != "EOF":
+            depth += {"(": 1, ")": -1}.get(self.tokens[index].value, 0)
+            index += 1
+            if not depth:
+                break
+        after = self.tokens[index]
+        while self.tokens[index].kind == "NEWLINE":
+            index += 1
+        if self.tokens[index].value == "{":
+            return True
+        return after.kind not in ("NEWLINE", "EOF") and after.value not in (";", "}", "=", "[", ".", "?")
+
+    def match_statement(self):
+        token = self.tokens[self.index - 1]
+        value = self.expression()
+        self.separators()
+        self.expect("{")
+        self.separators()
+        cases = []
+        while not self.accept("}"):
+            start = self.current
+            cases.append(self.mark(self.match_case(), start))
+            self.separators()
+        node = Match(value, cases)
+        validate_cases(node, token)
+        return node
+
+    def match_case(self):
+        tag, values, name = None, [], None
+        if self.accept("else"):
+            tag = "else"
+        elif self.current.value in VARIANTS:
+            tag = self.advance().value
+            if tag != "Nothing":
+                self.expect("(")
+                name = self.name()
+                self.expect(")")
+            elif self.accept("("):
+                self.expect(")")
+        elif self.current.kind in ("NUMBER", "STRING") or self.current.value in ("-", "true", "false"):
+            values.append(self.match_value())
+            while self.accept(","):
+                values.append(self.match_value())
+        else:
+            self.error("esperado caso: Some(nome), Nothing, Ok(nome), Err(nome), constantes ou else")
+        self.separators()
+        return Case(tag, values, name, self.block())
+
+    def match_value(self):
+        token = self.current
+        return literal(self.factor(), token)
 
     def for_statement(self):
         name = self.name()
@@ -267,6 +339,7 @@ STATEMENTS = {
     "try": Parser.try_statement,
     "return": Parser.return_statement,
     "if": Parser.if_statement,
+    "match": Parser.match_statement,
     "for": Parser.for_statement,
     "while": Parser.while_statement,
     "break": Parser.break_statement,

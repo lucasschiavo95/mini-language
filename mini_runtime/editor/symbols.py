@@ -258,6 +258,13 @@ class Symbols:
         if node.otherwise:
             self.block(node.otherwise, scope)
 
+    def visit_Match(self, node, scope):
+        self.visit(node.value, scope)
+        for case in node.cases:
+            # The name of a variant follows its tag and a bracket.
+            name = self.tokens[self.indices[key(case.token)] + 2] if case.name else None
+            self.block(case.body, scope, name)
+
     def visit_While(self, node, scope):
         self.visit(node.condition, scope)
         self.block(node.body, scope)

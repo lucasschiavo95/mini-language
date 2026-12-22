@@ -1,5 +1,14 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Adiciona `match`, para constantes e para as variantes de `Option` e `Result`, na VM e no
+  backend C. O verificador recusa um `match` que não trate todos os casos.
+- Adiciona `else if`.
+- Funções genéricas aceitam listas e dicionários literais, como em `f([1, 2])`.
+- O modo interativo mostra o valor de uma expressão.
+- Corrige os exemplos `recursos.mini` e `tipagem.mini`, que o verificador recusava.
+
 ## 2.8.0
 
 - Adiciona o operador `%`, o resto da divisão, para `int` e `float`, na VM e no backend C.

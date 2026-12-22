@@ -15,7 +15,7 @@ from mini_runtime.frontend.modules import link
 from mini_runtime.semantics.checker import diagnose
 from mini_runtime.semantics.typesystem import BUILTINS
 
-KEYWORDS = {"let", "const", "fn", "return", "if", "else", "while", "struct", "import", "try", "catch", "finally",
+KEYWORDS = {"let", "const", "fn", "return", "if", "else", "match", "while", "struct", "import", "try", "catch", "finally",
             "true", "false", "and", "or", "not", "print", "int", "float", "bool",
             "string", "list", "dict", "Option", "Result", "Task", "for", "in", "break", "continue",
             "extern", "from", "as", "json", "Frozen"}

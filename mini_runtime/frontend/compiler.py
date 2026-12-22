@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from mini_runtime.frontend.ast_nodes import Break, Extern, For, Function, Index, Member, NodeVisitor, Struct, Variable
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.lexer import tokenize
+from mini_runtime.frontend.matching import branches, subject
 from mini_runtime.frontend.parser import Parser
 from mini_runtime.frontend.source import MAX_SOURCE_BYTES, validate_tree
 from mini_runtime.runtime.operations import OPERATIONS
@@ -171,6 +172,24 @@ class Compiler(NodeVisitor):
         self.patch(branch)
         self.block(node.otherwise)
         self.patch(end)
+
+    def statement_Match(self, node):
+        self.emit("ENTER")
+        self.scope_depth += 1
+        self.statement_Assign(subject(node))
+        ends = []
+        for condition, body in branches(node):
+            branch = None
+            if condition is not None:
+                self.expression(condition)
+                branch = self.emit("JUMP_IF_FALSE", None)
+            self.block(body)
+            if branch is not None:
+                ends.append(self.emit("JUMP", None))
+                self.patch(branch)
+        self.patch(*ends)
+        self.scope_depth -= 1
+        self.emit("LEAVE")
 
     def statement_Try(self, node):
         parts = []

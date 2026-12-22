@@ -28,7 +28,28 @@ if total > 0 {
 ```
 
 Blocos criam escopos locais. `const` impede a reatribuição do vínculo.
-Há também `while`, `break`, `continue` e `return`.
+Há também `else if`, `while`, `break`, `continue` e `return`.
+
+`match` escolhe um bloco pelo valor. Ele aceita constantes `int`, `string` e
+`bool`, várias por caso, e as variantes de `Option` e `Result`.
+
+```mini
+fn tipo_de_dia(dia: int) -> string {
+    match dia {
+        0, 6 { return "descanso" }
+        else { return "trabalho" }
+    }
+}
+match parse_int("42") {
+    Ok(numero) { print(numero) }
+    Err(erro) { print(erro) }
+}
+```
+
+O nome entre parênteses guarda o valor da variante e só existe no bloco do
+caso. Todas as possibilidades devem ser tratadas: as duas variantes, `true` e
+`false`, ou um `else` no final. O verificador informa o caso que falta.
+`match` continua válido como nome de variável, função e campo.
 
 ## Funções e tipos genéricos
 

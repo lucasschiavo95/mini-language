@@ -1,5 +1,6 @@
 """Statement emission for the C backend."""
 from mini_runtime.frontend.ast_nodes import Break, Call
+from mini_runtime.frontend.matching import branches, subject
 from mini_runtime.native.types import box, ctype, member_field, unbox
 from mini_runtime.semantics.checker import Scope
 from mini_runtime.semantics.typesystem import frozen_element, split_type
@@ -71,6 +72,19 @@ class NativeStatements:
             self.nested(node.body, scope, symbols)
         with self.braces():
             self.nested(node.otherwise, scope, symbols)
+
+    def emit_Match(self, node, scope, symbols):
+        inner, symbols = Scope(scope), symbols.copy()
+        end = self.unique("match_end")
+        with self.braces("{"):
+            self.statements([subject(node)], inner, symbols)
+            for condition, body in branches(node):
+                test = "{" if condition is None else f"if ({self.expr(condition, inner, symbols)}) {{"
+                with self.braces(test):
+                    self.nested(body, inner, symbols)
+                    if condition is not None:
+                        self.line(f"goto {end};")
+        self.line(f"{end}: ;")
 
     def emit_Try(self, node, scope, symbols):
         """Emit phases 0 (body), 1 (handler), 2 (completed) and 3 (failed)."""

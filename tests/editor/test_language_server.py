@@ -130,6 +130,15 @@ print(value)
         self.assertIn(b"publishDiagnostics", result.stdout)
         self.assertIn(b"esperado int", result.stdout)
 
+    def test_match_names_belong_to_their_case(self):
+        source = 'let n = 1\nmatch parse_int("2") {\n    Ok(n) { print(n) }\n    Err(e) { print(n) }\n}\nprint(n)\n'
+        symbols = Symbols(source)
+        lines = {position: [(token.line, token.col) for token in symbols.at(position).uses]
+                 for position in ((1, 5), (3, 8))}
+        self.assertEqual(lines, {(1, 5): [(1, 5), (4, 20), (6, 7)], (3, 8): [(3, 8), (3, 19)]})
+        self.assertIn("e", symbols.visible((4, 20)))
+        self.assertNotIn("e", symbols.visible((3, 19)))
+
     def test_malformed_request_does_not_end_the_session(self):
         requests = [{"id": 1, "method": "textDocument/didOpen", "params": {"textDocument": 3}},
                     {"id": 2, "method": "initialize"}]

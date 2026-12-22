@@ -50,6 +50,16 @@ try { print(1 / 0) } catch e { print("zero") }
             with self.subTest(source=source), self.assertRaises(ValueError):
                 check(parse_source(source))
 
+    def test_generic_function_takes_literals(self):
+        source = """
+fn first[T](xs: list[T], other: T) -> T { return xs[0] }
+fn size[T](d: dict[string, T]) -> int { return len(d) }
+print(first([4, 5], 0)); print(first(["a"], "b")); print(size({"a": 1}))
+"""
+        self.assertEqual(output(prepare(source, ".", typed=True)), ["4", "a", "1"])
+        with self.assertRaisesRegex(ValueError, "esperado int, recebido string"):
+            check(parse_source('fn f[T](x: T, xs: list[T]) -> T { return x }; print(f(1, ["a"]))'))
+
     def test_remainder_follows_the_divisor(self):
         cases = {"-7 % 3": "2", "7 % -3": "-2", "-7 % -3": "-1", "2 + 7 * 5 % 4": "5", "-7.5 % 2.0": "0.5",
                  "-9223372036854775808 % -1": "0", "(0 - 1) % 5": "4"}

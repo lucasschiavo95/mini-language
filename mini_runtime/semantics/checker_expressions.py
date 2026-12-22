@@ -5,7 +5,7 @@ from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_scope import suggestion
 from mini_runtime.semantics.typesystem import (
     BUILTINS, bind_type, compatible, complete_bindings, element_type, frozen_element, generic, is_list,
-    list_type, split_type, substitute, value_type,
+    list_type, split_type, substitute, type_variables, value_type,
 )
 
 NUMBERS = ("int", "float")
@@ -131,7 +131,9 @@ class ExpressionChecks:
             self.error(node, f"quantidade incorreta de argumentos em {node.name}")
         bindings = {}
         for arg, (_, expected) in zip(self.ordered(node, fn.params), fn.params):
-            actual = self.contextual(arg, scope, expected)
+            # An annotation with undetermined type parameters says nothing about a literal.
+            known = all("?" not in bindings.get(name, "?") for name in type_variables(expected, fn.type_params))
+            actual = self.contextual(arg, scope, substitute(expected, bindings) if known else None)
             if not bind_type(actual, expected, fn.type_params, bindings):
                 self.error(arg, f"esperado {substitute(expected, bindings)}, recebido {actual}")
         return substitute(fn.result_type, complete_bindings(fn.type_params, bindings))

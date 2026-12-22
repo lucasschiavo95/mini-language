@@ -6,6 +6,9 @@ from functools import lru_cache
 from mini_runtime.runtime.frozen import Frozen, thaw
 from mini_runtime.runtime.tasks import Task
 
+# How many types each generic type takes.
+TYPE_ARITIES = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
+
 PRIMITIVES = {"int": int, "float": float, "bool": bool, "string": str}
 PRIMITIVE_NAMES = {kind: name for name, kind in PRIMITIVES.items()}
 
@@ -187,6 +190,13 @@ def substitute(name, bindings):
         return bindings[name]
     base, args = split_type(name)
     return generic(base, *(substitute(a, bindings) for a in args)) if args else name
+
+
+def type_variables(name, variables):
+    """Return the type parameters that a type mentions."""
+    if name in variables:
+        return {name}
+    return {found for arg in split_type(name)[1] for found in type_variables(arg, variables)}
 
 
 def bind_type(actual, expected, variables, bindings):

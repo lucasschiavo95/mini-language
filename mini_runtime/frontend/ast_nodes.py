@@ -99,6 +99,22 @@ class If:
 
 
 @dataclass
+class Case:
+    """One alternative of a match: a variant, some constants or else."""
+    tag: str | None
+    values: list
+    name: str | None
+    body: list
+
+
+@dataclass
+class Match:
+    value: object
+    cases: list
+    family: str | None = None
+
+
+@dataclass
 class While:
     condition: object
     body: list

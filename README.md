@@ -19,16 +19,17 @@ fn somar_vendas(caminho: string) -> Result[int, string] {
     return Ok(total)
 }
 
-let resultado = somar_vendas("vendas.csv")
-if is_ok(resultado) {
-    print(unwrap(resultado))
-} else {
-    eprint(unwrap_err(resultado))
-    exit(1)
+match somar_vendas("vendas.csv") {
+    Ok(total) { print(total) }
+    Err(erro) {
+        eprint(erro)
+        exit(1)
+    }
 }
 ```
 
-O operador `?` devolve o erro a quem chamou a função.
+O operador `?` devolve o erro a quem chamou a função. O `match` só é aceito
+quando trata todos os casos.
 
 ## Instalação
 

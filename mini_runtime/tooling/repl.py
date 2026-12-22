@@ -2,7 +2,7 @@
 from copy import deepcopy
 from pathlib import Path
 
-from mini_runtime.frontend.ast_nodes import Extern, Function, Import, Struct
+from mini_runtime.frontend.ast_nodes import Call, ExpressionStatement, Extern, Function, Import, Print, Struct
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.diagnostics import describe
 from mini_runtime.frontend.lexer import tokenize
@@ -13,6 +13,17 @@ from mini_runtime.runtime.vm import execute
 from mini_runtime.semantics.checker import check
 
 DECLARATIONS = (Function, Extern, Struct)
+# These only confirm that they ran.
+ACTIONS = {"append", "assert", "eprint", "log_info", "log_warn", "log_error", "write_text"}
+
+
+def shown(nodes):
+    """Print the value of an entry that ends in an expression."""
+    last = nodes[-1] if nodes else None
+    if isinstance(last, ExpressionStatement) and not (isinstance(last.value, Call) and last.value.name in ACTIONS):
+        nodes[-1] = Print(last.value)
+        nodes[-1].token = last.token
+    return nodes
 
 
 class Session:
@@ -28,7 +39,7 @@ class Session:
 
     def run(self, source):
         """Run an entry and keep its effects only if it succeeds."""
-        current = parse_source(source)
+        current = shown(parse_source(source))
         count = sum(not isinstance(node, (*DECLARATIONS, Import)) for node in current)
         # Each entry keeps its own line numbers; the name tells apart errors in earlier entries.
         earlier = [node for number, entry in enumerate(self.entries, 1)

@@ -17,7 +17,9 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 TOKENS = re.compile(r"\w+|\s+|[^\w\s]")
 ALPHABET = 'let fn return if while []{}():,+-*/=!<>."0123xyz_\n'
 STATEMENTS = ("import m", "return 1", "break", "continue", "struct Q { a: list }", "let q: dict[int] = 1",
-              "fn g(a: int) -> int { return a }", 'extern fn h(x: int) -> int from "x"', "try { } catch e { }")
+              "fn g(a: int) -> int { return a }", 'extern fn h(x: int) -> int from "x"', "try { } catch e { }",
+              "match 1 { 1, 2 { } else { } }", "match Some(1) { Some(v) { print(v) } Nothing { } }",
+              "match q { Ok(v) { return v } Err(e) { } }", "if true { } else if false { }")
 
 
 def changed_program(rng, programs, words):
