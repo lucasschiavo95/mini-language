@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.12.0
 
 - Módulos podem declarar `struct` e `enum`, usados como `geometria.Ponto(1, 2)`,
   `geometria.Forma.Vazia` e `list[geometria.Ponto]`.
