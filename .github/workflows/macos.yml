@@ -1,16 +1,18 @@
 name: Mini macOS
 # GitHub has few macOS runners and may keep a job waiting for a long time, so
 # this check uses a single runner and does not hold back the CI or a release.
+# A newer push waits for the current run instead of canceling it, and replaces
+# only a run that has not started. A version bump alone does not start one.
 on:
   push:
     branches: [main]
-    paths: ["mini_runtime/**", "tests/**", "tools/**", ".github/workflows/macos.yml"]
+    paths: ["mini_runtime/**", "!mini_runtime/__init__.py", "tests/**", "tools/**", ".github/workflows/macos.yml"]
   pull_request:
     paths: [".github/workflows/macos.yml"]
   workflow_dispatch:
 concurrency:
   group: mini-macos-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
