@@ -14,6 +14,8 @@ from mini_runtime.tooling.runner import prepare
 
 CASES = {
     "arithmetic": "print(2 + 3 * 4); print(5 / 2); print(-3)",
+    "remainder": "print(-7 % 3); print(7 % -3); print(-7.5 % 2.0); print(-6.0 % 3.0); print(6.0 % -3.0); "
+                 "print(-9223372036854775808 % -1); print(-9223372036854775808 % 9223372036854775807)",
     "short_circuit": "print(false and (1 / 0 > 0.0)); print(true or (1 / 0 > 0.0))",
     "unicode": 'let s = "Olá😀"; print(len(s)); print(s[-1])',
     "collections": 'let d = {"a": [1, 2], "b": [3]}; print(d == {"b": [3], "a": [1, 2]})',

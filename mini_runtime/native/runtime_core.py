@@ -181,6 +181,19 @@ static int64_t mul_i(int64_t a, int64_t b) {
         fail("integer overflow");
     return a * b;
 }
+/* The sign of a remainder follows the divisor, as in the VM. */
+static int64_t mod_i(int64_t a, int64_t b) {
+    if (b == 0) fail("division by zero");
+    if (b == -1) return 0; /* INT64_MIN % -1 overflows in C. */
+    int64_t rest = a % b;
+    return rest != 0 && (rest < 0) != (b < 0) ? rest + b : rest;
+}
+static double mod_f(double a, double b) {
+    if (b == 0) fail("division by zero");
+    double rest = fmod(a, b);
+    if (rest == 0) return copysign(0.0, b);
+    return (rest < 0) != (b < 0) ? rest + b : rest;
+}
 static double checked_f(double value) { if (!isfinite(value)) fail("non-finite float"); return value; }
 static double divide(double a, double b) { if (b == 0) fail("division by zero"); return checked_f(a / b); }
 """

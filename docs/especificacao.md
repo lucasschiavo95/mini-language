@@ -9,6 +9,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - `int` é assinado de 64 bits. Overflow gera erro em execução.
 - `float` é binário de 64 bits e deve ser finito. Divisão por zero gera erro.
 - Operações numéricas exigem operandos do mesmo tipo. A divisão retorna float.
+- `%` retorna o resto da divisão, com o tipo dos operandos e o sinal do divisor:
+  `-7 % 3` é `2` e `7 % -3` é `-2`. Divisor zero gera erro.
 - `const` impede reatribuição do vínculo. `freeze` cria uma cópia imutável
   profunda de listas e dicionários de valores primitivos. `thaw` cria uma cópia
   mutável independente.
@@ -54,7 +56,7 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto.
     separador    = quebra_de_linha | ";" ;
 ```
 
-Expressões incluem literais, nomes, chamadas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação, soma e subtração, multiplicação e divisão, negação e acesso por índice ou campo.
+Expressões incluem literais, nomes, chamadas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação, soma e subtração, multiplicação, divisão e resto, negação e acesso por índice ou campo.
 
 O operador postfixo `?` tem a mesma precedência de acesso por índice e
 campo. Ele extrai um `Ok` ou retorna um `Err` da função atual.
@@ -81,7 +83,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1, 2, 3 e 4 e grava na versão 4.
+O runtime lê bytecode nas versões 1 a 5 e grava na versão 5.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

@@ -9,7 +9,9 @@ Use `mini check arquivo.mini` para verificar um programa. A interface
 Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
 Strings usam aspas duplas e escapes JSON. Comentários começam com `#`.
 Comandos terminam em quebra de linha ou ponto e vírgula. Operadores lógicos
-usam curto-circuito. Consulte a [especificação](especificacao.md) para as
+usam curto-circuito. `/` divide e sempre retorna `float`; `%` retorna o resto,
+com o sinal do divisor, o que serve para testar múltiplos e percorrer listas
+em círculo. Consulte a [especificação](especificacao.md) para as
 regras numéricas e a gramática.
 
 ## Variáveis e controle de fluxo

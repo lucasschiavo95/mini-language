@@ -1,5 +1,11 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Adiciona o operador `%`, o resto da divisão, para `int` e `float`, na VM e no backend C.
+  O sinal acompanha o divisor: `-1 % 5` é `4`.
+- O bytecode passa à versão 5; arquivos das versões 1 a 4 continuam sendo lidos.
+
 ## 2.7.1
 
 - `import`, `struct` ou `extern` dentro de um bloco mostra um erro com posição, em vez de uma

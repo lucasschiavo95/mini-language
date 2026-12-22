@@ -30,6 +30,10 @@ def arithmetic(op, left, right):
         if right == 0:
             raise ValueError("divisão por zero")
         result = float(left) / float(right)
+    elif op == "MOD":
+        if right == 0:
+            raise ValueError("divisão por zero")
+        result = left % right  # The sign follows the divisor.
     else:
         raise ValueError(f"Operação numérica desconhecida: {op}")
     return check_number(result)

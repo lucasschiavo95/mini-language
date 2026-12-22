@@ -10,21 +10,23 @@ from mini_runtime.bytecode.format import load, save
 from mini_runtime.runtime.vm import execute
 from tests.support import compile_typed, output
 
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/bytecode"
+
 
 class CompatibilityTests(unittest.TestCase):
-    def test_real_mini_1_2_bytecode(self):
-        fixture = Path(__file__).resolve().parents[1] / "fixtures/bytecode/mini-1.2.0.mbc"
-        self.assertEqual(json.loads(fixture.read_text(encoding="utf-8"))["version"], 2)
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            execute(load(fixture))
-        self.assertEqual(output.getvalue().strip(), "42")
+    def test_bytecode_from_released_versions(self):
+        cases = {"mini-1.2.0": (2, ["42"]), "mini-2.7.1": (4, ["20.0", "fora do intervalo", "3"])}
+        for name, (version, expected) in cases.items():
+            with self.subTest(name=name):
+                fixture = FIXTURES / f"{name}.mbc"
+                self.assertEqual(json.loads(fixture.read_text(encoding="utf-8"))["version"], version)
+                self.assertEqual(output(load(fixture)), expected)
 
     def test_supported_bytecode_versions(self):
-        # Minimal synthetic files in the common subset of versions 1–3.
+        # Minimal synthetic files in the common subset of versions 1–4.
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.mbc"
-            for version in (1, 2, 3):
+            for version in (1, 2, 3, 4):
                 with self.subTest(version=version):
                     path.write_text(json.dumps({
                         "format": "Mini", "version": version,

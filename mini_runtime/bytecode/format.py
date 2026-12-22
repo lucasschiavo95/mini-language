@@ -10,7 +10,7 @@ from mini_runtime.frontend.lexer import Token
 from mini_runtime.semantics.typesystem import split_type
 
 
-VERSION = 4
+VERSION = 5  # Version 5 adds MOD.
 MAX_BYTES = 16_000_000
 TYPE_ARITIES = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
@@ -68,7 +68,7 @@ def labels(value):
 OPERANDS = {
     **{op: ((), "") for op in (
         "PROPAGATE", "ENTER", "LEAVE", "INDEX", "RETURN", "NEG", "NOT", "CHECK_BOOL", "ADD", "SUB", "MUL", "DIV",
-        "EQ", "NE", "LT", "LE", "GT", "GE", "PRINT", "POP", "ITER_INIT", "ITER_END")},
+        "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "PRINT", "POP", "ITER_INIT", "ITER_END")},
     "PUSH": ((constant,), "Constante inválida"),
     "LOAD": ((text,), "Variável inválida"),
     **{op: ((text, valid_type), "Variável inválida") for op in ("DECLARE", "CONST", "STORE")},
@@ -164,7 +164,7 @@ def load(path):
         if len(raw) > MAX_BYTES:
             raise ValueError("Bytecode excede o limite de 16 MB")
         data = json.loads(raw.decode("utf-8-sig"))
-        if data["format"] != "Mini" or type(data["version"]) is not int or data["version"] not in (1, 2, 3, VERSION):
+        if data["format"] != "Mini" or type(data["version"]) is not int or data["version"] not in range(1, VERSION + 1):
             raise ValueError("Formato ou versão de bytecode incompatível")
         return verify(decode(data["code"]))
     except (KeyError, TypeError, IndexError, RecursionError) as error:

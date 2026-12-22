@@ -41,7 +41,7 @@ class ExpressionParser:
         return self.binary(self.product, ("+", "-"))
 
     def product(self):
-        return self.binary(self.factor, ("*", "/"))
+        return self.binary(self.factor, ("*", "/", "%"))
 
     def factor(self):
         token = self.current

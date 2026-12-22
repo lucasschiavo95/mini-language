@@ -11,6 +11,8 @@ CASES = [
     ('const n = 4; n = 5', None, "constante"),
     ('print(1 + 2.0)', None, "conversão explícita"),
     ('try { print(9223372036854775807 + 1) } catch e { print("overflow") }', ["overflow"], None),
+    ('print(-7 % 3); print(7 % -3); print(-7.5 % 2.0)', ["2", "-2", "0.5"], None),
+    ('print(1 % 0)', None, "divisão por zero"),
     ('let xs = [1]; let f = freeze(xs); xs[0] = 2; print(f[0])', ["1"], None),
     ('let f = freeze([1]); f[0] = 2', None, "atribuição por índice"),
     ('print(unwrap(to_int("42")))', ["42"], None),
