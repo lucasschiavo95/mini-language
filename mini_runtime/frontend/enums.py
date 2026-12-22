@@ -40,7 +40,9 @@ def bound_names(node):
         return [name for name, _ in node.params]
     if isinstance(node, Case):
         return node.names
-    return [node.name] if isinstance(node, (For, Try)) else []
+    if isinstance(node, For):
+        return [node.name, node.value_name]
+    return [node.name] if isinstance(node, Try) else []
 
 
 def refuse_hidden(nodes, names, label="enum"):

@@ -91,6 +91,15 @@ def remove(kind, types, args):
     return unbox(kind, f"dict_remove({args[0]}, {box(inner[0], args[1])})")
 
 
+def insert(kind, types, args):
+    item_type = split_type(types[0])[1][0]
+    return f"list_insert({args[0]}, {args[1]}, {box(item_type, args[2])})"
+
+
+def round_number(kind, types, args):
+    return f"round_places({args[0]}, {args[1]})" if len(args) == 2 else f"whole(nearbyint({args[0]}))"
+
+
 BUILTIN_CALLS = {
     **{name: variant(name) for name in VARIANT_TAGS},
     "is_some": lambda kind, types, args: f"({args[0]}->tag == 1)",
@@ -109,6 +118,13 @@ BUILTIN_CALLS = {
     "sort": sort,
     "slice": take_slice,
     "remove": remove,
+    "insert": insert,
+    "reverse": lambda kind, types, args: f"{'text' if kind == 'string' else 'list'}_reverse({args[0]})",
+    "values": helper("dict_value_list"),
+    "round": round_number,
+    "floor": lambda kind, types, args: f"whole(floor({args[0]}))",
+    "ceil": lambda kind, types, args: f"whole(ceil({args[0]}))",
+    "as_float": lambda kind, types, args: f"((double){args[0]})",
     "replace": helper("text_replace"),
     "min": lambda kind, types, args: f"({args[1]} < {args[0]} ? {args[1]} : {args[0]})",
     "max": lambda kind, types, args: f"({args[1]} > {args[0]} ? {args[1]} : {args[0]})",

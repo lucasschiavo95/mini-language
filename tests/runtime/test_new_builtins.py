@@ -1,4 +1,4 @@
-"""fail, sort, slice, remove, replace, min, max and range with a step."""
+"""Built-ins that arrived after version 2.9 and range with a step."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -51,6 +51,38 @@ print(remove(d, "a")); print(d)
         self.assert_fails({'replace("a", "", "b")': "exige um texto", "min(1, 2.0)": "mesmo tipo"})
         with self.assertRaisesRegex(ValueError, "tamanho de string"):
             output(compile_typed('print(replace("aaaa", "a", "bbbb"))'), limits=Limits(max_string_length=8))
+
+    def test_insert_find_reverse_and_values(self):
+        source = """
+let xs = [2, 3]
+insert(xs, 0, 1); insert(xs, len(xs), 9); insert(xs, -1, 8); print(xs)
+print(reverse(xs)); print(reverse("ação")); print(find(xs, 8)); print(find(xs, 7)); print(find("ação", "ão")); print(find("a", ""))
+print(values({"a": 1, "b": 2})); print(find([], 1)); print(find([[1], [2]], [2]))
+"""
+        expected = ["[1, 2, 3, 8, 9]", "[9, 8, 3, 2, 1]", "oãça", "Some(3)", "Nothing", "Some(2)", "Some(0)",
+                    "[1, 2]", "Nothing", "Some(1)"]
+        self.assertEqual(run_typed(source), expected)
+        self.assertEqual(run(source), expected)
+        self.assert_fails({
+            "insert([1], 5, 2)": "posição 5 fora da lista de tamanho 1", "insert([1], -2, 2)": "posição -2 fora",
+            'insert([1], 0, "a")': "elemento compatível", 'find([1], "a")': "exige lista e elemento",
+            "reverse(1)": "exige lista ou string", "values([1])": "exige dicionário"})
+        self.assert_fails({"insert([1], true, 2)": "insert exige", 'find("a", 1)': "duas strings", "reverse(1)": "exige lista",
+                           "values([1])": "exige dicionário"}, run)
+        cyclic = "struct N { all: list[N] }; let n = N([]); try { insert(n.all, 0, n) } catch e { print(len(n.all)) }"
+        self.assertEqual(run_typed(cyclic), ["0"])
+        with self.assertRaisesRegex(ValueError, "tamanho de coleção"):
+            output(compile_typed("let xs = [1, 2]; insert(xs, 0, 3)"), limits=Limits(max_collection_items=2))
+
+    def test_rounding(self):
+        self.assertEqual(
+            run_typed("print(round(2.5)); print(round(3.5)); print(round(-2.6)); print(floor(-2.1)); print(ceil(2.1)); "
+                      "print(round(3.14159, 2)); print(round(1234.5, 0)); print(as_float(7) / 2.0)"),
+            ["2", "4", "-3", "-3", "3", "3.14", "1234.0", "3.5"])
+        self.assert_fails({"round(1)": "round exige float", "floor(1)": "floor", "as_float(1.0)": "as_float",
+                           "round(1.0, 16)": "de 0 a 15 casas", "round(1.0, -1)": "de 0 a 15 casas", "floor(1.0e300)": "64 bits"})
+        self.assert_fails({"round(1)": "round exige float", "ceil(1)": "ceil exige float", "as_float(true)": "as_float exige int",
+                           "round()": "round exige float"}, run)
 
     def test_range_step(self):
         self.assertEqual(run_typed("print(range(0, 10, 4)); print(range(3, 0, -1)); print(range(0, 3, -1))"),

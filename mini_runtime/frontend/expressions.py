@@ -2,10 +2,10 @@
 import json
 
 from mini_runtime.frontend.ast_nodes import (
-    Binary, Call, DictLiteral, Index, Interpolation, ListLiteral, Literal, Member, Unary, Variable,
+    Binary, Call, DictLiteral, Index, Interpolation, ListLiteral, Literal, Member, Slice, Unary, Variable,
 )
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.runtime.numeric import INT_MIN
+from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 
 
 class ExpressionParser:
@@ -47,7 +47,7 @@ class ExpressionParser:
         return self.binary(self.product, ("+", "-"))
 
     def product(self):
-        return self.binary(self.factor, ("*", "/", "%"))
+        return self.binary(self.factor, ("*", "/", "//", "%"))
 
     def factor(self):
         token = self.current
@@ -59,9 +59,8 @@ class ExpressionParser:
         node = self.primary()
         while True:
             if self.accept("["):
-                index = self.expression()
+                node = self.mark(self.index_or_slice(node), token)
                 self.expect("]")
-                node = self.mark(Index(node, index), token)
             elif self.accept("."):
                 node = self.member(node, token)
             elif self.accept("?"):
@@ -69,6 +68,15 @@ class ExpressionParser:
             else:
                 break
         return node
+
+    def index_or_slice(self, value):
+        token = self.current
+        start = self.mark(Literal(0), token) if token.value == ":" else self.expression()
+        if not self.accept(":"):
+            return Index(value, start)
+        # Positions after the end of the value stand for its end.
+        end = self.mark(Literal(INT_MAX), self.current) if self.current.value == "]" else self.expression()
+        return Slice(value, start, end)
 
     def string_value(self):
         token = self.current

@@ -178,14 +178,14 @@ class Parser(ExpressionParser):
     def expression_statement(self):
         value = self.expression()
         operator = self.current.value
-        if operator not in ("=", "+=", "-=", "*=", "/=", "%="):
+        if operator not in ("=", "+=", "-=", "*=", "/=", "//=", "%="):
             return ExpressionStatement(value)
         # A plain assignment to a name was already parsed; here the name is between parentheses.
         if not isinstance(value, (Index, Member) if operator == "=" else (Variable, Index, Member)):
             self.error("atribuição exige variável, índice ou campo")
         self.advance()
         if operator != "=":
-            return Update(value, operator[0], self.expression())
+            return Update(value, operator[:-1], self.expression())
         return (SetIndex if isinstance(value, Index) else SetField)(value, self.expression())
 
     def extern_statement(self):
@@ -373,11 +373,15 @@ class Parser(ExpressionParser):
         return literal(self.factor(), token)
 
     def for_statement(self):
-        name = self.name()
+        name, value_name = self.name(), None
+        if self.accept(","):
+            token, value_name = self.current, self.name()
+            if value_name == name:
+                raise SourceError(f"nome repetido no for: {name}", token)
         self.expect("in")
         iterable = self.expression()
         self.separators()
-        return For(name, iterable, self.block())
+        return For(name, iterable, self.block(), value_name)
 
     def while_statement(self):
         condition = self.expression()

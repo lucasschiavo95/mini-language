@@ -1,5 +1,15 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- `for` com dois nomes, como em `for chave, valor in dicionario` e `for posicao, item in lista`.
+- `//` divide inteiros e arredonda para baixo; há também `//=`.
+- Fatias de listas e strings, como `lista[1:3]`, `lista[:2]` e `texto[-1:]`.
+- Novas funções `insert`, `reverse`, `find`, `values`, `round`, `floor`, `ceil` e `as_float`.
+  Programas que já declaram funções com esses nomes continuam usando as deles.
+- O bytecode passa para a versão 9 e lê as anteriores.
+- Corrige um erro interno do editor em parâmetros com valor padrão e sem tipo.
+
 ## 2.14.0
 
 - Campos de estruturas podem ter valor padrão, como em `struct Conta { saldo: int = 0 }`.

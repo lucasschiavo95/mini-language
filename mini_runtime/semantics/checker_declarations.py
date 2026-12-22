@@ -63,6 +63,8 @@ class DeclarationChecks:
         self.defaults[node.name] = {name for name, _ in getattr(node, "defaults", ())}
 
     def check_default(self, value, expected):
+        if expected is None:
+            return  # The missing type was already reported.
         self.require(value, self.contextual(value, Scope(), expected), expected)
 
     def check(self, nodes):

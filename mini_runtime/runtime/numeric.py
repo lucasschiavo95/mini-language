@@ -34,6 +34,12 @@ def arithmetic(op, left, right):
         if right == 0:
             raise ValueError("divisão por zero")
         result = left % right  # The sign follows the divisor.
+    elif op == "IDIV":
+        if type(left) is not int:
+            raise ValueError("// exige int; use floor(a / b) para float")
+        if right == 0:
+            raise ValueError("divisão por zero")
+        result = left // right
     else:
         raise ValueError(f"Operação numérica desconhecida: {op}")
     return check_number(result)

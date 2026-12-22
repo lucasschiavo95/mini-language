@@ -1,7 +1,7 @@
 """Dispatch Mini calls while preserving the VM's shared execution state."""
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.runtime.builtin_runtime import builtin_call
-from mini_runtime.runtime.collections_ops import append
+from mini_runtime.runtime.collections_ops import append, insert
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.environment import Environment, check_type
 from mini_runtime.semantics.typesystem import BUILTINS, Record, bind_type, complete_bindings, substitute, value_type
@@ -40,6 +40,11 @@ class CallDispatcher:
             return self.call_external(name, values)
         if name in self.structures:
             return self.create_record(name, values)
+        if name == "insert":
+            if len(values) != 3 or type(values[0]) is not list or type(values[1]) is not int:
+                raise ValueError("insert exige lista, posição e elemento")
+            insert(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
+            return True
         if name in BUILTINS:
             result = builtin_call(name, values, self.context)
             self.budget.check_value(result)

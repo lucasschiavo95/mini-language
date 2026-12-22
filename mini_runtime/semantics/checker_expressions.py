@@ -84,6 +84,14 @@ class ExpressionChecks:
             self.error(node, "índice exige string, lista ou dicionário")
         return frozen_element(args[-1]) if frozen else args[-1]
 
+    def type_of_Slice(self, node, scope):
+        value = self.expression(node.value, scope)
+        if value != "string" and not is_list(value):
+            self.error(node, f"fatia exige lista ou string, recebido {value}")
+        for position in (node.start, node.end):
+            self.require(position, self.expression(position, scope), "int")
+        return value
+
     def type_of_Unary(self, node, scope):
         value = self.expression(node.operand, scope)
         if node.op == "?":
@@ -122,6 +130,8 @@ class ExpressionChecks:
             self.error(node, f"{node.op} não aceita {left} e {right}{hint}")
         if node.op in ("<", "<=", ">", ">="):
             return "bool"
+        if node.op == "//" and left != "int":
+            self.error(node, "// exige int; use floor(a / b) para float")
         return "float" if node.op == "/" else left
 
     def membership(self, node, item, container):

@@ -28,6 +28,21 @@ def append(environments, values, item, max_items):
         raise
 
 
+def insert(environments, values, position, item, max_items):
+    if len(values) >= max_items:
+        raise ValueError(LIMIT_MESSAGE)
+    if not -len(values) <= position <= len(values):
+        raise ValueError(f"insert: posição {position} fora da lista de tamanho {len(values)}")
+    if position < 0:
+        position += len(values)
+    values.insert(position, item)
+    try:
+        validate_update(environments, values, item)
+    except (ValueError, RecursionError):
+        del values[position]
+        raise
+
+
 def set_item(environments, values, position, item):
     if type(position) is not int:
         raise ValueError("Índice de lista exige int")
@@ -134,7 +149,39 @@ def index(args, stack, environments, max_items):
     stack.append(value[position])
 
 
+def take_slice(args, stack, environments, max_items):
+    value, start, end = take(stack, 3)
+    if type(value) not in (list, str) or type(start) is not int or type(end) is not int:
+        raise ValueError("fatia exige lista ou string e posições inteiras")
+    stack.append(value[start:end])
+
+
+class Pairs:
+    """Iterate over the keys or positions of a value and keep the item of the current one."""
+
+    def __init__(self, value):
+        if isinstance(value, Frozen):
+            pairs = value.items if value.kind == "dict" else enumerate(value.items)
+        else:
+            pairs = value.items() if type(value) is dict else enumerate(value)
+        self.pairs = iter(list(pairs))
+        self.current = None
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        self.current = next(self.pairs)
+        return self.current[0]
+
+
+def current_item(iterator):
+    if type(iterator) is not Pairs or iterator.current is None:
+        raise ValueError("Iterador sem par")
+    return iterator.current[1]
+
+
 COLLECTION_OPS = {
     "SET_INDEX": set_index, "FIELD": field, "SET_FIELD": set_field, "IS_VARIANT": is_variant, "VARIANT_FIELD": variant_field,
-    "DICT": build_dict, "LIST": build_list, "INDEX": index,
+    "DICT": build_dict, "LIST": build_list, "INDEX": index, "SLICE": take_slice,
 }

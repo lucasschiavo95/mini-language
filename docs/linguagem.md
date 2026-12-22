@@ -10,8 +10,8 @@ Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
 Strings usam aspas duplas e escapes JSON. Comentários começam com `#`.
 Números aceitam `1_000_000` e `1.5e3`.
 Comandos terminam em quebra de linha ou ponto e vírgula. Operadores lógicos
-usam curto-circuito. `/` divide e sempre retorna `float`; `%` retorna o resto,
-com o sinal do divisor, o que serve para testar múltiplos e percorrer listas
+usam curto-circuito. `/` divide e sempre retorna `float`; `//` divide inteiros e
+arredonda para baixo; `%` retorna o resto, com o sinal do divisor, o que serve para testar múltiplos e percorrer listas
 em círculo. Consulte a [especificação](especificacao.md) para as
 regras numéricas e a gramática.
 
@@ -43,8 +43,21 @@ if total > 0 {
 ```
 
 Blocos criam escopos locais. `const` impede a reatribuição do vínculo.
-`+=`, `-=`, `*=`, `/=` e `%=` alteram variáveis, índices e campos.
+`+=`, `-=`, `*=`, `/=`, `//=` e `%=` alteram variáveis, índices e campos.
 Há também `else if`, `while`, `break`, `continue` e `return`.
+
+Um `for` com dois nomes percorre as chaves e os valores de um dicionário, ou as
+posições e os elementos de uma lista ou string.
+
+```mini
+let precos = {"café": 12, "chá": 8}
+for produto, preco in precos {
+    print($"{produto} custa {preco}")
+}
+for posicao, nome in ["Ana", "Bia"] {
+    print($"{posicao + 1}. {nome}")
+}
+```
 
 `match` escolhe um bloco pelo valor. Ele aceita constantes `int`, `string` e
 `bool`, várias por caso, e as variantes de `Option`, `Result` e `enum`.
@@ -192,9 +205,24 @@ mutável independente.
 | Função | Resultado |
 | --- | --- |
 | `sort(lista)` | Nova lista em ordem crescente, para `int`, `float` e `string` |
-| `slice(valor, inicio, fim)` | Parte de uma lista ou string; o fim é opcional e posições negativas contam do final |
+| `slice(valor, inicio, fim)` | O mesmo que `valor[inicio:fim]`; o fim é opcional |
+| `insert(lista, posicao, elemento)` | Coloca o elemento antes da posição; `len(lista)` coloca no final |
+| `reverse(valor)` | Nova lista ou string na ordem inversa |
+| `find(lista, elemento)` ou `find(texto, trecho)` | `Option[int]` com a primeira posição |
+| `values(dicionario)` | Lista com os valores |
 | `remove(lista, indice)` ou `remove(dicionario, chave)` | Retira e retorna o valor |
 | `range(inicio, fim, passo)` | Lista de inteiros; início e passo são opcionais |
+
+`valor[inicio:fim]` copia uma parte de uma lista ou string. O início e o fim são
+opcionais, posições negativas contam do final e as que passam do tamanho são
+ajustadas.
+
+```mini
+let notas = [7, 9, 4, 10]
+print(notas[1:3])
+print(notas[-2:])
+print("Mini"[:1])
+```
 
 ```mini
 let resultado: Result[int, string] = parse_int("42")
@@ -215,6 +243,10 @@ O bloco `finally` também executa em saídas por `return`, `break` e
 
 `to_int`, `to_float` e `to_string` retornam `Result`.
 Conversões numéricas rejeitam booleanos e valores não finitos.
+`as_float(inteiro)` converte `int` para `float` sem `Result`. No sentido contrário,
+`floor` arredonda para baixo, `ceil` para cima e `round` para o inteiro mais próximo.
+`round(valor, casas)` mantém de 0 a 15 casas e retorna `float`. No meio exato, `round`
+escolhe o par: `round(2.5)` é `2` e `round(3.5)` é `4`.
 `len`, `keys`, `upper`, `lower`, `trim`, `sqrt`, `abs`, `min` e `max` oferecem
 operações básicas. `json_parse` retorna `Result`, enquanto `json_get`,
 `json_as_string` e `json_as_int` retornam `Option`.
@@ -262,5 +294,6 @@ como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
 ## Nomes das funções da linguagem
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
-A exceção são as que chegaram depois da versão 2.9: `fail`, `max`, `min`,
-`remove`, `replace`, `slice` e `sort`. Se o programa declarar uma delas, vale a dele.
+A exceção são as que chegaram depois da versão 2.9: `as_float`, `ceil`, `fail`, `find`,
+`floor`, `insert`, `max`, `min`, `remove`, `replace`, `reverse`, `round`, `slice`, `sort`
+e `values`. Se o programa declarar uma delas, vale a dele.

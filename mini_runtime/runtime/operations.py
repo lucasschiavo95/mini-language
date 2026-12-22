@@ -6,15 +6,16 @@ from mini_runtime.runtime.frozen import Frozen
 
 BINARY = {
     "ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "DIV": operator.truediv, "MOD": operator.mod,
+    "IDIV": operator.floordiv,
     "EQ": operator.eq, "NE": operator.ne, "LT": operator.lt, "LE": operator.le,
     "GT": operator.gt, "GE": operator.ge, "IN": lambda item, container: contains(container, item),
 }
 OPERATIONS = {
-    "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "%": "MOD",
+    "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "%": "MOD", "//": "IDIV",
     "==": "EQ", "!=": "NE", "<": "LT", "<=": "LE", ">": "GT", ">=": "GE",
     "in": "IN",
 }
-ARITHMETIC = {"ADD", "SUB", "MUL", "DIV", "MOD"}
+ARITHMETIC = {"ADD", "SUB", "MUL", "DIV", "MOD", "IDIV"}
 TEXT = {"ADD", "LT", "LE", "GT", "GE"}
 NUMERIC = (int, float)
 OPERATOR_OPS = {*BINARY, "NEG", "NOT", "CHECK_BOOL"}

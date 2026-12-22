@@ -37,7 +37,8 @@ TASK_ACTIONS = {"join_task", "cancel_task"}
 TASK_STARTERS = {"spawn", "parallel_map"}
 BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS}
 # Added after programs could already use these names. A declaration in the program replaces them.
-REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replace"}
+REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replace",
+                        "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float"}
 RESERVED_BUILTINS = BUILTINS - REPLACEABLE_BUILTINS
 # Calls that never come back to the next statement.
 ENDING_BUILTINS = {"fail", "exit"}

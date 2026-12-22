@@ -1,7 +1,7 @@
 """Collection built-ins."""
-from mini_runtime.semantics.type_algebra import compatible, element_type, is_list, split_type
+from mini_runtime.semantics.type_algebra import Variant, compatible, element_type, is_list, list_type, split_type
 
-NAMES = {"range", "append", "sort", "slice", "remove"}
+NAMES = {"range", "append", "sort", "slice", "remove", "insert", "reverse", "find", "values"}
 SORTABLE = (int, float, str)
 
 
@@ -41,7 +41,34 @@ def remove_type(types):
     return args[-1]
 
 
-RULES = {"range": range_type, "append": append_type, "sort": sort_type, "slice": slice_type, "remove": remove_type}
+def insert_type(types):
+    if len(types) != 3 or not is_list(types[0]) or types[1] != "int" or not compatible(types[2], element_type(types[0])):
+        raise ValueError("insert exige lista, posição e elemento compatível")
+    return "bool"
+
+
+def reverse_type(types):
+    if len(types) != 1 or not (types[0] == "string" or is_list(types[0])):
+        raise ValueError("reverse exige lista ou string")
+    return types[0]
+
+
+def find_type(types):
+    if len(types) != 2 or not (types == ["string", "string"] or is_list(types[0]) and (
+            compatible(types[1], element_type(types[0])) or compatible(element_type(types[0]), types[1]))):
+        raise ValueError("find exige lista e elemento compatível, ou duas strings")
+    return "Option[int]"
+
+
+def values_type(types):
+    base, args = split_type(types[0]) if len(types) == 1 else ("", ())
+    if base != "dict":
+        raise ValueError("values exige dicionário")
+    return list_type(args[1])
+
+
+RULES = {"range": range_type, "append": append_type, "sort": sort_type, "slice": slice_type, "remove": remove_type,
+         "insert": insert_type, "reverse": reverse_type, "find": find_type, "values": values_type}
 
 
 def call(name, values, budget=None):
@@ -94,4 +121,29 @@ def remove(values, budget):
     return container.pop(key)
 
 
-ACTIONS = {"range": make_range, "sort": sort, "slice": take_slice, "remove": remove}
+def reverse(values, budget):
+    if len(values) != 1 or type(values[0]) not in (list, str):
+        raise ValueError("reverse exige lista ou string")
+    return values[0][::-1]
+
+
+def find(values, budget):
+    """Return the first position of an element or piece of text, comparing like the operator in."""
+    if len(values) != 2 or type(values[0]) not in (list, str) or type(values[0]) is str and type(values[1]) is not str:
+        raise ValueError("find exige lista e elemento, ou duas strings")
+    container, item = values
+    if type(container) is str:
+        position = container.find(item)
+    else:
+        position = next((i for i, value in enumerate(container) if type(value) is type(item) and value == item), -1)
+    return Variant("Nothing", None) if position < 0 else Variant("Some", position)
+
+
+def dictionary_values(values, budget):
+    if len(values) != 1 or type(values[0]) is not dict:
+        raise ValueError("values exige dicionário")
+    return list(values[0].values())
+
+
+ACTIONS = {"range": make_range, "sort": sort, "slice": take_slice, "remove": remove,
+           "reverse": reverse, "find": find, "values": dictionary_values}

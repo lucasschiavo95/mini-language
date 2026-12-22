@@ -78,6 +78,31 @@ static const char *text_slice(const char *s, int64_t start, int64_t end) {
     for (int64_t i = start; i < end; ++i) last += utf8_width((unsigned char)*last);
     return text_piece(s, (size_t)(last - s));
 }
+static const char *text_reverse(const char *s) {
+    size_t length = strlen(s);
+    char *result = mini_alloc(length + 1), *out = result + length;
+    (((MiniAllocation *)result) - 1)->info.scan = false;
+    while (*s) {
+        size_t width = utf8_width((unsigned char)*s);
+        out -= width; memcpy(out, s, width); s += width;
+    }
+    return result;
+}
+static int64_t text_find(const char *s, const char *piece) {
+    const char *found = strstr(s, piece);
+    int64_t position = 0;
+    if (!found) return -1;
+    for (; s < found; s += utf8_width((unsigned char)*s)) ++position;
+    return position;
+}
+static double round_places(double value, int64_t places) {
+    char buffer[400];
+    if (places < 0 || places > 15) fail("round accepts from 0 to 15 places");
+    snprintf(buffer, sizeof(buffer), "%.*f", (int)places, value);
+    value = strtod(buffer, NULL);
+    if (!isfinite(value)) fail("non-finite float");
+    return value;
+}
 static const char *text_replace(const char *s, const char *old, const char *new_text) {
     size_t width = strlen(old), added = strlen(new_text), count = 0, length = strlen(s);
     if (!width) fail("empty search text");

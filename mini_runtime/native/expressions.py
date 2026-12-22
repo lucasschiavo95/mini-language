@@ -11,7 +11,7 @@ from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.typesystem import merge_types, split_type
 
 SCALARS = ("int", "float", "bool")
-INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i"}
+INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i", "//": "idiv_i"}
 
 
 class NativeExpressions:
@@ -127,6 +127,10 @@ class NativeExpressions:
             return self.temp(kind, unbox(kind, f"dict_get({value}, {box(types[0], index)})"))
         return self.temp(kind, unbox(kind, f"{value}->items[list_index({value}, {index})]"))
 
+    def expr_Slice(self, node, kind, scope, symbols):
+        args = [self.expr(part, scope, symbols) for part in (node.value, node.start, node.end)]
+        return self.temp(kind, BUILTIN_CALLS["slice"](kind, [kind, "int", "int"], args))
+
     def variant_tag(self, node, scope):
         """Return the position and the fields of the variant that a case selects."""
         variants = self.checker.enums[self.kind(node.value, scope)]
@@ -210,12 +214,24 @@ class NativeExpressions:
             return self.temp("bool", "false")
         if base == "dict":
             return self.temp("bool", f"(dict_find({container}, {box(types[0], item)}) != {container}->len)")
-        common = merge_types(item_kind, types[0]) if split_type(item_kind)[0] != "Frozen" else types[0]
-        found, index = self.temp("bool", "false"), self.unique("idx")
-        with self.braces(f"for (size_t {index} = 0; !{found} && {index} < {container}->len; ++{index}) {{"):
-            element = self.temp(types[0], unbox(types[0], f"{container}->items[{index}]"))
-            self.line(f"{found} = {self.equality.compare(common, element, item, 'NULL')};")
+        return self.temp("bool", f"({self.position(types[0], item_kind, container, item)} >= 0)")
+
+    def position(self, kind, item_kind, container, item):
+        """Emit a search in a list and return the C name of the position of the element, or -1."""
+        common = merge_types(item_kind, kind) if split_type(item_kind)[0] != "Frozen" else kind
+        found, index = self.temp("int", "-1"), self.unique("idx")
+        with self.braces(f"for (size_t {index} = 0; {found} < 0 && {index} < {container}->len; ++{index}) {{"):
+            element = self.temp(kind, unbox(kind, f"{container}->items[{index}]"))
+            self.line(f"if ({self.equality.compare(common, element, item, 'NULL')}) {found} = (int64_t){index};")
         return found
+
+    def find(self, kind, types, args):
+        if types[0] == "string":
+            position = f"text_find({', '.join(args)})"
+        else:
+            element = split_type(types[0])[1][0]
+            position = "-1" if element == "?" else self.position(element, types[1], *args)
+        return self.temp(kind, f"position_option({position})")
 
     def binary_expression(self, op, kind, operands, left, right):
         if op in ("==", "!="):
@@ -248,8 +264,10 @@ class NativeExpressions:
         if name in ("freeze", "thaw"):
             return self.temp(kind, self.clones.copy(
                 types[0] if name == "freeze" else split_type(types[0])[1][0], args[0]))
-        if name == "append":
-            self.refuse_cycle(types[0], *args)
+        if name == "find":
+            return self.find(kind, types, args)
+        if name in ("append", "insert"):
+            self.refuse_cycle(types[0], args[0], args[-1])
         if name not in BUILTIN_CALLS:
             raise ValueError(f"Função não suportada no backend C: {name}")
         return self.temp(kind, BUILTIN_CALLS[name](kind, types, args))

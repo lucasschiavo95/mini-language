@@ -11,8 +11,8 @@ from mini_runtime.semantics.typesystem import TYPE_ARITIES, split_type
 
 
 # 5 added MOD; 6 added IN, SET_FIELD and RETURN_NOTHING; 7 added ENUM, IS_VARIANT and VARIANT_FIELD;
-# 8 adds types with the name of a module, like module.Type.
-VERSION = 8
+# 8 added types with the name of a module, like module.Type; 9 adds IDIV, SLICE, ITER_PAIRS and ITER_VALUE.
+VERSION = 9
 MAX_BYTES = 16_000_000
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)?")
 C_TYPES = ("int", "float", "bool", "string")
@@ -75,7 +75,8 @@ def labels(value):
 OPERANDS = {
     **{op: ((), "") for op in (
         "PROPAGATE", "ENTER", "LEAVE", "INDEX", "RETURN", "NEG", "NOT", "CHECK_BOOL", "ADD", "SUB", "MUL", "DIV",
-        "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "RETURN_NOTHING", "PRINT", "POP", "ITER_INIT", "ITER_END")},
+        "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "RETURN_NOTHING", "PRINT", "POP", "ITER_INIT", "ITER_END",
+        "IDIV", "SLICE", "ITER_PAIRS", "ITER_VALUE")},
     "PUSH": ((constant,), "Constante inválida"),
     "LOAD": ((text,), "Variável inválida"),
     **{op: ((text, valid_type), "Variável inválida") for op in ("DECLARE", "CONST", "STORE")},

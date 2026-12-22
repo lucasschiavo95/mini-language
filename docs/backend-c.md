@@ -14,7 +14,8 @@ dicionários, estruturas, enums, funções genéricas especializadas, Option, Re
 argumentos nomeados e parte das funções externas primitivas.
 Comparações de coleções e estruturas tipadas e as funções de texto
 `starts_with`, `ends_with`, `split_text`, `join_text`, `replace` e `trim` são suportadas,
-assim como `sort`, `slice`, `remove`, `min`, `max` e `fail`.
+assim como `sort`, `slice`, `insert`, `remove`, `reverse`, `find`, `values`, `min`, `max`,
+`round`, `floor`, `ceil`, `as_float` e `fail`.
 O operador `?`, `result_context` e `error_info` também são suportados. Parte da
 automação da VM ainda exige a VM, assim como concorrência e algumas
 operações de biblioteca.

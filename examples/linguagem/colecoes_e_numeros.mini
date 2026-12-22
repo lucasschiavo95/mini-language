@@ -1,0 +1,20 @@
+let estoque = {"caneta": 12, "caderno": 5, "borracha": 0}
+for produto, quantidade in estoque {
+    if quantidade == 0 { print($"{produto} em falta") }
+}
+
+let fila = ["Ana", "Bia", "Caio", "Davi"]
+insert(fila, 1, "Eva")
+for posicao, nome in fila[:3] {
+    print($"{posicao + 1}. {nome}")
+}
+print(find(fila, "Caio"))
+print(reverse(fila))
+
+let itens = 17
+let caixas = itens // 5
+print($"{caixas} caixas e {itens % 5} soltos")
+
+let media = as_float(itens) / 1.5
+print(round(media, 2))
+print(round(media))
