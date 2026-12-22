@@ -77,7 +77,7 @@ atualizado. O isolamento depende do Docker e do kernel.
 Instale a dependência opcional com `python -m pip install ".[signatures]"`.
 Gere chaves Ed25519 em local seguro.
 
-    python -m mini_runtime.tooling.signatures privada.pem publica.pem
+    python -m mini_runtime.packages.signatures privada.pem publica.pem
 
 O comando imprime a impressão digital. Copie a chave pública confiável para
 o projeto e registre a impressão em `mini.trust.json`, por exemplo
