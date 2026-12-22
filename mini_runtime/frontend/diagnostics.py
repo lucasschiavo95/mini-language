@@ -49,12 +49,16 @@ def render(error, source=None):
     return f"{error}\n  {line}\n  {padding}{'^' * width}"
 
 
+def units(text):
+    """Return the length of a text in UTF-16 units, as the LSP counts it."""
+    return len(text.encode("utf-16-le")) // 2
+
+
 def lsp_range(source, token):
-    lines = source.splitlines()
+    lines = source.split("\n")
     line = max(0, token.line - 1)
     prefix = lines[line][:max(0, token.col - 1)] if line < len(lines) else ""
-    width = token.value if token.kind not in ("EOF", "NEWLINE") else ""
-    units = lambda text: len(text.encode("utf-16-le")) // 2
+    text = "" if token.kind in ("EOF", "NEWLINE") else token.value
     start = units(prefix)
     return {"start": {"line": line, "character": start},
-            "end": {"line": line, "character": start + max(1, units(width))}}
+            "end": {"line": line, "character": start + max(1, units(text))}}

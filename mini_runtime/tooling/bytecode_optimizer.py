@@ -3,19 +3,14 @@ from dataclasses import replace
 import math
 
 from mini_runtime.frontend.compiler import Code
-from mini_runtime.runtime.operations import BINARY, execute_operator
+from mini_runtime.runtime.operations import BINARY, execute_binary
+from mini_runtime.tooling.bytecode_verifier import jump_targets
+
+MAX_PASSES = 8
+UNUSED_PAIRS = (("PUSH", "POP"), ("ENTER", "LEAVE"))
 
 
-def _targets(instruction):
-    op, *args = instruction
-    if op in ("JUMP", "JUMP_IF_FALSE", "ITER_NEXT"):
-        return args[:1]
-    if op == "LOOP_DISPATCH":
-        return args[:2]
-    return []
-
-
-def _constant(value):
+def small_constant(value):
     if type(value) is int:
         return value.bit_length() <= 128
     if type(value) is float:
@@ -24,59 +19,68 @@ def _constant(value):
 
 
 def optimize_code(code):
-    nested = Code()
-    for instruction, location in zip(code, code.locations):
-        op, *args = instruction
+    code = optimize_nested(code)
+    for _ in range(MAX_PASSES):
+        size = len(code)
+        code = rewrite(code)
+        if len(code) == size:
+            break
+    return code
+
+
+def optimize_nested(code):
+    result = Code()
+    for op, *args in code:
         if op == "DEF":
             args[1] = replace(args[1], code=optimize_code(args[1].code))
         elif op == "TRY":
             args[0], args[2], args[3] = (optimize_code(args[i]) for i in (0, 2, 3))
-        nested.append((op, *args))
-        nested.locations.append(location)
-    code = nested
-    for _ in range(8):
-        targets = {t for instruction in code for t in _targets(instruction)}
-        result, relocation = Code(), {}
-        changed, pc = False, 0
-        while pc < len(code):
-            op = code[pc][0]
-            count, replacement, location = 1, code[pc], code.locations[pc]
-            if op == "JUMP" and code[pc][1] == pc + 1:
-                count, replacement = 1, None
-            elif pc + 1 < len(code) and pc + 1 not in targets:
-                pair = (op, code[pc + 1][0])
-                if pair in (("PUSH", "POP"), ("ENTER", "LEAVE")):
-                    count, replacement = 2, None
-                elif (pc + 2 < len(code) and pc + 2 not in targets and pair == ("PUSH", "PUSH")
-                      and code[pc + 2][0] in BINARY):
-                    a, b = code[pc][1], code[pc + 1][1]
-                    if _constant(a) and _constant(b):
-                        stack = [a, b]
-                        try:
-                            execute_operator(code[pc + 2][0], stack)
-                        except (ValueError, ArithmeticError, TypeError):
-                            pass
-                        else:
-                            if len(stack) == 1 and _constant(stack[0]):
-                                count, replacement = 3, ("PUSH", stack[0])
-                                location = code.locations[pc + 2]
-            for old in range(pc, pc + count):
-                relocation[old] = len(result)
-            if replacement is not None:
-                result.append(replacement)
-                result.locations.append(location)
-            if count != 1 or replacement is None:
-                changed = True
-            pc += count
-        relocation[len(code)] = len(result)
-        for i, instruction in enumerate(result):
-            op, *args = instruction
-            if op in ("JUMP", "JUMP_IF_FALSE", "ITER_NEXT"):
-                args[0] = relocation[args[0]]
-            elif op == "LOOP_DISPATCH":
-                args[0], args[1] = relocation[args[0]], relocation[args[1]]
-            result[i] = (op, *args)
-        code = result
-        if not changed:
-            break
-    return code
+        result.append((op, *args))
+    result.locations.extend(code.locations)
+    return result
+
+
+def rewrite(code):
+    """Apply one pass; every rewrite makes the code shorter."""
+    targets = {target for op, *args in code for target in jump_targets(op, args)}
+    result, relocation = Code(), {}
+    pc = 0
+    while pc < len(code):
+        size, replacement = simplify(code, pc, targets)
+        relocation.update(dict.fromkeys(range(pc, pc + size), len(result)))
+        if replacement is not None:
+            result.append(replacement)
+            result.locations.append(code.locations[pc + size - 1])
+        pc += size
+    relocation[len(code)] = len(result)
+    for i, (op, *args) in enumerate(result):
+        jumps = jump_targets(op, args)
+        result[i] = (op, *(relocation[target] for target in jumps), *args[len(jumps):])
+    return result
+
+
+def simplify(code, pc, targets):
+    """Return how many instructions to replace and what replaces them."""
+    op, *args = code[pc]
+    if op == "JUMP" and args[0] == pc + 1:
+        return 1, None
+    if pc + 1 < len(code) and pc + 1 not in targets:
+        pair = op, code[pc + 1][0]
+        if pair in UNUSED_PAIRS:
+            return 2, None
+        if pair == ("PUSH", "PUSH") and pc + 2 < len(code) and pc + 2 not in targets and code[pc + 2][0] in BINARY:
+            result = folded(code[pc + 2][0], args[0], code[pc + 1][1])
+            if result is not None:
+                return 3, ("PUSH", result)
+    return 1, code[pc]
+
+
+def folded(op, left, right):
+    if small_constant(left) and small_constant(right):
+        try:
+            result = execute_binary(op, left, right)
+        except (ValueError, ArithmeticError, TypeError):
+            return None  # The same error must happen at run time.
+        if small_constant(result):
+            return result
+    return None

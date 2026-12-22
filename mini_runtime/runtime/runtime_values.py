@@ -186,6 +186,14 @@ class Environment:
             env = env.parent
         raise ValueError(f"Variável não definida: {name}")
 
+    def visible(self):
+        """Return every reachable name, with inner scopes first."""
+        result, env = {}, self
+        while env is not None:
+            result = {**result, **{name: value for name, value in env.values.items() if name not in result}}
+            env = env.parent
+        return result
+
     def declare(self, name, value, annotation, constant=False):
         if name in self.values:
             raise ValueError(f"Variável já declarada: {name}")
