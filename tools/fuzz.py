@@ -22,6 +22,7 @@ STATEMENTS = ("import m", "return 1", "break", "continue", "struct Q { a: list }
               "match q { Ok(v) { return v } Err(e) { } }", "if true { } else if false { }",
               "enum E { A(n: int); B }", "match e { A(n) { print(n) } B { } }", "print(E.A(1))", "let e = E.B",
               "fn g(a: int = 1, b: list[int] = [2]) -> int { return a }", "g()", "print(g(b: [1]))",
+              "struct S { a: int = 1; b: list[int] = [] }", "print(S())", "let s = S(b: [1])",
               "xs[f(1)] += 1", "p.x = 1", "return", 'print($"a {1} {{ {n}")', "fn p(a: int) { return }", "q %= 2",
               "remove(xs, 0)", "print(1 in [1])", 'fail("x")')
 

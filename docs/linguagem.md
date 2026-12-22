@@ -118,6 +118,18 @@ depositar(conta, 5)
 print(conta.saldo)
 ```
 
+Os campos também podem ter valor padrão, com as mesmas regras dos parâmetros.
+
+```mini
+struct Tarefa {
+    titulo: string
+    feita: bool = false
+    etiquetas: list[string] = []
+}
+print(Tarefa("comprar café"))
+print(Tarefa("enviar relatório", etiquetas: ["trabalho"]))
+```
+
 ## Enums
 
 Um `enum` reúne as formas que um valor pode ter. Cada variante pode levar

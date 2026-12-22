@@ -67,6 +67,9 @@ CASES = {
                 'd: dict[string, float] = {"a": 1.5}) -> int { append(xs, n); p.x += 1; d["b"] = 2.0; print($"{s} {n} {p.x}"); '
                 "print(e); print(o); print(d); return len(xs) }; print(f()); print(f()); print(f(n: 1, xs: [1, 2])); "
                 'print(f("a", 7, e: E.B)); fn g[T](x: T, xs: list[T] = []) -> int { return len(xs) }; print(g(1)); print(g("a", ["b"]))',
+    "field_defaults": 'struct A { s: string = "é"; n: int = -1; xs: list[int] = [] }; '
+                      "struct B { k: int; a: A = A(n: 2); next: Option[B] = Nothing() }; let x = B(1); let y = B(2, next: Some(x)); "
+                      "append(x.a.xs, 5); x.a.n += 1; print(x); print(y); print(B(3)); print(A() == A()); print([A()])",
     "runtime_names": "struct alloc { x: int }; struct bucket { x: int }; enum collect { value }; print(alloc(1)); "
                      "print(bucket(2)); print(collect.value)",
     "range_step": "for i in range(10, -5, -4) { print(i) }; print(range(0, 10, 3)); print(range(1, 0, 2)); "

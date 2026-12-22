@@ -1,8 +1,10 @@
 struct Pessoa {
     nome: string
     idade: int
+    cidade: string = "Curitiba"
 }
 
 let pessoa: Pessoa = Pessoa("Ana", 25)
 print(pessoa.nome)
 print(pessoa.idade)
+print(Pessoa("Bia", 30, cidade: "Recife"))

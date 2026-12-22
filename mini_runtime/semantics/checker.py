@@ -15,6 +15,7 @@ class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks)
         self.functions = {}
         self.structs = {}
         self.enums = {}
+        self.defaults = {}  # Parameters and fields of each function and structure that calls may leave out.
         self.global_scope = Scope()
         self.type_vars = set()
         self.loop_depth = 0

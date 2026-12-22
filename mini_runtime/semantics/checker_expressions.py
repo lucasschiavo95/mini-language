@@ -191,10 +191,19 @@ class ExpressionChecks:
         for label in filter(None, node.label_tokens if node.labels else ()):
             self.used(kind, (*owner, label.value), label)
         if len(node.args) != len(fields):
-            self.error(node, f"{node.name} espera {len(fields)} campos")
+            self.wrong_count(node, list(fields.items()), f"{node.name} espera {len(fields)} campos")
         for arg, expected in zip(self.ordered(node, list(fields.items())), fields.values()):
             self.require(arg, self.contextual(arg, scope, expected), expected)
         return kind
+
+    def wrong_count(self, node, params, message):
+        """Report a wrong number of arguments and the ones that are missing."""
+        unknown = next((label for label in node.labels if label and label not in dict(params)), None)
+        if unknown:
+            self.error(node, f"Argumento desconhecido: {unknown}")
+        optional = self.defaults.get(node.name, ())
+        missing = [name for name in missing_arguments(node, params) if name not in optional]
+        self.error(node, message + (f"; falta {' e '.join(missing)}" if missing else ""))
 
     def function_type(self, node, scope):
         fn = self.functions.get(node.name)
@@ -206,13 +215,7 @@ class ExpressionChecks:
             hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else suggestion(node.name, candidates)
             self.error(node, f"função não definida: {node.name}{hint}")
         if len(node.args) != len(fn.params):
-            unknown = next((label for label in node.labels if label and label not in dict(fn.params)), None)
-            if unknown:
-                self.error(node, f"Argumento desconhecido: {unknown}")
-            defaults = dict(getattr(fn, "defaults", ()))
-            missing = [name for name in missing_arguments(node, fn.params) if name not in defaults]
-            hint = f"; falta {' e '.join(missing)}" if missing else ""
-            self.error(node, f"quantidade incorreta de argumentos em {node.name}{hint}")
+            self.wrong_count(node, fn.params, f"quantidade incorreta de argumentos em {node.name}")
         bindings = {}
         for arg, (_, expected) in zip(self.ordered(node, fn.params), fn.params):
             # An annotation with undetermined type parameters says nothing about a literal.

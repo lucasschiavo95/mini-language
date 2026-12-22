@@ -94,14 +94,9 @@ class Symbols:
         owner = self.root.lookup(node.name)
         scope = Scope()
         members = self.members[owner] = self.parameters[owner] = {}
-        i = self.find(self.indices[key(node.token)] + 2, "{") + 1
-        for name, kind in node.fields:
-            i = self.find(i, name)
-            while self.tokens[i].kind != "EOF" and self.tokens[i + 1].value != ":":
-                i = self.find(i + 1, name)
-            members[name] = self.define(self.tokens[i], "field", scope)
+        for token, (name, kind) in zip(node.field_tokens, node.fields):
+            members[name] = self.define(token, "field", scope)
             members[name].type_name = kind
-            i += 1
 
     def variants(self, node):
         """Define the variants of an enum and their fields."""
@@ -334,10 +329,13 @@ class Symbols:
         self.define(self.after(node.token), "function", scope)
         self.function(node, scope)
 
-    def visit_Struct(self, node, scope):
+    def visit_Extern(self, node, scope):
         """Declarations are collected before the visit."""
 
-    visit_Extern = visit_Enum = visit_Struct
+    visit_Enum = visit_Extern
+
+    def visit_Struct(self, node, scope):
+        self.visit(node.defaults, scope)
 
     def at(self, position):
         for token in self.tokens:

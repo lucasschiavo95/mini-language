@@ -199,6 +199,7 @@ class Extern:
 class Struct:
     name: str
     fields: list
+    defaults: list = field(default_factory=list)  # Pairs of a field and its value.
 
 
 @dataclass
