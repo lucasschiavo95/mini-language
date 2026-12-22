@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.10.0
 
 - Adiciona `+=`, `-=`, `*=`, `/=` e `%=` e a troca de campos, como em `conta.saldo += 5`.
 - Adiciona strings com valores, como em `$"{nome}: {total}"`.
