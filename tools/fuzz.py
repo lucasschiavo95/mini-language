@@ -1,39 +1,90 @@
-"""Deterministic parser and bytecode loader fuzz smoke test."""
+"""Deterministic fuzz test: changed programs and bytecode may be refused, but never cause an internal error."""
 import argparse
 import copy
 import json
 import random
+import re
 import tempfile
 from pathlib import Path
 
 from mini_runtime.bytecode.format import VERSION, encode, load
+from mini_runtime.bytecode.verifier import verify
 from mini_runtime.frontend.compiler import Compiler, parse_source
+from mini_runtime.frontend.modules import link
+from mini_runtime.semantics.checker import check, diagnose
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+TOKENS = re.compile(r"\w+|\s+|[^\w\s]")
+ALPHABET = 'let fn return if while []{}():,+-*/=!<>."0123xyz_\n'
+STATEMENTS = ("import m", "return 1", "break", "continue", "struct Q { a: list }", "let q: dict[int] = 1",
+              "fn g(a: int) -> int { return a }", 'extern fn h(x: int) -> int from "x"', "try { } catch e { }")
+
+
+def changed_program(rng, programs, words):
+    """Replace, remove or repeat words of a program and add statements to its blocks."""
+    tokens = list(rng.choice(programs))
+    for _ in range(rng.randrange(1, 4)):
+        at, kind = rng.randrange(len(tokens)), rng.randrange(4)
+        if kind == 0:
+            tokens[at] = rng.choice(words)
+        elif kind == 1:
+            tokens[at] = ""
+        elif kind == 2:
+            tokens.insert(at, rng.choice(words))
+        else:
+            blocks = [i for i, token in enumerate(tokens) if token == "{"] or [at]
+            tokens.insert(rng.choice(blocks) + 1, f" {rng.choice(STATEMENTS)}; ")
+    return "".join(tokens)
+
+
+def accepts(source):
+    """Take a source through every stage before execution and tell whether it is a typed program."""
+    try:
+        nodes = link(parse_source(source), EXAMPLES)
+    except ValueError:
+        return False
+    diagnose(nodes)
+    typed = True
+    try:
+        check(nodes)
+    except ValueError:
+        typed = False
+    try:
+        verify(Compiler().program(nodes))
+    except ValueError:
+        return False
+    return typed
+
+
+def changed_bytecode(rng, original):
+    data = copy.deepcopy(original)
+    instruction = rng.choice(data["code"]["instructions"])
+    if rng.random() < 0.5:
+        instruction[0] = rng.choice([None, 42, [], {}, "UNKNOWN", "PUSH"])
+    else:
+        instruction.append(rng.choice([None, True, [], {}, "x", -1]))
+    return data
 
 
 def run_fuzz(cases=1000, seed=20261217):
     if cases < 1:
         raise ValueError("cases deve ser positivo")
     rng = random.Random(seed)
-    alphabet = 'let fn return if while []{}():,+-*/=!<>."0123xyz_\n'
+    programs = [TOKENS.findall(path.read_text(encoding="utf-8")) for path in sorted(EXAMPLES.rglob("*.mini"))]
+    words = sorted({token for tokens in programs for token in tokens if not token.isspace()})
     original = {"format": "Mini", "version": VERSION,
                 "code": encode(Compiler().program(parse_source("print(1 + 2)")))}
     accepted_source = accepted_bytecode = 0
     with tempfile.TemporaryDirectory(prefix="mini-fuzz-") as tmp:
         path = Path(tmp) / "case.mbc"
         for _ in range(cases):
-            source = "".join(rng.choices(alphabet, k=rng.randrange(0, 100)))
-            try:
-                parse_source(source)
-                accepted_source += 1
-            except ValueError:
-                pass
-            data = copy.deepcopy(original)
-            instruction = rng.choice(data["code"]["instructions"])
-            if rng.random() < 0.5:
-                instruction[0] = rng.choice([None, 42, [], {}, "UNKNOWN", "PUSH"])
-            else:
-                instruction.append(rng.choice([None, True, [], {}, "x", -1]))
-            path.write_text(json.dumps(data), encoding="utf-8")
+            for source in ("".join(rng.choices(ALPHABET, k=rng.randrange(100))),
+                           changed_program(rng, programs, words)):
+                try:
+                    accepted_source += accepts(source)
+                except Exception as error:
+                    raise AssertionError(f"Erro interno com seed {seed}:\n{source}") from error
+            path.write_text(json.dumps(changed_bytecode(rng, original)), encoding="utf-8")
             try:
                 load(path)
                 accepted_bytecode += 1

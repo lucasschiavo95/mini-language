@@ -15,10 +15,17 @@ KEYWORDS = frozenset((
 ))
 
 
+DECLARATIONS = {
+    "import": "importações só podem aparecer",
+    **dict.fromkeys(("fn", "extern", "struct"), "funções e estruturas devem ser declaradas"),
+}
+
+
 class Parser(ExpressionParser):
     def __init__(self, tokens: list[Token]):
         self.tokens = tokens
         self.index = 0
+        self.depth = 0
 
     @property
     def current(self):
@@ -90,7 +97,9 @@ class Parser(ExpressionParser):
     def block(self):
         start = self.current
         self.expect("{")
+        self.depth += 1
         body = self.statements()
+        self.depth -= 1
         end = self.current
         self.expect("}")
         return Block(body, start, end)
@@ -98,6 +107,8 @@ class Parser(ExpressionParser):
     def statement(self):
         token = self.current
         if self.current.value in STATEMENTS and self.current.kind != "EOF":
+            if self.depth and token.value in DECLARATIONS:
+                self.error(DECLARATIONS[token.value] + " no nível principal")
             self.advance()
             node = STATEMENTS[token.value](self)
         elif self.current.value in ("let", "const") or (

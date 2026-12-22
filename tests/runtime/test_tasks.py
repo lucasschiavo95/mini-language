@@ -13,6 +13,10 @@ from tests.support import compile_typed, output
 
 
 class TaskTests(unittest.TestCase):
+    def test_printed_task_shows_its_type(self):
+        source = 'fn f(n: int) -> int { return n }; let t = spawn("f", 1); print(t); print([t]); print(join_task(t))'
+        self.assertEqual(output(compile_typed(source)), ["Task[int]", "[Task[int]]", "1"])
+
     def test_tasks(self):
         source = ('fn dobro(x: int) -> int { return x * 2 }; '
                   'let tarefa: Task[int] = spawn("dobro", 21); print(join_task(tarefa))')

@@ -1,5 +1,5 @@
 """Generate deep copies of native lists and dictionaries for freeze/thaw."""
-from mini_runtime.native.types import member_field
+from mini_runtime.native.types import each_pending, member_field
 from mini_runtime.semantics.typesystem import split_type
 
 
@@ -16,10 +16,7 @@ class CloneHelpers:
 
     def emit(self):
         definitions = []
-        index = 0
-        while index < len(self.names):
-            kind, name = list(self.names.items())[index]
-            index += 1
+        for kind, name in each_pending(self.names):
             base, args = split_type(kind)
             lines = [f"static {self.ctype(kind)} {name}({self.ctype(kind)} a) {{"]
             if base == "list":

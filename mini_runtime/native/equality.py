@@ -1,4 +1,5 @@
 """Generate type-directed equality functions for native composite values."""
+from mini_runtime.native.types import each_pending
 from mini_runtime.semantics.typesystem import split_type
 
 
@@ -24,10 +25,7 @@ class EqualityHelpers:
 
     def emit(self):
         definitions = []
-        index = 0
-        while index < len(self.names):
-            kind, name = list(self.names.items())[index]
-            index += 1
+        for kind, name in each_pending(self.names):
             base, args = split_type(kind)
             lines = [f"static bool {name}({self.ctype(kind)} a, {self.ctype(kind)} b, const MiniEqualPair *trail) {{",
                      "    if (a == b) return true;",

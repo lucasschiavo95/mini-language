@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from mini_runtime.editor import lsp
+from mini_runtime.editor.framing import read_message
 from mini_runtime.editor.lsp import diagnostics
 from mini_runtime.editor.symbols import cursor_key, Symbols
 from mini_runtime.editor.workspace import apply_changes
@@ -128,6 +129,21 @@ print(value)
                                 capture_output=True, timeout=10, check=True)
         self.assertIn(b"publishDiagnostics", result.stdout)
         self.assertIn(b"esperado int", result.stdout)
+
+    def test_malformed_request_does_not_end_the_session(self):
+        requests = [{"id": 1, "method": "textDocument/didOpen", "params": {"textDocument": 3}},
+                    {"id": 2, "method": "initialize"}]
+        result = subprocess.run([sys.executable, str(ROOT / "mini.py"), "lsp"], input=b"".join(map(frame, requests)),
+                                capture_output=True, timeout=30)
+        first, second = messages(result.stdout)
+        self.assertEqual(first["error"]["code"], -32603)
+        self.assertIn("capabilities", second["result"])
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+
+    def test_unreadable_stream_ends_with_an_explanation(self):
+        for data in (b"Lixo\r\n\r\n", b"Content-Length: 5\r\n\r\n{abc}", frame([1])):
+            with self.subTest(data=data), self.assertRaisesRegex(ValueError, "^Mensagem"):
+                read_message(io.BytesIO(data))
 
     def test_lsp_session_completion_rename_and_close(self):
         with tempfile.TemporaryDirectory() as directory:

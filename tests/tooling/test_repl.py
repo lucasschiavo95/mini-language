@@ -18,6 +18,17 @@ class ReplTests(unittest.TestCase):
             execute(Compiler().program(parse_source("print(dobro(x))")), state=state)
         self.assertEqual(stream.getvalue().strip(), "8")
 
+    def test_errors_point_to_their_own_entry(self):
+        output = io.StringIO()
+        lines = ["let x = 1", "fn inverso(n: int) -> float { return 1 / n }", "print(ausente)",
+                 "print(inverso(0))", "print([1][4])", ":quit"]
+        with patch("builtins.input", side_effect=lines), contextlib.redirect_stdout(output):
+            interact(typed=True)
+        text = output.getvalue()
+        self.assertIn("Erro: Linha 1, coluna 7: variável não declarada: ausente\n  print(ausente)\n        ^", text)
+        self.assertIn("<entrada 2>: Linha 1, coluna 38: divisão por zero", text)
+        self.assertIn("Erro: Linha 1, coluna 7: Índice fora do intervalo\n  print([1][4])", text)
+
     def test_repl_state_reset_and_errors(self):
         output = io.StringIO()
         lines = [":help", "let x = 4", "print(x + 1)", "print(missing)",

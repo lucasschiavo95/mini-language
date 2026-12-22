@@ -8,6 +8,14 @@ def c_string(value):
     return '"' + "".join(f"\\{b:03o}" for b in value.encode("utf-8")) + '"'
 
 
+def each_pending(names):
+    """Yield every item of a dictionary, including those added while the caller works."""
+    done = 0
+    while done < len(names):
+        yield list(names.items())[done]
+        done += 1
+
+
 def ctype(name):
     if name == "any":
         raise ValueError("Tipo desconhecido: any")

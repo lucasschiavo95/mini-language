@@ -45,6 +45,9 @@ class Task:
             finish()
             raise
 
+    def __repr__(self):
+        return f"Task[{self.result_type}]" if self.result_type else "Task"
+
     def __deepcopy__(self, memo):
         return self
 

@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from mini_runtime.frontend.compiler import Compiler, parse_source
+from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.modules import link
 from mini_runtime.semantics.checker import check
 from tests.support import output
@@ -19,6 +20,15 @@ class ModuleTests(unittest.TestCase):
             nodes = link(parse_source("import extra\nprint(extra.quatro(3))"), path)
             check(nodes)
             self.assertEqual(output(Compiler().program(nodes)), ["12"])
+
+    def test_module_errors_point_to_the_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "valor.mini").write_text("let x = 1", encoding="utf-8")
+            for source, message in (("\nimport ausente", "Linha 2.*ausente.mini não encontrado"),
+                                    ("\nimport valor", "Linha 2.*só pode conter funções")):
+                with self.subTest(source=source), self.assertRaisesRegex(SourceError, message):
+                    link(parse_source(source), path)
 
     def test_circular_import(self):
         with tempfile.TemporaryDirectory() as directory:

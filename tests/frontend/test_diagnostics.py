@@ -27,6 +27,24 @@ class DiagnosticTests(unittest.TestCase):
         error = SourceError("erro", Token("NAME", "x", 1, 3))
         self.assertTrue(render(error, "界 x").endswith("\n     ^"))
 
+    def test_declarations_inside_blocks_are_rejected(self):
+        for declaration in ("import m", "struct Q { a: int }", "fn g() -> int { return 1 }",
+                            'extern fn h(x: int) -> int from "x"'):
+            for block in ("if true { %s }", "fn f() -> int { %s; return 1 }", "try { %s } catch e { }"):
+                with self.subTest(declaration=declaration, block=block), \
+                        self.assertRaisesRegex(SourceError, "nível principal"):
+                    parse_source(block % declaration)
+
+    def test_operator_errors_name_the_types(self):
+        for source, message in (('print(1 < "a")', "< não aceita int e string"),
+                                ('print("a" * 2)', r"\* não aceita string e int")):
+            with self.subTest(source=source), self.assertRaisesRegex(SourceError, message):
+                check(parse_source(source))
+
+    def test_incomplete_types_do_not_stop_the_diagnosis(self):
+        errors = diagnose(parse_source("struct Box { items: list }; let b = Box([1]); print(ausente)"))
+        self.assertIn("quantidade incorreta de tipos em list", str(errors[0]))
+
     def test_long_lines_are_cut_around_the_error(self):
         line = "a" * 500 + "ERRO" + "b" * 500
         for column, value in ((501, "ERRO"), (1, "aaaa"), (1001, "bbbb")):

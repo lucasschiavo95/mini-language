@@ -92,7 +92,7 @@ class ExpressionChecks:
         if node.op == "+" and left == right == "string":
             return "string"
         if not numeric:
-            self.error(node, "operação exige números ou duas strings para +")
+            self.error(node, f"{node.op} não aceita {left} e {right}")
         if node.op in ("<", "<=", ">", ">="):
             return "bool"
         return "float" if node.op == "/" else left

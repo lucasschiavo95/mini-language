@@ -4,6 +4,7 @@ from pathlib import Path
 
 from mini_runtime.frontend.ast_nodes import Extern, Function, Import, Struct
 from mini_runtime.frontend.compiler import Compiler, parse_source
+from mini_runtime.frontend.diagnostics import describe
 from mini_runtime.frontend.lexer import tokenize
 from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.optimizer import fold
@@ -22,17 +23,19 @@ class Session:
         self.reset()
 
     def reset(self):
-        self.history = ""
+        self.entries = []
         self.state = {}
 
     def run(self, source):
         """Run an entry and keep its effects only if it succeeds."""
         current = parse_source(source)
-        combined = self.history + "\n" + source
-        nodes = link(parse_source(combined), Path.cwd())
+        count = sum(not isinstance(node, (*DECLARATIONS, Import)) for node in current)
+        # Each entry keeps its own line numbers; the name tells apart errors in earlier entries.
+        earlier = [node for number, entry in enumerate(self.entries, 1)
+                   for node in parse_source(entry, source_name=f"<entrada {number}>")]
+        nodes = link(earlier + current, Path.cwd())
         if self.typed:
             check(nodes)
-        count = sum(not isinstance(node, (*DECLARATIONS, Import)) for node in current)
         program = [node for node in nodes if isinstance(node, DECLARATIONS)]
         if count:
             program += [node for node in nodes if not isinstance(node, DECLARATIONS)][-count:]
@@ -44,7 +47,8 @@ class Session:
             execute(Compiler().program(program), state=trial, budget=self.budget)
         except KeyboardInterrupt:
             raise ValueError("Interrompido") from None
-        self.state, self.history = trial, combined
+        self.state = trial
+        self.entries.append(source)
 
 
 def read_entry():
@@ -64,6 +68,7 @@ def interact(typed=False, optimize=False, limits=None):
     print("Mini interativo. Use :help para ajuda e :quit para sair.")
     try:
         while True:
+            source = None
             try:
                 source = read_entry()
                 command = source.strip()
@@ -82,6 +87,6 @@ def interact(typed=False, optimize=False, limits=None):
             except RecursionError:
                 print("Erro: limite de recursão atingido")
             except (ValueError, ArithmeticError, OSError) as error:
-                print(f"Erro: {error}")
+                print(f"Erro: {describe(error, source)}")
     finally:
         budget.close()
