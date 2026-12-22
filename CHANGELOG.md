@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.8.0
 
 - Adiciona o operador `%`, o resto da divisão, para `int` e `float`, na VM e no backend C.
   O sinal acompanha o divisor: `-1 % 5` é `4`.
