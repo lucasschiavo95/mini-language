@@ -2,7 +2,7 @@
 from pathlib import Path
 import threading
 
-from mini_runtime.runtime.runtime_values import Environment
+from mini_runtime.runtime.environment import Environment
 from mini_runtime.semantics.typesystem import Record, Variant
 
 

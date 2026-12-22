@@ -1,7 +1,7 @@
 """Shared bytecode operators."""
 import operator
 from mini_runtime.runtime.numeric import arithmetic, check_number
-from mini_runtime.runtime.runtime_values import boolean
+from mini_runtime.runtime.environment import boolean
 
 BINARY = {
     "ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "DIV": operator.truediv,

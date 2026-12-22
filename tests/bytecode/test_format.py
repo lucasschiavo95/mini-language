@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from mini_runtime.bytecode.format import load, save
-from mini_runtime.frontend.compiler import Code, compile_source, Compiler, parse_source
+from mini_runtime.frontend.compiler import Code, Compiler, parse_source
 from mini_runtime.semantics.checker import check
 from tests.support import output
 
@@ -59,7 +59,7 @@ print(f(n))
 """
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "test.mbc"
-            save(path, compile_source(source))
+            save(path, Compiler().program(parse_source(source)))
             self.assertTrue(load(path))
 
     def test_reject_invalid_control_flow(self):

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from mini_runtime.editor.dap import Adapter
 from mini_runtime.frontend.lexer import Token
-from mini_runtime.runtime.runtime_values import Environment
+from mini_runtime.runtime.environment import Environment
 
 
 class DebugAdapterTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 """Collection bytecode instructions."""
 from mini_runtime.runtime.frozen import Frozen
-from mini_runtime.runtime.runtime_values import validate_update
+from mini_runtime.runtime.mutations import validate_update
 from mini_runtime.semantics.typesystem import Record
 
 KEY_TYPES = (str, int, bool)

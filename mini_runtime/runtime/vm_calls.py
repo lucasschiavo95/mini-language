@@ -3,7 +3,7 @@ from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import append
 from mini_runtime.runtime.runtime_tasks import task_action
-from mini_runtime.runtime.runtime_values import Environment, check_type
+from mini_runtime.runtime.environment import Environment, check_type
 from mini_runtime.semantics.typesystem import BUILTINS, Record, bind_type, complete_bindings, substitute, value_type
 
 

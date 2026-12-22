@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.runtime.runtime_values import only_scalars
+from mini_runtime.runtime.mutations import only_scalars
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 from tests.support import output
@@ -36,7 +36,7 @@ let xs: list[list[int]] = []
 for i in range(1500) { append(xs, [i]); append(outra["7"], i) }
 print(len(xs) + len(outra["7"]))"""
         visits = []
-        with patch("mini_runtime.runtime.runtime_values.only_scalars",
+        with patch("mini_runtime.runtime.mutations.only_scalars",
                    side_effect=lambda values: visits.append(1) or only_scalars(values)):
             self.assertEqual(output(prepare(source, ".", typed=True)), ["3001"])
         self.assertLess(len(visits), 20_000)

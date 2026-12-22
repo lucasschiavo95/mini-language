@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Atualizações de listas e dicionários ficam mais rápidas.
+- Separa escopos, validação de mutações e erros da VM em módulos próprios.
+- Define a versão do pacote em um único arquivo.
+- Agrupa os testes por assunto, na mesma estrutura de `mini_runtime`.
+
 ## 2.6.0
 
 - Organiza `mini_runtime` em pacotes por assunto: `bytecode`, `native`,

@@ -3,13 +3,14 @@ import base64
 import csv
 import hashlib
 import io
+import re
 import tarfile
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 NAME = "mini_script_runtime"
-VERSION = "2.6.0"
+VERSION = re.search(r'(?m)^__version__ = "([^"]+)"', (ROOT / "mini_runtime/__init__.py").read_text(encoding="utf-8"))[1]
 DIST = f"{NAME}-{VERSION}.dist-info"
 METADATA = (
     "Metadata-Version: 2.1\n"
