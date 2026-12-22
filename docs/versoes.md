@@ -46,5 +46,5 @@ Os arquivos são gravados em `dist/`. Confira as somas antes de distribuir.
 A medição de memória registra alocações Python com `tracemalloc`. Ela não
 mede RSS nem a memória de executáveis C. Compare relatórios no mesmo ambiente.
 Para tempos, use `python -m tools.compare_benchmarks antes.json depois.json
---max-increase 20` com relatórios gerados por `python bench.py --output`.
+--max-increase 20` com relatórios gerados por `python mini.py bench --output`.
 Os limites são opcionais e devem considerar a variação da máquina.

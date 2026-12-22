@@ -3,11 +3,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mini_runtime.tooling.bytecode import load, save
-from mini_runtime.semantics.checker import check
+from mini_runtime.bytecode.format import load, save
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.optimizer import fold
+from mini_runtime.semantics.checker import check
 from tests.tooling.test_toolchain import output
 
 
@@ -83,7 +83,7 @@ print(n)
                 link(parse_source("import mathmod"), root / "project")
 
     def test_native_generation(self):
-        from mini_runtime.tooling.native import emit_c
+        from mini_runtime.native.generator import emit_c
         code = emit_c(parse_source("fn f(a: int, b: int) -> int { return a + b }; "
                                    "for n in range(3) { if n == 1 { continue }; print(f(b: n, a: 1)) }"))
         self.assertIn("for (volatile int64_t", code)

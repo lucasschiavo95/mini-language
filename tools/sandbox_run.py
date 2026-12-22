@@ -27,7 +27,7 @@ def docker_command(script, arguments=(), image="mini-sandbox:2.0", project_dir=N
     relative = script.relative_to(source).as_posix() if project_dir else script.name
     return ["docker", "run", *sandbox_flags(),
             "--mount", f"type=bind,source={source},target={target},readonly",
-            "--workdir", "/tmp", image, "--policy", "/opt/mini/sandbox-policy.json",
+            "--workdir", "/tmp", image, "--policy", "/opt/mini/sandbox/policy.json",
             "run", "/input/" + relative, "--", *arguments]
 
 

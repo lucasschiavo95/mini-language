@@ -1,8 +1,8 @@
 import unittest
 
+from mini_runtime.bytecode.optimizer import optimize_code
+from mini_runtime.bytecode.verifier import verify
 from mini_runtime.frontend.compiler import parse_source, Compiler
-from mini_runtime.tooling.bytecode_optimizer import optimize_code
-from mini_runtime.tooling.bytecode_verifier import verify
 from tests.tooling.test_toolchain import output
 
 

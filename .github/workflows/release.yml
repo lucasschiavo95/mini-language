@@ -53,7 +53,7 @@ jobs:
           COMMIT_SHA: ${{ steps.version.outputs.sha }}
         run: python -m tools.check_release_ci "$COMMIT_SHA"
       - if: steps.version.outputs.skip != 'true'
-        run: python ci_verify.py
+        run: python -m tools.ci_verify
       - if: steps.version.outputs.skip != 'true'
         run: python -m tools.check_spec
       - if: steps.version.outputs.skip != 'true'

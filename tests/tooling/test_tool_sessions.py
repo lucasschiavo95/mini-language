@@ -5,11 +5,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from mini_runtime.editor import lsp
+from mini_runtime.editor.dap import Adapter
+from mini_runtime.editor.debugger import Debugger
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.runtime.runtime_values import Environment
-from mini_runtime.tooling.dap import Adapter
-from mini_runtime.tooling.debugger import Debugger
-from mini_runtime.tooling import lsp
 from mini_runtime.tooling.repl import interact
 
 

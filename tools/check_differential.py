@@ -9,8 +9,8 @@ import random
 import subprocess
 from tempfile import TemporaryDirectory
 
+from mini_runtime.bytecode.format import load, save
 from mini_runtime.runtime.vm import execute
-from mini_runtime.tooling.bytecode import load, save
 from mini_runtime.tooling.runner import prepare
 
 
@@ -56,7 +56,7 @@ def check(seed, count, native=False):
             results = {"otimizado": run_vm(optimized), "bytecode": run_vm(load(file))}
             if native:
                 from mini_runtime.frontend.compiler import parse_source
-                from mini_runtime.tooling.native import build, emit_c
+                from mini_runtime.native.generator import build, emit_c
                 exe = root / (f"program-{offset}.exe" if os.name == "nt" else f"program-{offset}")
                 build(emit_c(parse_source(source)), exe)
                 results["C"] = subprocess.check_output([str(exe)], encoding="utf-8", timeout=60).replace("\r\n", "\n")

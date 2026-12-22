@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.frontend.modules import link
 from mini_runtime.semantics.checker import diagnose
 from mini_runtime.tooling.runner import prepare
 from tests.tooling.test_toolchain import output

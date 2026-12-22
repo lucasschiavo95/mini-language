@@ -3,14 +3,14 @@ import unittest
 
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.optimizer import fold
+from mini_runtime.runtime.builtin_runtime import builtin_call
+from mini_runtime.runtime.limits import Limits
+from mini_runtime.runtime.vm import execute
 from mini_runtime.semantics.builtin_catalog import CORE_ARITIES
 from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker import check
 from mini_runtime.semantics.typesystem import AUTOMATION, BUILTINS, SCRIPT_NAMES
-from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.tooling.runner import prepare
-from mini_runtime.runtime.limits import Limits
-from mini_runtime.runtime.vm import execute
 from tests.tooling.test_toolchain import output
 
 

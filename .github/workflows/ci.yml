@@ -43,15 +43,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: python ci_verify.py
+      - run: python -m tools.ci_verify
       - run: python -m tools.run_native_tests
       - run: python -m tools.check_spec
       - run: python -m tools.audit_native_memory
         if: matrix.python == '3.12'
-      - run: python fuzz.py --cases 100 --seed 20261217
+      - run: python -m tools.fuzz --cases 100 --seed 20261217
       - run: python -m tools.fuzz_semantics --cases 200 --seed 20261220
       - run: python -m tools.check_differential --cases 100 --seed 20261221
-      - run: python bench.py --repeat 1
+      - run: python mini.py bench --repeat 1
       - run: python -m tools.bench_vm --repeat 1
       - name: Measure memory allocations
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
@@ -75,5 +75,5 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: docker build -f Dockerfile.sandbox -t mini-sandbox:2.0 .
-      - run: python sandbox_smoke.py
+      - run: docker build -f sandbox/Dockerfile -t mini-sandbox:2.0 .
+      - run: python -m tools.sandbox_smoke

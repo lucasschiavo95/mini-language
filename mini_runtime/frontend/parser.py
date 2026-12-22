@@ -4,8 +4,8 @@ from mini_runtime.frontend.ast_nodes import (
     Assign, Block, Break, Continue, Extern, ExpressionStatement, For, Function, If, Import, Index, Print,
     Return, SetIndex, Struct, Try, While,
 )
-from mini_runtime.frontend.expressions import ExpressionParser
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.expressions import ExpressionParser
 
 
 # "try", "catch" and "finally" are only reserved where a statement starts.

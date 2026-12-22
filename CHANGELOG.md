@@ -1,5 +1,19 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Organiza `mini_runtime` em pacotes por assunto: `bytecode`, `native`,
+  `packages`, `editor`, `runtime/files`, `runtime/policy` e `runtime/processes`.
+  Código Python que importa módulos internos precisa usar os novos caminhos.
+- Remove da raiz os atalhos `bench.py`, `bytecode.py`, `ci_verify.py`,
+  `compiler.py`, `fuzz.py`, `parser.py`, `sandbox_run.py`, `sandbox_smoke.py`,
+  `typesystem.py` e `vm.py`. Use `mini bench` ou `python -m tools.NOME`.
+- Remove `publicar_mini.py`, substituído pela publicação automática.
+- Reúne em `sandbox/` os arquivos do contêiner.
+- `python -m mini_runtime` executa a CLI.
+- O pacote fonte inclui todos os arquivos usados pelos testes.
+- Reescreve o README com instalação, exemplos e permissões.
+
 ## 2.5.0
 
 Correções

@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from threading import BoundedSemaphore, Lock
 from time import monotonic
 from mini_runtime.runtime.numeric import check_number
-from mini_runtime.runtime.policy import Policy
+from mini_runtime.runtime.policy.capabilities import Policy
 
 
 @dataclass(frozen=True)

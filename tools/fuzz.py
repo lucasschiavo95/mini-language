@@ -6,7 +6,7 @@ import random
 import tempfile
 from pathlib import Path
 
-from mini_runtime.tooling.bytecode import VERSION, encode, load
+from mini_runtime.bytecode.format import VERSION, encode, load
 from mini_runtime.frontend.compiler import Compiler, parse_source
 
 

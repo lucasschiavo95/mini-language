@@ -5,6 +5,7 @@ import sys
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
+from mini_runtime.bytecode.format import load, save
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.diagnostics import render
 from mini_runtime.frontend.modules import Linker, link
@@ -13,7 +14,6 @@ from mini_runtime.frontend.source import read_source
 from mini_runtime.runtime.limits import add_limit_options, limits_from_args
 from mini_runtime.runtime.vm import execute
 from mini_runtime.semantics.checker import check, diagnose
-from mini_runtime.tooling.bytecode import load, save
 
 
 def prepare(source, directory, typed=False, optimize=False, cache_dir=None):
@@ -21,7 +21,7 @@ def prepare(source, directory, typed=False, optimize=False, cache_dir=None):
     nodes = linker.link(parse_source(source), directory)
     key = None
     if cache_dir is not None:
-        from mini_runtime.tooling.compilation_cache import cache_key, read_cached
+        from mini_runtime.bytecode.cache import cache_key, read_cached
         key = cache_key(source, directory, linker.sources, typed, optimize)
         cached = read_cached(cache_dir, key)
         if cached is not None:
@@ -32,10 +32,10 @@ def prepare(source, directory, typed=False, optimize=False, cache_dir=None):
         nodes = fold(nodes)
     code = Compiler().program(nodes)
     if optimize:
-        from mini_runtime.tooling.bytecode_optimizer import optimize_code
+        from mini_runtime.bytecode.optimizer import optimize_code
         code = optimize_code(code)
     if key is not None:
-        from mini_runtime.tooling.compilation_cache import write_cached
+        from mini_runtime.bytecode.cache import write_cached
         try:
             write_cached(cache_dir, key, code, typed, optimize)
         except OSError:
@@ -131,7 +131,7 @@ def fail(error, source=None):
 
 
 def generate_native(job, source, directory):
-    from mini_runtime.tooling.native import build, emit_c
+    from mini_runtime.native.generator import build, emit_c
     nodes = link(parse_source(source), directory)
     if job.optimize:
         check(nodes)

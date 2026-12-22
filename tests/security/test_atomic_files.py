@@ -6,8 +6,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from mini_runtime.runtime.atomic_files import write_atomic
-from mini_runtime.runtime.policy import Policy, check_builtin
+from mini_runtime.runtime.files.atomic import write_atomic
+from mini_runtime.runtime.policy.capabilities import Policy, check_builtin
 
 
 class AtomicFileSecurityTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class AtomicFileSecurityTests(unittest.TestCase):
             root = Path(tmp).resolve()
             target = root / "data.txt"
             target.write_text("original", encoding="utf-8")
-            with patch("mini_runtime.runtime.atomic_files.os.fsync", side_effect=OSError("falha")):
+            with patch("mini_runtime.runtime.files.atomic.os.fsync", side_effect=OSError("falha")):
                 with self.assertRaises(OSError):
                     write_atomic(target, "novo", restricted=True)
             self.assertEqual(target.read_text(encoding="utf-8"), "original")

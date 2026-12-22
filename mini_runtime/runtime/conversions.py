@@ -2,8 +2,8 @@
 import math
 import re
 
-from mini_runtime.semantics.type_algebra import Variant
 from mini_runtime.runtime.numeric import check_number
+from mini_runtime.semantics.type_algebra import Variant
 
 INTEGER = re.compile(r"[+-]?[0-9]+")
 NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")

@@ -6,8 +6,8 @@ from pathlib import Path
 from mini_runtime import __version__
 from mini_runtime.frontend.formatter import format_source
 from mini_runtime.frontend.source import read_source
+from mini_runtime.packages.project import initialize, package_add
 from mini_runtime.runtime.limits import add_limit_options, limits_from_args
-from mini_runtime.tooling.packages import initialize, package_add
 from mini_runtime.tooling.runner import Job, fail, guarded, prepare, run_job, run_tests
 
 
@@ -39,8 +39,8 @@ def repl(args, limits):
 
 
 def debug(args, limits):
+    from mini_runtime.editor.debugger import Debugger
     from mini_runtime.runtime.vm import execute
-    from mini_runtime.tooling.debugger import Debugger
     path = Path(args.file).resolve()
     source = read_source(path)
     execute(prepare(source, path.parent, typed=True), trace=Debugger(source, args.breakpoints), limits=limits)
@@ -67,14 +67,14 @@ def pkg(args, limits):
     if args.action == "add":
         package_add(Path(args.file), Path.cwd())
         return
-    from mini_runtime.tooling import package_lock
-    actions = {"lock": package_lock.write_lock, "verify": package_lock.verify, "sync": package_lock.sync}
+    from mini_runtime.packages import lock
+    actions = {"lock": lock.write_lock, "verify": lock.verify, "sync": lock.sync}
     actions[args.action](Path.cwd())
     print("Pacotes atualizados ou verificados.")
 
 
 def registry(args, limits):
-    from mini_runtime.tooling.registry import main as registry_main
+    from mini_runtime.packages.registry import main as registry_main
     registry_main(args.arguments)
 
 
@@ -84,12 +84,12 @@ def bench(args, limits):
 
 
 def lsp(args, limits):
-    from mini_runtime.tooling.lsp import serve
+    from mini_runtime.editor.lsp import serve
     serve()
 
 
 def debug_adapter(args, limits):
-    from mini_runtime.tooling.dap import serve
+    from mini_runtime.editor.dap import serve
     serve()
 
 

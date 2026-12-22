@@ -7,8 +7,8 @@ import sys
 import tempfile
 
 from mini_runtime.frontend.compiler import parse_source
-from mini_runtime.tooling.native import emit_c
-from mini_runtime.tooling.native_build import compiler_command, find_compiler, is_msvc
+from mini_runtime.native.build import compiler_command, find_compiler, is_msvc
+from mini_runtime.native.generator import emit_c
 
 SOURCE = '''
 struct Box { value: string }

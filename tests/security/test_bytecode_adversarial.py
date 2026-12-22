@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from mini_runtime.bytecode.format import load
 from mini_runtime.runtime.limits import Limits
-from mini_runtime.runtime.policy import Policy
+from mini_runtime.runtime.policy.capabilities import Policy
 from mini_runtime.runtime.vm import execute
-from mini_runtime.tooling.bytecode import load
 from mini_runtime.tooling.runner import prepare
 
 

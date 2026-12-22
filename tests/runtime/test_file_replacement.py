@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from mini_runtime.runtime.atomic_files import replace_file, write_atomic
 from mini_runtime.runtime.builtin_runtime import builtin_call
+from mini_runtime.runtime.files.atomic import replace_file, write_atomic
 from mini_runtime.runtime.limits import Budget, Limits
-from mini_runtime.runtime.policy import Policy
+from mini_runtime.runtime.policy.capabilities import Policy
 
 
 class FileReplacementTests(unittest.TestCase):
@@ -35,7 +35,7 @@ class FileReplacementTests(unittest.TestCase):
     def test_failure_keeps_file_and_removes_temporary(self):
         target = self.root / "dados.txt"
         target.write_text("antes", encoding="utf-8")
-        with patch("mini_runtime.runtime.atomic_files.os.replace", side_effect=OSError("falha")):
+        with patch("mini_runtime.runtime.files.atomic.os.replace", side_effect=OSError("falha")):
             with self.assertRaises(OSError):
                 replace_file(target, b"depois")
         self.assertEqual(target.read_text(encoding="utf-8"), "antes")

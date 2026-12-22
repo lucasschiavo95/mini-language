@@ -4,10 +4,10 @@ import random
 import tempfile
 import unittest
 
+from mini_runtime.bytecode.format import load, save
 from mini_runtime.frontend.compiler import parse_source
-from mini_runtime.semantics.checker import check
 from mini_runtime.runtime.numeric import INT_MIN, INT_MAX, arithmetic
-from mini_runtime.tooling.bytecode import load, save
+from mini_runtime.semantics.checker import check
 from mini_runtime.tooling.runner import prepare
 from tests.tooling.test_toolchain import output
 

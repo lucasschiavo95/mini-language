@@ -7,12 +7,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from mini_runtime.bytecode.format import load, save
+from mini_runtime.editor.lsp import diagnostics
+from mini_runtime.editor.symbols import Symbols, cursor_key
+from mini_runtime.editor.workspace import apply_changes
 from mini_runtime.frontend.compiler import Code, compile_source
 from mini_runtime.frontend.diagnostics import render
-from mini_runtime.tooling.bytecode import load, save
-from mini_runtime.tooling.lsp import diagnostics
-from mini_runtime.tooling.symbols import Symbols, cursor_key
-from mini_runtime.tooling.workspace import apply_changes
 
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from mini_runtime.runtime.policy import Policy
+from mini_runtime.runtime.policy.capabilities import Policy
 
 
 class GeneratedPathTests(unittest.TestCase):

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class SandboxTests(unittest.TestCase):
     def test_restricted_command(self):
-        cmd = docker_command(ROOT / "sandbox_examples/hello.mini", ["example"])
+        cmd = docker_command(ROOT / "sandbox/examples/hello.mini", ["example"])
         self.assertIn("--read-only", cmd)
         self.assertEqual(cmd[cmd.index("--network") + 1], "none")
         self.assertIn("no-new-privileges:true", cmd)
@@ -21,17 +21,17 @@ class SandboxTests(unittest.TestCase):
 
     def test_invalid_script(self):
         with self.assertRaises(ValueError):
-            docker_command(ROOT / "sandbox_run.py")
+            docker_command(ROOT / "tools/sandbox_run.py")
 
     def test_explicit_project_mount(self):
-        script = ROOT / "sandbox_examples/hello.mini"
+        script = ROOT / "sandbox/examples/hello.mini"
         cmd = docker_command(script, project_dir=script.parent)
         self.assertTrue(any(x.endswith("target=/input,readonly") for x in cmd))
         with self.assertRaises(ValueError):
             docker_command(script, project_dir=ROOT / "tests")
 
     def test_isolated_python_bootstrap(self):
-        result = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "sandbox_entry.py"), "--version"],
+        result = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "sandbox/entry.py"), "--version"],
                                 capture_output=True, text=True, timeout=30, check=True)
         from mini_runtime import __version__
         self.assertIn(f"Mini {__version__}", result.stdout)

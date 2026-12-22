@@ -7,8 +7,8 @@ import subprocess
 import tempfile
 
 from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.native.generator import build, emit_c
 from mini_runtime.runtime.vm import execute
-from mini_runtime.tooling.native import build, emit_c
 from mini_runtime.tooling.runner import prepare
 
 

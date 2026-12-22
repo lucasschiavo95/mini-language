@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.semantics.checker import check
 from mini_runtime.cli import format_source, initialize, package_add
+from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.modules import link
+from mini_runtime.semantics.checker import check
 from tests.tooling.test_toolchain import output
 
 

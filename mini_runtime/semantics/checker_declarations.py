@@ -1,8 +1,8 @@
 """Register and validate top-level declarations."""
-from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.ast_nodes import Extern, Function, Struct
-from mini_runtime.semantics.typesystem import BUILTINS
+from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.semantics.checker_scope import Scope
+from mini_runtime.semantics.typesystem import BUILTINS
 
 RESERVED_TYPES = {"int", "float", "bool", "string", "json", "any", "list", "dict",
                   "Option", "Result", "Task", "Frozen"}

@@ -6,7 +6,7 @@ Consulte o [guia de contribuição](docs/contribuicao.md) e a
 Na raiz do projeto, execute
 
     python -m unittest discover
-    python ci_verify.py
+    python -m tools.ci_verify
 
 Mudanças no backend C também devem passar por
 `python -m tools.run_native_tests`. Para mudanças de segurança, consulte

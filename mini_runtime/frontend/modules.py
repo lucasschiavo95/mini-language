@@ -3,9 +3,9 @@ from dataclasses import fields, is_dataclass
 from hashlib import sha256
 from pathlib import Path
 
+from mini_runtime.frontend.ast_nodes import Call, Function, Import, Literal
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.ast_nodes import Call, Function, Import, Literal
 from mini_runtime.frontend.source import read_source
 from mini_runtime.semantics.typesystem import BUILTINS
 
@@ -57,7 +57,7 @@ class Linker:
         return package
 
     def verify_package(self, name, path):
-        from mini_runtime.tooling.package_lock import load_manifest, locked, verify_signature
+        from mini_runtime.packages.lock import load_manifest, locked, verify_signature
         if (self.root / "mini.lock").exists():
             locked(self.root)
         try:

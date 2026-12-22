@@ -9,9 +9,9 @@ from pathlib import Path
 from urllib.error import HTTPError
 
 from mini_runtime.runtime.limits import Limits
-from mini_runtime.tooling.runner import prepare
-from mini_runtime.runtime.policy import Policy
+from mini_runtime.runtime.policy.capabilities import Policy
 from mini_runtime.runtime.vm import execute
+from mini_runtime.tooling.runner import prepare
 
 
 class ProductionTests(unittest.TestCase):
@@ -46,7 +46,7 @@ class ProductionTests(unittest.TestCase):
             process([sys.executable, "-c", "import time; time.sleep(5)"], timeout=0.2)
 
     def test_redirect_rechecked(self):
-        from mini_runtime.runtime.policy import CheckedRedirect
+        from mini_runtime.runtime.policy.capabilities import CheckedRedirect
         from urllib.request import Request
         policy = Policy(hosts=("localhost",))
         with self.assertRaisesRegex(ValueError, "rede negada"):
@@ -55,8 +55,8 @@ class ProductionTests(unittest.TestCase):
 
     def test_package_dependencies_and_lock(self):
         from mini_runtime.cli import initialize
-        from mini_runtime.tooling.package_lock import verify
-        from mini_runtime.tooling.registry import handler, publish, install
+        from mini_runtime.packages.lock import verify
+        from mini_runtime.packages.registry import handler, publish, install
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             server = ThreadingHTTPServer(("127.0.0.1", 0), handler(root / "registry", "token"))
@@ -85,7 +85,7 @@ class ProductionTests(unittest.TestCase):
                 (project / "mini_packages" / "a" / "a.mini").unlink()
                 with self.assertRaisesRegex(ValueError, "Hash"):
                     verify(project)
-                from mini_runtime.tooling.package_lock import sync
+                from mini_runtime.packages.lock import sync
                 sync(project)
                 verify(project)
             finally:

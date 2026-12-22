@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from mini_runtime.runtime.policy import Policy
-from mini_runtime.runtime.scoped_directories import exists_scoped, list_scoped, make_scoped
+from mini_runtime.runtime.files.directories import exists_scoped, list_scoped, make_scoped
+from mini_runtime.runtime.policy.capabilities import Policy
 
 
 class ScopedDirectoryTests(unittest.TestCase):
@@ -60,7 +60,7 @@ class ScopedDirectoryTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "requer handles Windows")
     def test_rejected_directory_never_creates_child(self):
-        from mini_runtime.runtime import windows_directories
+        from mini_runtime.runtime.files import windows_directories
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             child = root / "child"

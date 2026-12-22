@@ -11,9 +11,9 @@ from pathlib import Path
 from time import perf_counter
 
 from mini_runtime.runtime.limits import Limits
-from mini_runtime.runtime.policy import Policy
-from mini_runtime.tooling.runner import prepare
+from mini_runtime.runtime.policy.capabilities import Policy
 from mini_runtime.runtime.vm import execute
+from mini_runtime.tooling.runner import prepare
 
 WORKLOADS = {
     "arithmetic_loop": (

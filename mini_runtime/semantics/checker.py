@@ -2,11 +2,11 @@
 from mini_runtime.frontend.ast_nodes import DictLiteral, ListLiteral, NodeVisitor
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.semantics.typesystem import compatible, split_type, merge_types, freezable
-from mini_runtime.semantics.checker_scope import Scope, suggestion
-from mini_runtime.semantics.checker_expressions import ExpressionChecks
-from mini_runtime.semantics.checker_statements import StatementChecks
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
+from mini_runtime.semantics.checker_expressions import ExpressionChecks
+from mini_runtime.semantics.checker_scope import Scope, suggestion
+from mini_runtime.semantics.checker_statements import StatementChecks
+from mini_runtime.semantics.typesystem import compatible, split_type, merge_types, freezable
 
 
 TYPE_ARITIES = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}

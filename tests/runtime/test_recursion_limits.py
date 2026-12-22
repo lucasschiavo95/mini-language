@@ -1,7 +1,7 @@
 import unittest
 
-from mini_runtime.tooling.runner import prepare
 from mini_runtime.runtime.vm import execute
+from mini_runtime.tooling.runner import prepare
 from tests.tooling.test_toolchain import output
 
 
