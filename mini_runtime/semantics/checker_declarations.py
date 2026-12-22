@@ -1,6 +1,6 @@
 """Register and validate top-level declarations."""
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.parser import Struct, Function, Extern
+from mini_runtime.frontend.ast_nodes import Extern, Function, Struct
 from mini_runtime.semantics.typesystem import BUILTINS
 from mini_runtime.semantics.checker_scope import Scope
 
@@ -67,8 +67,6 @@ class DeclarationChecks:
             scope.types.update(fn.params)
             before = len(self.errors)
             if not self.statements(fn.body, scope, fn.result_type) and len(self.errors) == before:
-                def missing_return():
-                    self.error(fn, f"a função {fn.name} precisa retornar em todos os caminhos")
-                self.declaration_attempt(missing_return)
+                self.declaration_attempt(self.error, fn, f"a função {fn.name} precisa retornar em todos os caminhos")
         self.type_vars = set()
         self.return_type = None

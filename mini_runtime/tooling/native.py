@@ -1,20 +1,21 @@
 """Coordinate C backend generation and specialization."""
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import fields as dataclass_fields, is_dataclass
 
-from mini_runtime.frontend.parser import Assign, Function, Extern, Struct
+from mini_runtime.frontend.ast_nodes import Assign, Extern, Function, NodeVisitor, Struct
 from mini_runtime.semantics.checker import Checker, Scope
 from mini_runtime.semantics.typesystem import bind_type, substitute
-from mini_runtime.tooling.native_build import build
+from mini_runtime.tooling.native_build import build  # noqa: F401 (part of this module's interface)
 from mini_runtime.tooling.native_clone import CloneHelpers
 from mini_runtime.tooling.native_equality import EqualityHelpers
 from mini_runtime.tooling.native_expr import NativeExpressions
 from mini_runtime.tooling.native_runtime import PRELUDE, FFI_PRELUDE
 from mini_runtime.tooling.native_statements import NativeStatements
-from mini_runtime.tooling.native_types import c_string, ctype, member_field, unbox, box
+from mini_runtime.tooling.native_types import box, c_string, ctype, unbox
 
 
-class NativeEmitter(NativeExpressions, NativeStatements):
+class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
     def __init__(self, nodes):
         self.checker = Checker()
         self.checker.check(nodes)
@@ -33,6 +34,7 @@ class NativeEmitter(NativeExpressions, NativeStatements):
         self.loop_depth = 0
         self.loop_resources = []
         self.text_temporaries = None
+        self.main_scope = None
         self.global_slots = {symbol: i for i, (symbol, _) in enumerate(
             pair for name, pair in self.globals.items()
             if self.checker.global_scope.types[name] not in ("int", "float", "bool"))}
@@ -96,8 +98,7 @@ class NativeEmitter(NativeExpressions, NativeStatements):
         self.lines.append("    " * self.indent + text)
 
     def temp(self, kind, expression):
-        name = f"t_{self.counter}"
-        self.counter += 1
+        name = self.unique("t")
         self.line(f"{ctype(kind)} volatile {name} = {expression};")
         self.root_pointer(name, kind)
         return name
@@ -115,7 +116,43 @@ class NativeEmitter(NativeExpressions, NativeStatements):
         finally:
             self.cleanups = saved
 
+    @contextmanager
+    def braces(self, opening=None, closing="}"):
+        """Indent the lines of a C block; use None to continue an open one."""
+        if opening:
+            self.line(opening)
+        self.indent += 1
+        yield
+        self.indent -= 1
+        self.line(closing)
+
+    def unique(self, prefix):
+        name = f"{prefix}_{self.counter}"
+        self.counter += 1
+        return name
+
+    def capture(self, action, *args):
+        """Run an action and return the lines it emits instead of keeping them."""
+        saved, self.lines = self.lines, []
+        try:
+            action(*args)
+            return self.lines
+        finally:
+            self.lines = saved
+
     def emit(self):
+        header = self.capture(self.emit_header)
+        storage = self.capture(self.emit_globals)
+        # Specializations of generic functions are found while code is emitted.
+        main = self.capture(self.emit_main)
+        functions = []
+        for name, fn in self.pending:
+            functions += self.capture(self.emit_extern if isinstance(fn, Extern) else self.emit_function, name, fn)
+        prototypes = [f"static {ctype(fn.result_type)} {name}({parameters(fn)});" for name, fn in self.pending]
+        helpers = self.equality.emit() + self.clones.emit()
+        return "\n".join([*header, *helpers, *storage, *prototypes, *functions, *main]) + "\n"
+
+    def emit_header(self):
         self.line(PRELUDE)
         self.line(f"static void *global_roots[{max(1, len(self.global_slots))}] = {{0}};")
         if any(isinstance(fn, Extern) for fn in self.checker.functions.values()):
@@ -123,79 +160,69 @@ class NativeEmitter(NativeExpressions, NativeStatements):
         for name in self.checker.structs:
             self.line(f"typedef struct mini_{name} mini_{name};")
         for name, fields in self.checker.structs.items():
-            self.line(f"struct mini_{name} {{")
-            for field, kind in fields.items():
-                self.line(f"    {ctype(kind)} f_{field};")
-            self.line("};")
-            params = ", ".join(f"{ctype(t)} p_{i}" for i, t in enumerate(fields.values())) or "void"
-            self.line(f"static mini_{name} *new_{name}({params}) {{")
-            self.line(f"    mini_{name} *v = mini_alloc(sizeof(*v));")
-            for i, field in enumerate(fields):
-                self.line(f"    v->f_{field} = p_{i};")
-            self.line("    return v; }")
-        equality_at = len(self.lines)
+            self.emit_struct(name, fields)
+
+    def emit_struct(self, name, fields):
+        self.line(f"struct mini_{name} {{")
+        for field, kind in fields.items():
+            self.line(f"    {ctype(kind)} f_{field};")
+        self.line("};")
+        params = ", ".join(f"{ctype(kind)} p_{i}" for i, kind in enumerate(fields.values())) or "void"
+        self.line(f"static mini_{name} *new_{name}({params}) {{")
+        self.line(f"    mini_{name} *v = mini_alloc(sizeof(*v));")
+        for i, field in enumerate(fields):
+            self.line(f"    v->f_{field} = p_{i};")
+        self.line("    return v; }")
+
+    def emit_globals(self):
         for name, (symbol, flag) in self.globals.items():
             self.line(f"static {ctype(self.checker.global_scope.types[name])} {symbol};")
             self.line(f"static bool {flag} = false;")
-        main_start = len(self.lines)
-        self.line("int main(void) {")
-        self.indent += 1
-        self.begin_roots()
-        self.line(f"mini_globals = global_roots; mini_global_count = {len(self.global_slots)};")
-        self.statements([n for n in self.nodes if not isinstance(n, (Function, Struct, Extern))], Scope(), {}, main=True)
-        self.line("mini_roots = root_frame.prev;")
-        self.line("return 0;")
-        self.end_roots()
-        self.indent -= 1
-        self.line("}")
-        main_lines = self.lines[main_start:]
-        del self.lines[main_start:]
-        prototypes_at = len(self.lines)
-        index = 0
-        while index < len(self.pending):
-            name, fn = self.pending[index]
-            index += 1
-            params = ", ".join(f"{ctype(t)} volatile p_{i}" for i, (_, t) in enumerate(fn.params)) or "void"
-            self.line(f"static {ctype(fn.result_type)} {name}({params}) {{")
-            self.indent += 1
-            if isinstance(fn, Extern):
-                types = ", ".join(ctype(t) for _, t in fn.params) or "void"
-                args = ", ".join(f"p_{i}" for i in range(len(fn.params)))
-                self.line(f"typedef {ctype(fn.result_type)} (*fn_type)({types});")
-                self.line("static fn_type function = NULL;")
-                self.line(f"if (!function) {{ union {{ void *p; fn_type f; }} u; u.p = mini_symbol({c_string(fn.library)}, {c_string(fn.symbol)}); function = u.f; }}")
-                if fn.result_type == "string":
-                    self.line(f'const char *result = function({args}); if (!result) fail("null string"); return text_copy(result);')
-                elif fn.result_type == "float":
-                    self.line(f"return checked_f(function({args}));")
-                else:
-                    self.line(f"return function({args});")
-                self.indent -= 1
-                self.line("}")
-                continue
+
+    def emit_main(self):
+        with self.braces("int main(void) {"):
+            self.begin_roots()
+            self.line(f"mini_globals = global_roots; mini_global_count = {len(self.global_slots)};")
+            self.main_scope = Scope()
+            self.statements([node for node in self.nodes if not isinstance(node, (Function, Struct, Extern))],
+                            self.main_scope, {})
+            self.line("mini_roots = root_frame.prev;")
+            self.line("return 0;")
+            self.end_roots()
+
+    def emit_function(self, name, fn):
+        with self.braces(f"static {ctype(fn.result_type)} {name}({parameters(fn, named=True)}) {{"):
             self.begin_roots()
             for i, (_, kind) in enumerate(fn.params):
                 self.root_pointer(f"p_{i}", kind)
             self.line("mini_collect();")
             scope = Scope(self.checker.global_scope)
             scope.types.update(fn.params)
-            symbols = self.globals.copy()
-            symbols.update({p: (f"p_{i}", None) for i, (p, _) in enumerate(fn.params)})
+            symbols = {**self.globals, **{param: (f"p_{i}", None) for i, (param, _) in enumerate(fn.params)}}
             self.checker.return_type = fn.result_type
             self.statements(fn.body, scope, symbols)
             self.checker.return_type = None
             self.line("mini_roots = root_frame.prev;")
             self.end_roots()
-            self.indent -= 1
-            self.line("}")
-        prototypes = []
-        for name, fn in self.pending:
-            params = ", ".join(ctype(t) for _, t in fn.params) or "void"
-            prototypes.append(f"static {ctype(fn.result_type)} {name}({params});")
-        self.lines[prototypes_at:prototypes_at] = prototypes
-        self.lines.extend(main_lines)
-        self.lines[equality_at:equality_at] = self.equality.emit() + self.clones.emit()
-        return "\n".join(self.lines) + "\n"
+
+    def emit_extern(self, name, fn):
+        args = ", ".join(f"p_{i}" for i in range(len(fn.params)))
+        with self.braces(f"static {ctype(fn.result_type)} {name}({parameters(fn, named=True)}) {{"):
+            self.line(f"typedef {ctype(fn.result_type)} (*fn_type)({parameters(fn)});")
+            self.line("static fn_type function = NULL;")
+            self.line("if (!function) { union { void *p; fn_type f; } u; "
+                      f"u.p = mini_symbol({c_string(fn.library)}, {c_string(fn.symbol)}); function = u.f; }}")
+            if fn.result_type == "string":
+                self.line(f'const char *result = function({args}); if (!result) fail("null string"); return text_copy(result);')
+            elif fn.result_type == "float":
+                self.line(f"return checked_f(function({args}));")
+            else:
+                self.line(f"return function({args});")
+
+
+def parameters(fn, named=False):
+    names = [f" volatile p_{i}" if named else "" for i in range(len(fn.params))]
+    return ", ".join(ctype(kind) + name for (_, kind), name in zip(fn.params, names)) or "void"
 
 
 def emit_c(nodes):

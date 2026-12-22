@@ -8,6 +8,10 @@ BINARY = {
     "EQ": operator.eq, "NE": operator.ne, "LT": operator.lt, "LE": operator.le,
     "GT": operator.gt, "GE": operator.ge,
 }
+OPERATIONS = {
+    "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV",
+    "==": "EQ", "!=": "NE", "<": "LT", "<=": "LE", ">": "GT", ">=": "GE",
+}
 ARITHMETIC = {"ADD", "SUB", "MUL", "DIV"}
 NUMERIC = (int, float)
 OPERATOR_OPS = {*BINARY, "NEG", "NOT", "CHECK_BOOL"}

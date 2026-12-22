@@ -1,14 +1,11 @@
+"""Constant folding and removal of unreachable statements."""
 from dataclasses import fields, is_dataclass
 
-from mini_runtime.frontend.parser import Binary, Literal, Unary, Function, If, While, For, Try, Return, Break, Continue
-from mini_runtime.runtime.operations import execute_operator
+from mini_runtime.frontend.ast_nodes import Binary, Break, Continue, For, Function, If, Literal, Return, Try, Unary, While
 from mini_runtime.runtime.numeric import check_number
+from mini_runtime.runtime.operations import OPERATIONS, execute_binary
 
-
-OPS = {
-    "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV",
-    "==": "EQ", "!=": "NE", "<": "LT", "<=": "LE", ">": "GT", ">=": "GE",
-}
+MAX_FOLDED_TEXT = 4096
 
 
 def trim_unreachable(statements):
@@ -34,45 +31,31 @@ def fold(node):
             block = getattr(node, name, None)
             if isinstance(block, list):
                 setattr(node, name, trim_unreachable(block))
-    result = None
+        return node
+    try:
+        result = constant(node)
+    except (ArithmeticError, ValueError):
+        return node  # The same error must happen at run time.
+    if result is None:
+        return node
+    replacement = Literal(result)
+    replacement.token = node.token
+    return replacement
+
+
+def constant(node):
+    """Return the value of an operation on literals, or None if it has to stay."""
     if isinstance(node, Unary) and isinstance(node.operand, Literal):
         value = node.operand.value
         if node.op == "-" and type(value) in (int, float):
-            try:
-                result = check_number(-value)
-            except ValueError:
-                pass
-        elif node.op == "not" and type(value) is bool:
-            result = not value
-    elif isinstance(node, Binary) and isinstance(node.left, Literal) and type(node.left.value) is bool and (
-        (node.op == "and" and not node.left.value) or (node.op == "or" and node.left.value)
-    ):
-        result = node.left.value
-    elif isinstance(node, Binary) and isinstance(node.left, Literal) and isinstance(node.right, Literal):
-        a, b = node.left.value, node.right.value
-        numeric = type(a) in (int, float) and type(b) in (int, float)
-        same = type(a) is type(b)
-        allowed = (node.op in OPS and
-                   (numeric or (same and node.op in ("==", "!=")) or
-                    (type(a) is str and type(b) is str and node.op == "+")))
-        if allowed:
-            try:
-                stack = [a, b]
-                execute_operator(OPS[node.op], stack)
-                result = stack[0]
-                if isinstance(result, str) and len(result) > 4096:
-                    result = None
-                if type(result) is float:
-                    import math
-                    if not math.isfinite(result):
-                        result = None
-            except (ArithmeticError, ValueError):
-                result = None
-    if result is not None:
-        replacement = Literal(result)
-        replacement.token = node.token
-        return replacement
-    return node
-
-
-
+            return check_number(-value)
+        return not value if node.op == "not" and type(value) is bool else None
+    if not isinstance(node, Binary) or not isinstance(node.left, Literal):
+        return None
+    left = node.left.value
+    if node.op in ("and", "or"):
+        return left if type(left) is bool and left == (node.op == "or") else None
+    if not isinstance(node.right, Literal) or node.op not in OPERATIONS:
+        return None
+    result = execute_binary(OPERATIONS[node.op], left, node.right.value)
+    return None if type(result) is str and len(result) > MAX_FOLDED_TEXT else result

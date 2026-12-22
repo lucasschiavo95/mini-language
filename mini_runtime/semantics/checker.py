@@ -1,4 +1,6 @@
-from mini_runtime.frontend.parser import ListLiteral, DictLiteral
+"""Static type checker."""
+from mini_runtime.frontend.ast_nodes import DictLiteral, ListLiteral, NodeVisitor
+from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.semantics.typesystem import compatible, split_type, merge_types, freezable
 from mini_runtime.semantics.checker_scope import Scope, suggestion
@@ -7,7 +9,10 @@ from mini_runtime.semantics.checker_statements import StatementChecks
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
 
 
-class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
+TYPE_ARITIES = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
+
+
+class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks):
     def __init__(self):
         self.functions = {}
         self.structs = {}
@@ -19,8 +24,7 @@ class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
         self.errors = []
 
     def error(self, node, message):
-        token = node.token
-        raise SourceError(message, token)
+        raise SourceError(message, node.token)
 
     def require(self, node, actual, expected):
         if not compatible(actual, expected):
@@ -37,9 +41,8 @@ class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
         if name is None:
             return
         base, args = split_type(name)
-        arities = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
-        if base in arities:
-            if len(args) != arities[base]:
+        if base in TYPE_ARITIES:
+            if len(args) != TYPE_ARITIES[base]:
                 self.error(node, f"quantidade incorreta de tipos em {name}")
             if base == "dict" and args[0] not in {"int", "bool", "string", *variables}:
                 self.error(node, "chaves de dicionário devem ser string, int ou bool")
@@ -48,7 +51,7 @@ class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
             for arg in args:
                 self.validate_type(node, arg, variables)
         elif args or base not in {"int", "float", "bool", "string", "json", *self.structs, *variables}:
-            candidates = {"int", "float", "bool", "string", "json", *arities, *self.structs, *variables}
+            candidates = {"int", "float", "bool", "string", "json", *TYPE_ARITIES, *self.structs, *variables}
             self.error(node, f"tipo desconhecido: {name}" + suggestion(name, candidates))
 
     def common(self, node, types, label):
@@ -63,7 +66,6 @@ class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
     def ordered(self, node, params):
         if not node.labels:
             return node.args
-        from mini_runtime.frontend.callargs import argument_order
         try:
             return [node.args[i] for i in argument_order(params, node.labels)]
         except ValueError as error:
@@ -71,7 +73,7 @@ class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
 
     def contextual(self, node, scope, expected):
         """Check collection literals against an explicit annotation."""
-        base, args = split_type(expected) if expected else ("", [])
+        base, args = split_type(expected) if expected else ("", ())
         if isinstance(node, ListLiteral) and base == "list":
             for item in node.items:
                 self.require(item, self.contextual(item, scope, args[0]), args[0])
@@ -82,6 +84,7 @@ class Checker(ExpressionChecks, StatementChecks, DeclarationChecks):
                 self.require(value, self.contextual(value, scope, args[1]), args[1])
             return expected
         return self.expression(node, scope)
+
 
 def check(nodes):
     Checker().check(nodes)

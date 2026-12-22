@@ -1,11 +1,18 @@
+"""Recursive-descent parser for Mini statements."""
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Binary, Block, Break, Call, Continue, DictLiteral, Extern, ExpressionStatement,
-    For, Function, If, Import, Index, ListLiteral, Literal, Member, Print, Return,
-    SetIndex, Struct, Try, Unary, Variable, While,
+    Assign, Block, Break, Continue, Extern, ExpressionStatement, For, Function, If, Import, Index, Print,
+    Return, SetIndex, Struct, Try, While,
 )
 from mini_runtime.frontend.expressions import ExpressionParser
 from mini_runtime.frontend.diagnostics import SourceError
+
+
+# "try", "catch" and "finally" are only reserved where a statement starts.
+KEYWORDS = frozenset((
+    "let", "const", "if", "else", "while", "print", "true", "false", "fn", "return", "and", "or", "not",
+    "import", "struct", "extern", "from", "as", "for", "in", "break", "continue",
+))
 
 
 class Parser(ExpressionParser):
@@ -41,9 +48,7 @@ class Parser(ExpressionParser):
             self.error(f"esperado {value!r}")
 
     def name(self):
-        if self.current.kind != "NAME" or self.current.value in {
-            "let", "const", "if", "else", "while", "print", "true", "false", "fn", "return", "and", "or", "not", "import", "struct", "extern", "from", "as", "for", "in", "break", "continue"
-        }:
+        if self.current.kind != "NAME" or self.current.value in KEYWORDS:
             self.error("esperado identificador")
         return self.advance().value
 
@@ -92,139 +97,168 @@ class Parser(ExpressionParser):
 
     def statement(self):
         token = self.current
-        if self.accept("extern"):
-            self.expect("fn")
-            name = self.name()
-            self.expect("(")
-            params = []
-            if not self.accept(")"):
-                while True:
-                    param = self.name()
-                    self.expect(":")
-                    params.append((param, self.type_name()))
-                    if self.accept(")"):
-                        break
-                    self.expect(",")
-            self.expect("-")
-            self.expect(">")
-            result_type = self.type_name()
-            self.expect("from")
-            library = self.string_value()
-            symbol = self.string_value() if self.accept("as") else name
-            node = Extern(name, params, result_type, library, symbol)
-        elif self.accept("import"):
-            node = Import(self.name())
-        elif self.accept("struct"):
-            name = self.name()
-            self.separators()
-            self.expect("{")
-            fields = []
-            self.separators()
-            while not self.accept("}"):
-                field = self.name()
-                self.expect(":")
-                fields.append((field, self.type_name()))
-                if self.accept(","):
-                    self.separators()
-                elif self.current.value != "}" and self.current.kind != "NEWLINE" and self.current.value != ";":
-                    self.error("esperada separação de campos")
-                else:
-                    self.separators()
-            node = Struct(name, fields)
-        elif self.accept("fn"):
-            name = self.name()
-            type_params = []
-            if self.accept("["):
-                type_params.append(self.name())
-                while self.accept(","):
-                    type_params.append(self.name())
-                self.expect("]")
-            self.expect("(")
-            params = []
-            if not self.accept(")"):
-                while True:
-                    param = self.name()
-                    annotation = self.type_name() if self.accept(":") else None
-                    params.append((param, annotation))
-                    if self.accept(")"):
-                        break
-                    self.expect(",")
-            result_type = None
-            if self.accept("-"):
-                self.expect(">")
-                result_type = self.type_name()
-            self.separators()
-            node = Function(name, params, result_type, self.block(), type_params)
-        elif self.accept("try"):
-            self.separators()
-            body = self.block()
-            saved = self.index
-            self.separators()
-            name, handler, final = None, [], []
-            caught = self.accept("catch")
-            if caught:
-                name = self.name()
-                self.separators()
-                handler = self.block()
-                saved = self.index
-                self.separators()
-            if self.accept("finally"):
-                self.separators()
-                final = self.block()
-            else:
-                if not caught:
-                    self.error("try exige catch ou finally")
-                self.index = saved
-            node = Try(body, name, handler, final)
-        elif self.accept("return"):
-            node = Return(self.expression())
-        elif self.accept("if"):
-            condition = self.expression()
-            self.separators()
-            body = self.block()
-            saved = self.index
-            self.separators()
-            otherwise = []
-            if self.accept("else"):
-                self.separators()
-                otherwise = self.block()
-            else:
-                self.index = saved
-            node = If(condition, body, otherwise)
-        elif self.accept("for"):
-            name = self.name()
-            self.expect("in")
-            iterable = self.expression()
-            self.separators()
-            node = For(name, iterable, self.block())
-        elif self.accept("break"):
-            node = Break()
-        elif self.accept("continue"):
-            node = Continue()
-        elif self.accept("while"):
-            condition = self.expression()
-            self.separators()
-            node = While(condition, self.block())
-        elif self.accept("print"):
-            self.expect("(")
-            value = self.expression()
-            self.expect(")")
-            node = Print(value)
+        if self.current.value in STATEMENTS and self.current.kind != "EOF":
+            self.advance()
+            node = STATEMENTS[token.value](self)
         elif self.current.value in ("let", "const") or (
             self.current.kind == "NAME" and self.tokens[self.index + 1].value == "="
         ):
-            constant = self.accept("const")
-            declared = constant or self.accept("let")
-            name = self.name()
-            annotation = self.type_name() if declared and self.accept(":") else None
-            self.expect("=")
-            node = Assign(name, self.expression(), declared, annotation, constant)
+            node = self.assignment()
         else:
-            value = self.expression()
-            if self.accept("="):
-                if not isinstance(value, Index):
-                    self.error("atribuição exige variável ou índice")
-                node = SetIndex(value, self.expression())
-            else:
-                node = ExpressionStatement(value)
+            node = self.expression_statement()
         return self.mark(node, token)
+
+    def items(self, closing, parse_item):
+        """Parse items separated by commas up to the closing symbol."""
+        result = []
+        if not self.accept(closing):
+            result.append(parse_item())
+            while not self.accept(closing):
+                self.expect(",")
+                result.append(parse_item())
+        return result
+
+    def typed_name(self):
+        name = self.name()
+        self.expect(":")
+        return name, self.type_name()
+
+    def parameter(self):
+        name = self.name()
+        return name, self.type_name() if self.accept(":") else None
+
+    def optional_block(self, keyword):
+        """Parse a block introduced by a keyword that may follow line breaks."""
+        saved = self.index
+        self.separators()
+        if self.accept(keyword):
+            self.separators()
+            return self.block()
+        self.index = saved
+        return []
+
+    def assignment(self):
+        constant = self.accept("const")
+        declared = constant or self.accept("let")
+        name = self.name()
+        annotation = self.type_name() if declared and self.accept(":") else None
+        self.expect("=")
+        return Assign(name, self.expression(), declared, annotation, constant)
+
+    def expression_statement(self):
+        value = self.expression()
+        if not self.accept("="):
+            return ExpressionStatement(value)
+        if not isinstance(value, Index):
+            self.error("atribuição exige variável ou índice")
+        return SetIndex(value, self.expression())
+
+    def extern_statement(self):
+        self.expect("fn")
+        name = self.name()
+        self.expect("(")
+        params = self.items(")", self.typed_name)
+        self.expect("-")
+        self.expect(">")
+        result_type = self.type_name()
+        self.expect("from")
+        library = self.string_value()
+        symbol = self.string_value() if self.accept("as") else name
+        return Extern(name, params, result_type, library, symbol)
+
+    def import_statement(self):
+        return Import(self.name())
+
+    def struct_statement(self):
+        name = self.name()
+        self.separators()
+        self.expect("{")
+        fields = []
+        self.separators()
+        while not self.accept("}"):
+            fields.append(self.typed_name())
+            if not self.accept(",") and self.current.value not in ("}", ";") and self.current.kind != "NEWLINE":
+                self.error("esperada separação de campos")
+            self.separators()
+        return Struct(name, fields)
+
+    def function_statement(self):
+        name = self.name()
+        type_params = []
+        if self.accept("["):
+            type_params.append(self.name())
+            while self.accept(","):
+                type_params.append(self.name())
+            self.expect("]")
+        self.expect("(")
+        params = self.items(")", self.parameter)
+        result_type = None
+        if self.accept("-"):
+            self.expect(">")
+            result_type = self.type_name()
+        self.separators()
+        return Function(name, params, result_type, self.block(), type_params)
+
+    def try_statement(self):
+        self.separators()
+        body = self.block()
+        saved = self.index
+        self.separators()
+        name, handler = None, []
+        if self.accept("catch"):
+            name = self.name()
+            self.separators()
+            handler = self.block()
+        elif self.current.value == "finally":
+            self.index = saved
+        else:
+            self.error("try exige catch ou finally")
+        return Try(body, name, handler, self.optional_block("finally"))
+
+    def return_statement(self):
+        return Return(self.expression())
+
+    def if_statement(self):
+        condition = self.expression()
+        self.separators()
+        return If(condition, self.block(), self.optional_block("else"))
+
+    def for_statement(self):
+        name = self.name()
+        self.expect("in")
+        iterable = self.expression()
+        self.separators()
+        return For(name, iterable, self.block())
+
+    def while_statement(self):
+        condition = self.expression()
+        self.separators()
+        return While(condition, self.block())
+
+    def break_statement(self):
+        return Break()
+
+    def continue_statement(self):
+        return Continue()
+
+    def print_statement(self):
+        self.expect("(")
+        value = self.expression()
+        self.expect(")")
+        return Print(value)
+
+
+STATEMENTS = {
+    "extern": Parser.extern_statement,
+    "import": Parser.import_statement,
+    "struct": Parser.struct_statement,
+    "fn": Parser.function_statement,
+    "try": Parser.try_statement,
+    "return": Parser.return_statement,
+    "if": Parser.if_statement,
+    "for": Parser.for_statement,
+    "while": Parser.while_statement,
+    "break": Parser.break_statement,
+    "continue": Parser.continue_statement,
+    "print": Parser.print_statement,
+}

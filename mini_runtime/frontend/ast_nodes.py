@@ -1,4 +1,15 @@
+"""Syntax tree of the Mini language."""
 from dataclasses import dataclass, field
+
+
+class NodeVisitor:
+    """Call the method named after the class of a syntax node."""
+
+    def visit_node(self, prefix, node, *args):
+        method = getattr(self, prefix + type(node).__name__, None)
+        if method is None:
+            raise TypeError(f"Nó desconhecido: {type(node).__name__}")
+        return method(node, *args)
 
 
 class Block(list):

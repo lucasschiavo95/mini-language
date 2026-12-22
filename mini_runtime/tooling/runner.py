@@ -9,7 +9,7 @@ from mini_runtime.frontend.diagnostics import render
 from mini_runtime.frontend.modules import Linker, link
 from mini_runtime.frontend.optimizer import fold
 from mini_runtime.frontend.source import read_source
-from mini_runtime.runtime.limits import Limits, add_limit_options, limits_from_args
+from mini_runtime.runtime.limits import add_limit_options, limits_from_args
 from mini_runtime.runtime.vm import execute
 from mini_runtime.semantics.checker import check, diagnose
 from mini_runtime.tooling.bytecode import load, save
