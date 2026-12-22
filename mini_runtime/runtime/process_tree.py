@@ -15,7 +15,9 @@ def managed_process(argv, stdout, stderr):
         finally:
             child.close()
     elif os.name == "posix":
-        child = subprocess.Popen(argv, stdout=stdout, stderr=stderr, shell=False, start_new_session=True)
+        # The input belongs to Mini and may carry the messages of an editor.
+        child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
+                                 shell=False, start_new_session=True)
         try:
             yield child
         finally:

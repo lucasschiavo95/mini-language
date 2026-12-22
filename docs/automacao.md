@@ -7,7 +7,7 @@ Na pasta do projeto, use
     python mini.py run examples/automacao/paralelo.mini
     python mini.py run examples/automacao/backup.mini -- pasta_origem pasta_destino
 
-Os argumentos após -- chegam à função args() como list[string]. Use exit(código) para encerrar o processo com um código de 0 a 255. eprint escreve uma mensagem na saída de erro.
+Os argumentos após -- chegam à função args() como list[string]. Use exit(código) para encerrar o processo com um código de 0 a 255. Em uma tarefa, exit encerra o programa quando join_task ou parallel_map recebe o resultado. eprint escreve uma mensagem na saída de erro.
 
 O exemplo de backup copia arquivos .txt e pula destinos existentes. Confira os caminhos antes de executá-lo.
 
@@ -18,10 +18,10 @@ O exemplo de backup copia arquivos .txt e pula destinos existentes. Confira os c
 - glob_files(padrão) lista caminhos que correspondem ao padrão.
 - list_dir(p), make_dir(p) e copy_file(origem, destino) retornam Result.
 - read_text(p), write_text(p, texto) e try_read_text(p) trabalham com UTF-8.
-- write_text_atomic(p, texto) retorna Result[bool, string] e substitui o arquivo por renomeação no mesmo diretório. Exige permissão de escrita no destino.
+- write_text_atomic(p, texto) retorna Result[bool, string] e substitui o arquivo por renomeação no mesmo diretório. Mantém as permissões do arquivo existente. Exige permissão de escrita no destino.
 - path_suffix(p), path_stem(p) e path_is_absolute(p) examinam caminhos conforme o sistema operacional.
 - env(nome) retorna Option[string].
-- run_process(lista_de_argumentos) retorna Result[string, string]. A execução usa argumentos separados, sem shell, e tem limite de 30 segundos. Em caso de sucesso, retorna stdout. Em caso de falha, retorna a mensagem de erro.
+- run_process(lista_de_argumentos) retorna Result[string, string]. A execução usa argumentos separados, sem shell e sem entrada padrão, e tem limite de 30 segundos. Em caso de sucesso, retorna stdout. Em caso de falha, retorna a mensagem de erro.
 
 Exemplo
 

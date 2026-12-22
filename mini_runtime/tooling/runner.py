@@ -1,5 +1,6 @@
 """Compile, check and run Mini programs."""
 import argparse
+import os
 import sys
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -43,6 +44,13 @@ def prepare(source, directory, typed=False, optimize=False, cache_dir=None):
     return code
 
 
+def same_file(first, second):
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
 @dataclass
 class Job:
     """One request to compile, check or run a program."""
@@ -80,6 +88,9 @@ class Job:
             return "Informe um arquivo ou código"
         if self.bytecode and (self.typed or self.check or self.optimize or self.output or self.emit_c or self.native):
             return "Para verificar ou otimizar, use o código fonte .mini"
+        target = self.output or self.emit_c or self.native
+        if self.file and target and same_file(self.file, target):
+            return "A saída substituiria o código fonte; escolha outro arquivo"
         return None
 
 

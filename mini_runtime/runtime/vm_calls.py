@@ -1,8 +1,9 @@
 """Dispatch Mini calls while preserving the VM's shared execution state."""
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.runtime.builtin_runtime import builtin_call
+from mini_runtime.runtime.collections_ops import append
 from mini_runtime.runtime.runtime_tasks import task_action
-from mini_runtime.runtime.runtime_values import Environment, check_type, validate_update
+from mini_runtime.runtime.runtime_values import Environment, check_type
 from mini_runtime.semantics.typesystem import BUILTINS, Record, bind_type, complete_bindings, substitute, value_type
 
 
@@ -19,58 +20,61 @@ class CallDispatcher:
         self.active_envs = active_envs
 
     def invoke(self, name, values, labels, depth, token):
-        count = len(values)
         if labels is not None:
-            if name in self.functions:
-                params = self.functions[name].params
-            elif name in self.externals:
-                params = self.externals[name][0]
-            elif name in self.structures:
-                params = self.structures[name]
-            else:
-                raise ValueError("Argumentos nomeados exigem função ou estrutura declarada")
-            values = [values[i] for i in argument_order(params, labels)]
-        if name == "spawn":
-            return self.tasks.spawn(values, token)
-        if name in ("join_task", "cancel_task"):
-            return task_action(name, values)
+            values = [values[i] for i in argument_order(self.parameters(name), labels)]
+        # The compiler rejects functions with the name of a built-in or structure.
+        if name in self.functions:
+            return self.call_function(name, values, depth)
         if name == "append":
             if len(values) != 2 or type(values[0]) is not list:
                 raise ValueError("append exige lista e elemento")
-            if len(values[0]) >= self.budget.limits.max_collection_items:
-                raise ValueError("Limite de tamanho de coleção atingido")
-            values[0].append(values[1])
-            try:
-                validate_update(self.active_envs.values(), values[0], values[1])
-            except (ValueError, RecursionError):
-                values[0].pop()
-                raise
+            append(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
             return True
+        if name == "spawn":
+            return self.tasks.spawn(values, token)
         if name == "parallel_map":
             return self.tasks.parallel_map(values, token)
+        if name in ("join_task", "cancel_task"):
+            return task_action(name, values)
         if name in self.externals:
-            from mini_runtime.runtime.ffi import invoke
-            if self.budget.limits.policy:
-                self.budget.limits.policy.library(self.externals[name][2])
-            result = invoke(self.externals[name], values)
-            self.budget.check_value(result)
-            return result
+            return self.call_external(name, values)
         if name in self.structures:
-            fields = self.structures[name]
-            if count != len(fields):
-                raise ValueError(f"{name} espera {len(fields)} campos")
-            for (field, annotation), value in zip(fields, values):
-                check_type(field, value, annotation)
-            return Record(name, dict(zip((f for f, _ in fields), values)), dict(fields))
+            return self.create_record(name, values)
         if name in BUILTINS:
             result = builtin_call(name, values, self.context)
             self.budget.check_value(result)
             return result
-        if name not in self.functions:
-            raise ValueError(f"Função não definida: {name}")
+        raise ValueError(f"Função não definida: {name}")
+
+    def parameters(self, name):
+        if name in self.functions:
+            return self.functions[name].params
+        if name in self.externals:
+            return self.externals[name][0]
+        if name in self.structures:
+            return self.structures[name]
+        raise ValueError("Argumentos nomeados exigem função ou estrutura declarada")
+
+    def call_external(self, name, values):
+        from mini_runtime.runtime.ffi import invoke
+        if self.budget.limits.policy:
+            self.budget.limits.policy.library(self.externals[name][2])
+        result = invoke(self.externals[name], values)
+        self.budget.check_value(result)
+        return result
+
+    def create_record(self, name, values):
+        fields = self.structures[name]
+        if len(values) != len(fields):
+            raise ValueError(f"{name} espera {len(fields)} campos")
+        for (field, annotation), value in zip(fields, values):
+            check_type(field, value, annotation)
+        return Record(name, {field: value for (field, _), value in zip(fields, values)}, dict(fields))
+
+    def call_function(self, name, values, depth):
         function = self.functions[name]
-        if count != len(function.params):
-            raise ValueError(f"'{name}' espera {len(function.params)} argumentos, recebeu {count}")
+        if len(values) != len(function.params):
+            raise ValueError(f"'{name}' espera {len(function.params)} argumentos, recebeu {len(values)}")
         bindings = {}
         for (_, annotation), value in zip(function.params, values):
             if annotation and not bind_type(value_type(value), annotation, function.type_params, bindings):

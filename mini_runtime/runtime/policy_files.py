@@ -1,11 +1,17 @@
 """File permissions of a policy."""
 import fnmatch
+import os
 from pathlib import Path
+
+
+def real_path(path):
+    """Resolve links. Before Python 3.13, Path.resolve fails on links in a cycle."""
+    return Path(os.path.realpath(path))
 
 
 class FilePermissions:
     def path(self, value, mode):
-        target = Path(value).resolve()
+        target = real_path(Path(value))
         roots = getattr(self, mode)
         if not any(target.is_relative_to(Path(root)) for root in roots):
             raise ValueError(f"Permissão de {mode} negada: {value}")

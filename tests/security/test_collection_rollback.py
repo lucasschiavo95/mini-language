@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from mini_runtime.runtime.collections_ops import execute_collection
+from mini_runtime.runtime.collections_ops import set_index
 
 
 class CollectionRollbackTests(unittest.TestCase):
@@ -13,5 +13,5 @@ class CollectionRollbackTests(unittest.TestCase):
                 with patch("mini_runtime.runtime.collections_ops.validate_update",
                            side_effect=ValueError("limite")):
                     with self.assertRaisesRegex(ValueError, "limite"):
-                        execute_collection("SET_INDEX", (), stack, [])
+                        set_index((), stack, [], 10)
                 self.assertEqual(target, {"existing": 1})

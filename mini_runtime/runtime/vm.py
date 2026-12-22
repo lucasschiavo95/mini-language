@@ -1,6 +1,6 @@
 """Execute Mini bytecode."""
 from mini_runtime.frontend.diagnostics import hide_module_prefix
-from mini_runtime.runtime.collections_ops import COLLECTION_OPS, execute_collection
+from mini_runtime.runtime.collections_ops import COLLECTION_OPS, take
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.limits import Budget, Limits
 from mini_runtime.runtime.operations import OPERATOR_OPS, execute_operator
@@ -8,6 +8,9 @@ from mini_runtime.runtime.runtime_tasks import TaskRuntime
 from mini_runtime.runtime.runtime_values import Environment, boolean
 from mini_runtime.runtime.vm_calls import CallDispatcher
 from mini_runtime.semantics.typesystem import Variant, substitute
+
+
+FIRST_FRAMES, LAST_FRAMES = 10, 5
 
 
 class MiniRuntimeError(ValueError):
@@ -20,7 +23,11 @@ class MiniRuntimeError(ValueError):
             self.frames.append(f"em {hide_module_prefix(name)} (linha {token.line}, coluna {token.col})")
 
     def __str__(self):
-        return super().__str__() + "".join("\n  " + frame for frame in self.frames)
+        frames = self.frames
+        omitted = len(frames) - FIRST_FRAMES - LAST_FRAMES
+        if omitted > 1:
+            frames = [*frames[:FIRST_FRAMES], f"... {omitted} chamadas omitidas ...", *frames[-LAST_FRAMES:]]
+        return super().__str__() + "".join("\n  " + frame for frame in frames)
 
 
 def located(error, token):
@@ -146,20 +153,16 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                     env = env.parent
                     active_envs[depth] = env
                 elif op in ("CALL", "CALL_NAMED"):
-                    name, count = instruction[1], instruction[2]
-                    values = stack[-count:] if count else []
-                    if count:
-                        del stack[-count:]
+                    values = take(stack, instruction[2])
                     labels = instruction[3] if op == "CALL_NAMED" else None
-                    stack.append(calls.invoke(name, values, labels, depth, code.locations[index]))
+                    stack.append(calls.invoke(instruction[1], values, labels, depth, code.locations[index]))
                 elif op == "RETURN":
                     return "return", stack.pop()
                 elif op in ("DECLARE", "CONST"):
                     env.declare(instruction[1], stack.pop(), substitute(instruction[2], type_bindings),
                                 constant=op == "CONST")
                 elif op in COLLECTION_OPS:
-                    execute_collection(op, instruction[1:], stack, active_envs.values(),
-                                       limits.max_collection_items)
+                    COLLECTION_OPS[op](instruction[1:], stack, active_envs.values(), limits.max_collection_items)
                 elif op == "ITER_NEXT":
                     try:
                         stack.append(next(iterators[-1]))

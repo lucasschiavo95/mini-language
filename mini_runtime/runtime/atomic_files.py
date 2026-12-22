@@ -1,47 +1,66 @@
-"""Atomic UTF-8 replacement, using pinned directories in restricted mode."""
+"""Atomic file replacement, using pinned directories in restricted mode."""
 import os
-import tempfile
+import stat
 from pathlib import Path
 from uuid import uuid4
 
 
 def write_atomic(path, text, *, restricted):
-    path = Path(path)
     data = text.encode("utf-8")
     if not restricted:
-        fd, name = tempfile.mkstemp(dir=path.parent)
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(data)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(name, path)
-        finally:
-            try:
-                os.unlink(name)
-            except FileNotFoundError:
-                pass
+        replace_file(path, data)
         return
+    path = Path(path)
     if not path.is_absolute() or not path.name or ".." in path.parts:
         raise ValueError("Caminho de escrita inválido")
     if os.name == "nt":
         _windows_write(path, data)
         return
-    from mini_runtime.runtime.scoped_directories import _posix_directory
-    with _posix_directory(path.parent) as directory:
-        name = ".mini-" + uuid4().hex
-        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+    from mini_runtime.runtime.scoped_directories import posix_directory
+    with posix_directory(path.parent) as directory:
+        _replace(path.name, _temporary_name(), data, directory)
+
+
+def replace_file(path, data):
+    """Replace the contents of a file in one step. A link keeps pointing to it."""
+    path = Path(os.path.realpath(path))
+    _replace(path, path.with_name(_temporary_name()), data)
+
+
+def _temporary_name():
+    return ".mini-" + uuid4().hex
+
+
+def _replace(target, temporary, data, directory=None):
+    mode = _permissions(target, directory)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    # A new file gets the default permissions of the user. The copy of an
+    # existing file stays private until it has the permissions of the original.
+    fd = os.open(temporary, flags, 0o666 if mode is None else 0o600, dir_fd=directory)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            if mode is not None:
+                os.fchmod(fd, mode)
+            os.fsync(fd)
+        os.replace(temporary, target, src_dir_fd=directory, dst_dir_fd=directory)
+    finally:
         try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(data)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(name, path.name, src_dir_fd=directory, dst_dir_fd=directory)
-        finally:
-            try:
-                os.unlink(name, dir_fd=directory)
-            except FileNotFoundError:
-                pass
+            os.unlink(temporary, dir_fd=directory)
+        except FileNotFoundError:
+            pass
+
+
+def _permissions(target, directory):
+    """Return the POSIX permissions of an existing regular file, or None."""
+    if os.name == "nt":
+        return None
+    try:
+        mode = os.stat(target, dir_fd=directory, follow_symlinks=False).st_mode
+    except FileNotFoundError:
+        return None
+    return mode & 0o777 if stat.S_ISREG(mode) else None
 
 
 def _windows_write(path, data):
@@ -51,7 +70,7 @@ def _windows_write(path, data):
     from mini_runtime.runtime.windows_directories import _directory
     from mini_runtime.runtime.windows_files import _IoStatus, _ObjectAttributes, _UnicodeString, final_path
 
-    name = ".mini-" + uuid4().hex
+    name = _temporary_name()
     if any(c in path.name for c in "\\/:\0") or path.name.endswith((" ", ".")):
         raise ValueError("Nome de arquivo inválido")
     with _directory(path.parent) as (kernel, nt, parent):

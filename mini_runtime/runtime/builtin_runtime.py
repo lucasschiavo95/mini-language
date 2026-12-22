@@ -105,13 +105,7 @@ def parse_number(name, args, context):
     value = args[0]
     if type(value) is not str:
         raise ValueError(f"{name} exige string")
-    try:
-        result = int(value) if name == "parse_int" else float(value)
-        if type(result) is float and not math.isfinite(result):
-            raise ValueError("Número não finito")
-        return Variant("Ok", check_number(result))
-    except ValueError as error:
-        return Variant("Err", str(error))
+    return convert(name.replace("parse", "to"), value)
 
 
 @handler("sqrt", "abs")
@@ -194,7 +188,7 @@ def text_file(name, args, context):
         if context.policy:
             write_text_scoped(context.path, args[1], context.policy, resolved=True)
         else:
-            Path(args[0]).write_text(args[1], encoding="utf-8")
+            Path(args[0]).write_text(args[1], encoding="utf-8", newline="\n")
         return True
     except OSError as error:
         raise ValueError(f"Falha de arquivo: {error}") from None
@@ -216,12 +210,19 @@ def reject_constant(value):
     raise ValueError(f"Constante JSON inválida: {value}")
 
 
+def finite_float(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"Número JSON fora do intervalo: {text}")
+    return value
+
+
 @handler("json_parse")
 def json_parse(name, args, context):
     if type(args[0]) is not str:
         raise ValueError("json_parse exige string")
     try:
-        return Variant("Ok", JsonValue(json.loads(args[0], parse_constant=reject_constant)))
+        return Variant("Ok", JsonValue(json.loads(args[0], parse_constant=reject_constant, parse_float=finite_float)))
     except RecursionError:
         return Variant("Err", "JSON excede a profundidade máxima")
     except ValueError as error:
