@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.15.0
 
 - `for` com dois nomes, como em `for chave, valor in dicionario` e `for posicao, item in lista`.
 - `//` divide inteiros e arredonda para baixo; há também `//=`.
