@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.9.0
 
 - Adiciona `match`, para constantes e para as variantes de `Option` e `Result`, na VM e no
   backend C. O verificador recusa um `match` que não trate todos os casos.
