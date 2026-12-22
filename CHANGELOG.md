@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.7.1
 
 - `import`, `struct` ou `extern` dentro de um bloco mostra um erro com posição, em vez de uma
   falha interna que também encerrava o servidor do editor.
