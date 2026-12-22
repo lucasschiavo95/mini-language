@@ -27,18 +27,20 @@ CORE_ARITIES = {
                      "unwrap", "unwrap_err", "keys", "upper", "lower", "trim",
                      "read_text", "try_read_text", "parse_int", "parse_float",
                      "assert", "json_parse", "json_stringify", "json_as_string",
-                     "json_as_int", "http_get", "to_int", "to_float", "to_string", "freeze", "thaw"), 1),
+                     "json_as_int", "http_get", "to_int", "to_float", "to_string", "freeze", "thaw", "fail"), 1),
     "Nothing": 0,
-    "value_or": 2,
-    "write_text": 2,
-    "get": 2,
-    "json_get": 2,
+    **dict.fromkeys(("value_or", "write_text", "get", "json_get", "min", "max"), 2),
 }
 
 AUTOMATION = set(AUTOMATION_SIGNATURES)
 TASK_ACTIONS = {"join_task", "cancel_task"}
 TASK_STARTERS = {"spawn", "parallel_map"}
 BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS}
+# Added after programs could already use these names. A declaration in the program replaces them.
+REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replace"}
+RESERVED_BUILTINS = BUILTINS - REPLACEABLE_BUILTINS
+# Calls that never come back to the next statement.
+ENDING_BUILTINS = {"fail", "exit"}
 
 
 def check_arity(name, count):

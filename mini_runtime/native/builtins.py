@@ -3,7 +3,7 @@
 Each entry receives the result type, the argument types and the C names of the
 arguments.
 """
-from mini_runtime.native.types import box, c_string, unbox
+from mini_runtime.native.types import box, c_string, member_field, unbox
 from mini_runtime.semantics.typesystem import split_type
 
 VARIANT_TAGS = {"Nothing": 0, "Some": 1, "Ok": 2, "Err": 3}
@@ -70,8 +70,25 @@ def absolute(kind, types, args):
 
 
 def number_range(kind, types, args):
-    start, end = args if len(args) == 2 else ("INT64_C(0)", *args)
-    return f"range_list({start}, {end})"
+    start, end, step = {1: ("INT64_C(0)", *args, "1"), 2: (*args, "1"), 3: args}[len(args)]
+    return f"range_list({start}, {end}, {step})"
+
+
+def sort(kind, types, args):
+    element = split_type(kind)[1][0]
+    return f"list_sort({args[0]}, '{member_field(element)}')"
+
+
+def take_slice(kind, types, args):
+    end = args[2] if len(args) == 3 else "INT64_MAX"
+    return f"{'text_slice' if kind == 'string' else 'list_slice'}({args[0]}, {args[1]}, {end})"
+
+
+def remove(kind, types, args):
+    base, inner = split_type(types[0])
+    if base == "list":
+        return unbox(kind, f"list_remove({args[0]}, {args[1]})")
+    return unbox(kind, f"dict_remove({args[0]}, {box(inner[0], args[1])})")
 
 
 BUILTIN_CALLS = {
@@ -89,6 +106,13 @@ BUILTIN_CALLS = {
     "append": append,
     "len": length,
     "range": number_range,
+    "sort": sort,
+    "slice": take_slice,
+    "remove": remove,
+    "replace": helper("text_replace"),
+    "min": lambda kind, types, args: f"({args[1]} < {args[0]} ? {args[1]} : {args[0]})",
+    "max": lambda kind, types, args: f"({args[1]} > {args[0]} ? {args[1]} : {args[0]})",
+    "fail": lambda kind, types, args: f"(fail({args[0]}), false)",
     "sqrt": helper("root"),
     "abs": absolute,
     "assert": lambda kind, types, args: f"({args[0]} ? true : (fail_assert(), false))",

@@ -3,8 +3,8 @@ let numero: int = 1
 let soma: int = 0
 
 while numero <= 5 {
-    soma = soma + numero
-    numero = numero + 1
+    soma += numero
+    numero += 1
 }
 
 if soma > 10 {
@@ -12,4 +12,3 @@ if soma > 10 {
 } else {
     print(0)
 }
-

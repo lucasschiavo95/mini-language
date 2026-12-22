@@ -11,4 +11,3 @@ if media >= 7.0 and nome != "" {
 print(len(notas))
 print(sqrt(9))
 print(abs(-5))
-

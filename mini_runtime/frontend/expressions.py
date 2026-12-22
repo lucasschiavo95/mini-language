@@ -2,7 +2,7 @@
 import json
 
 from mini_runtime.frontend.ast_nodes import (
-    Binary, Call, DictLiteral, Index, ListLiteral, Literal, Member, Unary, Variable,
+    Binary, Call, DictLiteral, Index, Interpolation, ListLiteral, Literal, Member, Unary, Variable,
 )
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.runtime.numeric import INT_MIN
@@ -26,7 +26,13 @@ class ExpressionParser:
         node = self.sum()
         if self.current.value in ("==", "!=", "<", "<=", ">", ">="):
             op = self.advance().value
-            node = self.mark(Binary(node, op, self.sum()), token)
+            return self.mark(Binary(node, op, self.sum()), token)
+        if self.accept("in"):
+            return self.mark(Binary(node, "in", self.sum()), token)
+        if self.current.value == "not" and self.tokens[self.index + 1].value == "in":
+            self.advance()
+            self.advance()
+            return self.mark(Unary("not", self.mark(Binary(node, "in", self.sum()), token)), token)
         return node
 
     def binary(self, operand, operators):
@@ -46,7 +52,7 @@ class ExpressionParser:
     def factor(self):
         token = self.current
         if self.accept("-"):
-            if self.current.kind == "NUMBER" and self.current.value == "9223372036854775808":
+            if self.current.kind == "NUMBER" and self.current.value.replace("_", "") == "9223372036854775808":
                 self.advance()
                 return self.mark(Literal(INT_MIN), token)
             return self.mark(Unary("-", self.factor()), token)
@@ -69,22 +75,42 @@ class ExpressionParser:
         if token.kind != "STRING":
             self.error("esperada string")
         self.advance()
+        return self.unescape(token, token.value)
+
+    def unescape(self, token, quoted):
         try:
-            return json.loads(token.value)
+            return json.loads(quoted)
         except ValueError:
             raise SourceError("escape inválido", token) from None
+
+    def interpolation(self):
+        """Parse the pieces of a $"..." string, whose start was already read."""
+        parts = []
+        while self.current.kind != "CLOSE":
+            token = self.advance()
+            if token.kind == "TEXT":
+                text = token.value.replace("{{", "{").replace("}}", "}")
+                parts.append(self.mark(Literal(self.unescape(token, f'"{text}"')), token))
+            else:
+                parts.append(self.expression())
+                self.expect("}")
+        self.advance()
+        return Interpolation(parts)
 
     def primary(self):
         token = self.current
         if token.kind == "NUMBER":
             self.advance()
             try:
-                value = float(token.value) if "." in token.value else int(token.value)
+                value = int(token.value) if token.value.replace("_", "").isdigit() else float(token.value)
             except ValueError:
                 raise SourceError("literal numérico inválido", token) from None
             return self.mark(Literal(value), token)
         if token.kind == "STRING":
             return self.mark(Literal(self.string_value()), token)
+        if token.kind == "OPEN":
+            self.advance()
+            return self.mark(self.interpolation(), token)
         if self.accept("true") or self.accept("false"):
             return self.mark(Literal(token.value == "true"), token)
         if self.accept("("):

@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from mini_runtime.runtime.conversions import convert
+from mini_runtime.runtime.errors import ProgramFailure
 from mini_runtime.runtime.frozen import Frozen, freeze, thaw
 from mini_runtime.runtime.io_runtime import fetch, read_text_limited, write_text_scoped
 from mini_runtime.runtime.numeric import check_number
@@ -118,6 +119,19 @@ def number(name, args, context):
     if value < 0:
         raise ValueError("sqrt exige número não negativo")
     return math.sqrt(value)
+
+
+@handler("min", "max")
+def smaller_or_larger(name, args, context):
+    if type(args[0]) not in (int, float) or type(args[0]) is not type(args[1]):
+        raise ValueError(f"{name} exige dois números do mesmo tipo")
+    return min(args) if name == "min" else max(args)
+
+
+@handler("fail")
+def fail(name, args, context):
+    require_strings(name, args)
+    raise ProgramFailure(args[0])
 
 
 @handler("assert")

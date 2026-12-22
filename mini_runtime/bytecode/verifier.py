@@ -6,10 +6,11 @@ STACK = {
     **dict.fromkeys(("PUSH", "LOAD", "ITER_NEXT"), (0, 1)),
     **dict.fromkeys(("DECLARE", "CONST", "STORE", "POP", "PRINT", "ITER_INIT", "JUMP_IF_FALSE"), (1, -1)),
     **dict.fromkeys(("NEG", "NOT", "CHECK_BOOL", "FIELD", "PROPAGATE"), (1, 0)),
-    **dict.fromkeys(("ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "INDEX"), (2, -1)),
+    **dict.fromkeys(("ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "INDEX"), (2, -1)),
     **dict.fromkeys(("ENTER", "LEAVE", "UNWIND", "ITER_END", "JUMP", "LOOP_DISPATCH", "ESCAPE", "RETURN",
-                     "DEF", "EXTERN", "STRUCT", "TRY"), (0, 0)),
+                     "RETURN_NOTHING", "DEF", "EXTERN", "STRUCT", "TRY"), (0, 0)),
     "SET_INDEX": (3, -3),
+    "SET_FIELD": (2, -2),
 }
 
 
@@ -33,7 +34,7 @@ def misplaced(op, state, function, protected):
     height, _, iterators = state
     if op == "PROPAGATE" and not function:
         return "? fora de função"
-    if op == "RETURN" and (not function or height != 1):
+    if op in ("RETURN", "RETURN_NOTHING") and (not function or height != (op == "RETURN")):
         return "retorno inválido"
     if op == "ESCAPE" and not protected:
         return "saída de laço fora de try"
@@ -89,7 +90,7 @@ def verify(code, *, function=False, protected=False):
         problem = misplaced(op, state, function, protected)
         if problem:
             fail(pc, problem)
-        if op in ("RETURN", "ESCAPE"):
+        if op in ("RETURN", "RETURN_NOTHING", "ESCAPE"):
             continue
         need, change = effect
         if state[0] < need:

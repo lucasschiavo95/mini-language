@@ -2,7 +2,8 @@
 from mini_runtime.frontend.ast_nodes import Extern, Function, Struct
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.semantics.checker_scope import Scope
-from mini_runtime.semantics.typesystem import BUILTINS
+from mini_runtime.semantics.checker_statements import NO_VALUE
+from mini_runtime.semantics.typesystem import RESERVED_BUILTINS
 
 RESERVED_TYPES = {"int", "float", "bool", "string", "json", "any", "list", "dict",
                   "Option", "Result", "Task", "Frozen"}
@@ -20,7 +21,7 @@ class DeclarationChecks:
             return False
 
     def register_struct(self, node):
-        if node.name in self.structs or node.name in BUILTINS or node.name in RESERVED_TYPES:
+        if node.name in self.structs or node.name in RESERVED_BUILTINS or node.name in RESERVED_TYPES:
             self.error(node, f"estrutura duplicada ou reservada: {node.name}")
         fields = dict(node.fields)
         if len(fields) != len(node.fields):
@@ -28,10 +29,10 @@ class DeclarationChecks:
         self.structs[node.name] = fields
 
     def register_function(self, node):
-        if node.name in self.functions or node.name in self.structs or node.name in BUILTINS:
+        if node.name in self.functions or node.name in self.structs or node.name in RESERVED_BUILTINS:
             self.error(node, f"função duplicada ou reservada: {node.name}")
-        if not node.result_type or any(t is None for _, t in node.params):
-            self.error(node, "tipagem estática exige tipos nos parâmetros e no retorno")
+        if any(t is None for _, t in node.params):
+            self.error(node, "declare o tipo dos parâmetros, como em (nome: string)")
         if len({name for name, _ in node.params}) != len(node.params):
             self.error(node, "parâmetro duplicado")
         if len(set(node.type_params)) != len(node.type_params) or set(node.type_params) & (
@@ -66,7 +67,8 @@ class DeclarationChecks:
             scope = Scope(self.global_scope)
             scope.types.update(fn.params)
             before = len(self.errors)
-            if not self.statements(fn.body, scope, fn.result_type) and len(self.errors) == before:
+            returns = self.statements(fn.body, scope, fn.result_type or NO_VALUE)
+            if fn.result_type and not returns and len(self.errors) == before:
                 self.declaration_attempt(self.error, fn, f"a função {fn.name} precisa retornar em todos os caminhos")
         self.type_vars = set()
         self.return_type = None

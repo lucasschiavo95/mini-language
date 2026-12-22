@@ -8,11 +8,26 @@ Use `mini check arquivo.mini` para verificar um programa. A interface
 
 Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
 Strings usam aspas duplas e escapes JSON. Comentários começam com `#`.
+Números aceitam `1_000_000` e `1.5e3`.
 Comandos terminam em quebra de linha ou ponto e vírgula. Operadores lógicos
 usam curto-circuito. `/` divide e sempre retorna `float`; `%` retorna o resto,
 com o sinal do divisor, o que serve para testar múltiplos e percorrer listas
 em círculo. Consulte a [especificação](especificacao.md) para as
 regras numéricas e a gramática.
+
+Uma string iniciada por `$` recebe valores entre chaves. Cada valor deve ser
+`int`, `float`, `bool` ou `string`. Escreva `{{` e `}}` para ter uma chave.
+
+```mini
+let nome = "Ana"
+let notas = [7.5, 9.0]
+print($"{nome} tem {len(notas)} notas, a maior é {max(notas[0], notas[1])}")
+```
+
+`in` e `not in` procuram um elemento em uma lista, uma chave em um dicionário
+ou um trecho em uma string. `<`, `<=`, `>` e `>=` também comparam strings, pela
+ordem dos caracteres Unicode: maiúsculas vêm antes de minúsculas e letras
+acentuadas vêm depois de `z`.
 
 ## Variáveis e controle de fluxo
 
@@ -20,7 +35,7 @@ regras numéricas e a gramática.
 const limite: int = 3
 let total = 0
 for n in range(limite) {
-    total = total + n
+    total += n
 }
 if total > 0 {
     print(total)
@@ -28,6 +43,7 @@ if total > 0 {
 ```
 
 Blocos criam escopos locais. `const` impede a reatribuição do vínculo.
+`+=`, `-=`, `*=`, `/=` e `%=` alteram variáveis, índices e campos.
 Há também `else if`, `while`, `break`, `continue` e `return`.
 
 `match` escolhe um bloco pelo valor. Ele aceita constantes `int`, `string` e
@@ -60,15 +76,31 @@ fn identidade[T](valor: T) -> T {
 print(identidade(42))
 ```
 
-Os tipos genéricos são inferidos pelos argumentos. Parâmetros e retornos
-de funções exigem tipos na verificação estática. Estruturas usam `struct`
-e têm tipos nominais. Argumentos posicionais precedem os nomeados.
+Os tipos genéricos são inferidos pelos argumentos. Parâmetros exigem tipos
+na verificação estática. Argumentos posicionais precedem os nomeados.
+Uma função sem `->` não retorna valor, e `return` sozinho sai dela.
 
 ```mini
 fn soma(a: int, b: int) -> int {
     return a + b
 }
 print(soma(b: 2, a: 1))
+```
+
+Estruturas usam `struct` e têm tipos nominais. Os campos podem mudar, e a
+mudança aparece em todas as variáveis que guardam o mesmo valor, como nas listas.
+
+```mini
+struct Conta {
+    dono: string
+    saldo: int
+}
+fn depositar(conta: Conta, valor: int) {
+    conta.saldo += valor
+}
+let conta = Conta("Ana", 10)
+depositar(conta, 5)
+print(conta.saldo)
 ```
 
 ## Coleções e erros
@@ -78,6 +110,13 @@ ou atribuição por índice para alterar coleções. `get` retorna uma
 `Option` para chaves ausentes. `freeze` cria uma cópia imutável profunda
 de listas e dicionários com valores primitivos. `thaw` cria uma cópia
 mutável independente.
+
+| Função | Resultado |
+| --- | --- |
+| `sort(lista)` | Nova lista em ordem crescente, para `int`, `float` e `string` |
+| `slice(valor, inicio, fim)` | Parte de uma lista ou string; o fim é opcional e posições negativas contam do final |
+| `remove(lista, indice)` ou `remove(dicionario, chave)` | Retira e retorna o valor |
+| `range(inicio, fim, passo)` | Lista de inteiros; início e passo são opcionais |
 
 ```mini
 let resultado: Result[int, string] = parse_int("42")
@@ -90,6 +129,7 @@ if is_ok(resultado) {
 
 `Option[T]` usa `Some` ou `Nothing`. `Result[T, E]` usa `Ok`
 ou `Err`. `try`, `catch` e `finally` tratam erros de execução.
+`fail(mensagem)` gera um erro, e `catch` recebe exatamente essa mensagem.
 O bloco `finally` também executa em saídas por `return`, `break` e
 `continue`.
 
@@ -97,7 +137,7 @@ O bloco `finally` também executa em saídas por `return`, `break` e
 
 `to_int`, `to_float` e `to_string` retornam `Result`.
 Conversões numéricas rejeitam booleanos e valores não finitos.
-`len`, `keys`, `upper`, `lower`, `trim`, `sqrt` e `abs` oferecem
+`len`, `keys`, `upper`, `lower`, `trim`, `sqrt`, `abs`, `min` e `max` oferecem
 operações básicas. `json_parse` retorna `Result`, enquanto `json_get`,
 `json_as_string` e `json_as_int` retornam `Option`.
 Veja [automação](automacao.md) para arquivos, processos e integração C.
@@ -107,6 +147,7 @@ Veja [automação](automacao.md) para arquivos, processos e integração C.
 `starts_with(texto, prefixo)` e `ends_with(texto, sufixo)` retornam bool.
 `split_text(texto, separador)` retorna `Result[list[string], string]` e
 rejeita separadores vazios ou resultados acima do limite de coleção.
+`replace(texto, procurado, novo)` troca todas as ocorrências.
 `join_text(lista, separador)` retorna string e respeita o limite de tamanho.
 
 ```mini
@@ -139,3 +180,9 @@ como erro estruturado em `Result[T, dict[string, string]]`.
 `now_utc` retorna uma data ISO 8601 em UTC. `date_add_days` e
 `date_diff_seconds` retornam `Result`. Datas sem fuso são interpretadas
 como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
+
+## Nomes das funções da linguagem
+
+Um programa não pode declarar funções com os nomes das funções da linguagem.
+A exceção são as que chegaram depois da versão 2.9: `fail`, `max`, `min`,
+`remove`, `replace`, `slice` e `sort`. Se o programa declarar uma delas, vale a dele.

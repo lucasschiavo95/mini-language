@@ -4,4 +4,3 @@ fn quadrado(x: int) -> int {
 
 let n: int = 7
 print(quadrado(n))
-

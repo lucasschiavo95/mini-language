@@ -3,8 +3,10 @@ import math
 
 from mini_runtime.frontend.ast_nodes import Binary, DictLiteral, ListLiteral, Literal, Variable
 from mini_runtime.frontend.callargs import argument_order
+from mini_runtime.frontend.lowering import joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_string, ctype, member_field, unbox
+from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.typesystem import merge_types, split_type
 
 SCALARS = ("int", "float", "bool")
@@ -43,11 +45,15 @@ class NativeExpressions:
         elif base in ("Option", "Result"):
             self.display_variant(base, args, value)
         elif kind in self.checker.structs:
+            if kind in self.displayed:
+                raise ValueError(f"Impressão nativa de {kind}, que contém o próprio tipo, não suportada")
+            self.displayed.append(kind)
             self.line(f'fputs("{kind}(", stdout);')
             for i, (field, field_type) in enumerate(self.checker.structs[kind].items()):
                 self.line(f'fputs("{", " if i else ""}{field}=", stdout);')
                 self.display(field_type, f"{value}->f_{field}")
             self.line("putchar(')');")
+            self.displayed.pop()
         else:
             raise ValueError(f"Impressão nativa de {kind} neste contexto não suportada")
 
@@ -130,9 +136,9 @@ class NativeExpressions:
         if kind == "bool":
             return self.temp(kind, "true" if value else "false")
         if kind == "int":
-            if value == -(1 << 63):
+            if value == INT_MIN:
                 return self.temp(kind, "INT64_MIN")
-            if not 0 <= value <= 9223372036854775807:
+            if not INT_MIN < value <= INT_MAX:
                 raise ValueError("Inteiro fora do intervalo de 64 bits do backend C")
             return self.temp(kind, f"INT64_C({value})")
         if not math.isfinite(value):
@@ -156,6 +162,9 @@ class NativeExpressions:
             return self.temp(kind, f"!{value}")
         return self.temp(kind, f"sub_i(0, {value})" if kind == "int" else f"-{value}")
 
+    def expr_Interpolation(self, node, kind, scope, symbols):
+        return self.expr(joined(node), scope, symbols)
+
     def expr_Binary(self, node, kind, scope, symbols):
         left = self.expr(node.left, scope, symbols)
         if node.op in ("and", "or"):
@@ -165,10 +174,29 @@ class NativeExpressions:
             return result
         right = self.expr(node.right, scope, symbols)
         operands = self.kind(node.left, scope), self.kind(node.right, scope)
+        if node.op == "in":
+            return self.membership(*operands, left, right)
         result = self.temp(kind, self.binary_expression(node.op, kind, operands, left, right))
         if kind == "string" and self.text_temporaries is not None:
             self.text_temporaries.append(result)
         return result
+
+    def membership(self, item_kind, container_kind, item, container):
+        base, types = split_type(container_kind)
+        if base == "Frozen":
+            base, types = split_type(types[0])
+        if base == "string":
+            return self.temp("bool", f"(strstr({container}, {item}) != NULL)")
+        if types[0] == "?":
+            return self.temp("bool", "false")
+        if base == "dict":
+            return self.temp("bool", f"(dict_find({container}, {box(types[0], item)}) != {container}->len)")
+        common = merge_types(item_kind, types[0]) if split_type(item_kind)[0] != "Frozen" else types[0]
+        found, index = self.temp("bool", "false"), self.unique("idx")
+        with self.braces(f"for (size_t {index} = 0; !{found} && {index} < {container}->len; ++{index}) {{"):
+            element = self.temp(types[0], unbox(types[0], f"{container}->items[{index}]"))
+            self.line(f"{found} = {self.equality.compare(common, element, item, 'NULL')};")
+        return found
 
     def binary_expression(self, op, kind, operands, left, right):
         if op in ("==", "!="):
@@ -180,8 +208,8 @@ class NativeExpressions:
                     raise ValueError("Tipos incompatíveis na comparação nativa")
                 equal = self.equality.compare(common, left, right, "NULL")
                 return equal if op == "==" else f"(!{equal})"
-        if kind == "string":
-            return f"text_add({left}, {right})"
+        if operands[0] == "string":
+            return f"text_add({left}, {right})" if op == "+" else f"(strcmp({left}, {right}) {op} 0)"
         if op == "/":
             return f"divide({left}, {right})"
         if kind == "int":
@@ -192,6 +220,24 @@ class NativeExpressions:
 
     def expr_Call(self, node, kind, scope, symbols):
         name = node.name
+        if name in self.checker.structs or name in self.checker.functions:
+            return self.temp(kind, self.function_call(node, scope, symbols))
+        args = [self.expr(arg, scope, symbols) for arg in node.args]
+        types = [self.kind(arg, scope) for arg in node.args]
+        if name == "error_info":
+            return self.error_info(kind, *args)
+        if name in ("freeze", "thaw"):
+            return self.temp(kind, self.clones.copy(
+                types[0] if name == "freeze" else split_type(types[0])[1][0], args[0]))
+        if name == "append":
+            self.refuse_cycle(types[0], *args)
+        if name not in BUILTIN_CALLS:
+            raise ValueError(f"Função não suportada no backend C: {name}")
+        return self.temp(kind, BUILTIN_CALLS[name](kind, types, args))
+
+    def function_call(self, node, scope, symbols):
+        """Return the C call of a function or structure of the program."""
+        name = node.name
         args = [self.expr(arg, scope, symbols) for arg in node.args]
         types = [self.kind(arg, scope) for arg in node.args]
         structs, functions = self.checker.structs, self.checker.functions
@@ -200,19 +246,10 @@ class NativeExpressions:
             order = argument_order(params, node.labels)
             args, types = [args[i] for i in order], [types[i] for i in order]
         if name in structs:
-            expression = f"new_{name}({', '.join(args)})"
-        elif name in functions:
-            symbol = self.specialize(name, types) if functions[name].type_params else self.functions[name]
-            expression = f"{symbol}({', '.join(args)})"
-        elif name in ("freeze", "thaw"):
-            expression = self.clones.copy(types[0] if name == "freeze" else split_type(types[0])[1][0], args[0])
-        elif name == "error_info":
-            return self.error_info(kind, *args)
-        elif name in BUILTIN_CALLS:
-            expression = BUILTIN_CALLS[name](kind, types, args)
+            symbol = f"new_{name}"
         else:
-            raise ValueError(f"Função não suportada no backend C: {name}")
-        return self.temp(kind, expression)
+            symbol = self.specialize(name, types) if functions[name].type_params else self.functions[name]
+        return f"{symbol}({', '.join(args)})"
 
     def error_info(self, kind, code, message):
         result = self.temp(kind, "dict_new('s')")

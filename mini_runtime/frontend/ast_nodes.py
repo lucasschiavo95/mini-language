@@ -67,8 +67,34 @@ class Index:
 
 
 @dataclass
+class Member:
+    value: object
+    name: str
+
+
+@dataclass
 class SetIndex:
     target: Index
+    value: object
+
+
+@dataclass
+class Interpolation:
+    """The text pieces and expressions of a $"..." string."""
+    parts: list
+
+
+@dataclass
+class SetField:
+    target: Member
+    value: object
+
+
+@dataclass
+class Update:
+    """A compound assignment such as += to a name, index or field."""
+    target: object
+    op: str
     value: object
 
 
@@ -162,12 +188,6 @@ class Extern:
     library: str
     symbol: str
     type_params: list = field(default_factory=list)
-
-
-@dataclass
-class Member:
-    value: object
-    name: str
 
 
 @dataclass

@@ -12,4 +12,3 @@ let ativo: bool = true
 if ativo {
     print(1)
 }
-

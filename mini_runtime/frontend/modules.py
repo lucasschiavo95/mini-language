@@ -7,7 +7,7 @@ from mini_runtime.frontend.ast_nodes import Call, Function, Import, Literal
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.source import read_source
-from mini_runtime.semantics.typesystem import BUILTINS
+from mini_runtime.semantics.typesystem import BUILTINS, REPLACEABLE_BUILTINS
 
 
 def project_root(directory):
@@ -25,6 +25,7 @@ class Linker:
         self.loading = set()
         self.functions = []
         self.sources = {}
+        self.builtins_used = {}
 
     def rewrite(self, value, names, prefix=""):
         if isinstance(value, Call):
@@ -33,6 +34,8 @@ class Linker:
                 target = value.args[0]
                 if type(target.value) is str:
                     target.value = names.get(target.value, prefix + target.value)
+            if prefix and value.name in REPLACEABLE_BUILTINS and value.name not in names:
+                self.builtins_used.setdefault(value.name, value.token)
             value.name = names.get(value.name, value.name if value.name in BUILTINS else prefix + value.name)
         if isinstance(value, (list, tuple)):
             for item in value:
@@ -124,6 +127,10 @@ class Linker:
         self.root = project_root(directory)
         names = self.imports(nodes, Path(directory))
         root = [node for node in nodes if not isinstance(node, Import)]
+        for node in root:
+            if isinstance(node, Function) and node.name in self.builtins_used:
+                module = Path(self.builtins_used[node.name].source).name
+                raise SourceError(f"o módulo {module} usa a função {node.name} da linguagem; escolha outro nome", node.token)
         self.rewrite(root, names)
         return self.functions + root
 

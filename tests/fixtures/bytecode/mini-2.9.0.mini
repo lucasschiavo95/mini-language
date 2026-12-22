@@ -1,0 +1,9 @@
+fn sort(valor: int) -> int { return valor % 5 }
+fn texto(r: Result[int, string]) -> string {
+    match r {
+        Ok(n) { return unwrap(to_string(sort(n))) }
+        Err(e) { return e }
+    }
+}
+print(texto(Ok(12)))
+print(texto(Err("vazio")))

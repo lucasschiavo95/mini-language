@@ -61,7 +61,7 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
             except MiniRuntimeError as error:
                 if name is None:
                     raise
-                signal = run_block(handler, env, depth, type_bindings, (name, str(error)))
+                signal = run_block(handler, env, depth, type_bindings, (name, error.reported or str(error)))
         except BaseException as error:
             failure = error
         # Leaving the finally block early replaces a pending error or exit.
@@ -122,6 +122,8 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                     stack.append(calls.invoke(instruction[1], values, labels, depth, code.locations[index]))
                 elif op == "RETURN":
                     return "return", stack.pop()
+                elif op == "RETURN_NOTHING":
+                    return "return", None
                 elif op in ("DECLARE", "CONST"):
                     env.declare(instruction[1], stack.pop(), substitute(instruction[2], type_bindings),
                                 constant=op == "CONST")

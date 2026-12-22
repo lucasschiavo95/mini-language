@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.frontend.optimizer import fold
 from mini_runtime.native.generator import build, emit_c
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
@@ -25,6 +26,31 @@ CASES = {
                "print(f(-2)); print(f(0)); print(f(2))",
     "generic_literals": "fn f[T](xs: list[T], x: T) -> T { if len(xs) > 1 { return xs[0] } else { return x } }; "
                         'print(f([4, 5], 0)); print(f(["a"], "b"))',
+    "assignment": 'struct P { x: int; ys: list[int] }; let p = P(1, [1, 2]); let c = [0]; '
+                  "fn i() -> int { c[0] += 1; return 1 }; fn up(q: P) { if q.x > 5 { return }; q.x += 5 }; "
+                  'up(p); up(p); p.ys[i()] *= -3; print(p); print(c); let d = {"a": 1.5}; d["a"] /= 2.0; print(d); '
+                  'p.ys = []; print(len(p.ys)); let s = "a"; s += "b"; print(s)',
+    "interpolation": 'let n = -3; let s = "é"; print($"{n} {s} {2.0} {n < 0} {{}}"); print($"{n}"); print($"")',
+    "membership": 'print("é" in "café"); print([1] in [[2], [1]]); print("b" not in {"a": 1}); print(1 in []); '
+                  'print("a" < "b"); print("é" > "z"); print(-1 in [1, -1]); print(1 in freeze({1: "a"}))',
+    "fail": 'fn f(n: int) -> int { if n < 0 { fail($"negativo {n}") }; return n }; fn g() -> int { fail("g") }; '
+            'try { print(f(-1)) } catch e { print(e) }; try { try { g() } finally { '
+            'let s = ""; for i in range(3000) { s = $"{s}{i}" }; print(len(s)) } } catch e { print(e) }; '
+            'for i in range(3) { try { fail($"n{i}") } catch e { let t = ""; for j in range(900) { t = t + $"{j}" }; print(e) } }',
+    "ordering": 'let xs = [3, -1, 2, 10, 0, 7, 7]; print(sort(xs)); print(sort(["b", "é", "a", "😀", ""])); '
+                "print(sort([2.5, 0.0, -0.0, -1.5])); print(slice(xs, 1, -2)); print(slice(xs, -99)); print(slice(xs, 9)); "
+                'print(slice("ação😀", 1, -1)); print(remove(xs, -1)); print(xs); print(min(-1, 2)); print(max(1.5, 0.5)); '
+                'print(replace("banana", "an", "")); print(replace("aa", "a", "é😀"))',
+    "removal": "let d = {-1: -1}; for i in range(40) { d[i] = i * i }; for i in range(0, 40, 3) { remove(d, i) }; "
+               "print(len(d)); print(d); print(3 in d); print(4 in d); d[3] = 1; print(d[3]); print(d[38]); "
+               'try { remove(d, 6) } catch e { print("sem chave") }',
+    "cycles": "struct N { v: int; next: Option[N]; all: list[N]; by: dict[int, N] }; "
+              "let a = N(1, Nothing(), [], {}); let b = N(2, Some(a), [], {}); append(b.all, a); b.by[0] = a; "
+              "for i in range(5) { try { if i == 0 { a.next = Some(b) } else if i == 1 { append(a.all, b) } "
+              "else if i == 2 { a.by[1] = b } else if i == 3 { b.all[0] = b } else { a.next = Some(N(3, Nothing(), [], {})) }; "
+              'print("ok") } catch e { print("ciclo") } }; print(len(b.all)); print(is_some(a.next)); print(b.all[0].v)',
+    "range_step": "for i in range(10, -5, -4) { print(i) }; print(range(0, 10, 3)); print(range(1, 0, 2)); "
+                  "print(range(9223372036854775806, 9223372036854775807, 5)); try { range(0, 1, 0) } catch e { print(0) }",
     "short_circuit": "print(false and (1 / 0 > 0.0)); print(true or (1 / 0 > 0.0))",
     "unicode": 'let s = "Olá😀"; print(len(s)); print(s[-1])',
     "collections": 'let d = {"a": [1, 2], "b": [3]}; print(d == {"b": [3], "a": [1, 2]})',
@@ -43,11 +69,14 @@ def compare(source):
         execute(prepare(source, ".", typed=True))
     with tempfile.TemporaryDirectory() as directory:
         executable = Path(directory) / ("program.exe" if os.name == "nt" else "program")
-        build(emit_c(parse_source(source)), executable)
-        result = subprocess.run([str(executable)], capture_output=True, encoding="utf-8", timeout=10)
-    if result.returncode or result.stdout != expected.getvalue():
-        raise ValueError(f"VM: {expected.getvalue()!r}; C: {result.stdout!r}; "
-                         f"exit: {result.returncode}; stderr: {result.stderr!r}")
+        plain = emit_c(parse_source(source))
+        # The command line always folds constants before it generates C.
+        for code in dict.fromkeys((plain, emit_c(fold(parse_source(source))))):
+            build(code, executable)
+            result = subprocess.run([str(executable)], capture_output=True, encoding="utf-8", timeout=10)
+            if result.returncode or result.stdout != expected.getvalue():
+                raise ValueError(f"VM: {expected.getvalue()!r}; C: {result.stdout!r}; "
+                                 f"exit: {result.returncode}; stderr: {result.stderr!r}")
 
 
 def main():

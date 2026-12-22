@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from mini_runtime.editor.debugger import Debugger
 from mini_runtime.frontend.lexer import Token
-from mini_runtime.frontend.matching import SUBJECT
+from mini_runtime.frontend.lowering import SUBJECT
 from mini_runtime.runtime.environment import Environment
 
 

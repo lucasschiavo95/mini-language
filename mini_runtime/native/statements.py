@@ -1,6 +1,6 @@
 """Statement emission for the C backend."""
 from mini_runtime.frontend.ast_nodes import Break, Call
-from mini_runtime.frontend.matching import branches, subject
+from mini_runtime.frontend.lowering import branches, subject, update
 from mini_runtime.native.types import box, ctype, member_field, unbox
 from mini_runtime.semantics.checker import Scope
 from mini_runtime.semantics.typesystem import frozen_element, split_type
@@ -23,18 +23,51 @@ class NativeStatements:
         self.statements(nodes, Scope(scope), symbols.copy())
 
     def emit_ExpressionStatement(self, node, scope, symbols):
-        self.expr(node.value, scope, symbols)
+        call = node.value
+        if isinstance(call, Call) and self.checker.call_type(call, scope) is None:
+            self.line(f"{self.function_call(call, scope, symbols)};")
+        else:
+            self.expr(call, scope, symbols)
+
+    def emit_Update(self, node, scope, symbols):
+        nodes = update(node)
+        if len(nodes) == 1:
+            self.statements(nodes, scope, symbols)
+        else:
+            with self.braces("{"):
+                self.nested(nodes, scope, symbols)
+
+    def emit_SetField(self, node, scope, symbols):
+        record = self.expr(node.target.value, scope, symbols)
+        value = self.expr(node.value, scope, symbols, self.kind(node.target, scope))
+        self.refuse_cycle(self.kind(node.target.value, scope), record, value)
+        self.line(f"{record}->f_{node.target.name} = {value};")
 
     def emit_SetIndex(self, node, scope, symbols):
         container = self.expr(node.target.value, scope, symbols)
         index = self.expr(node.target.index, scope, symbols)
         value = self.expr(node.value, scope, symbols)
-        base, types = split_type(self.kind(node.target.value, scope))
+        kind = self.kind(node.target.value, scope)
+        self.refuse_cycle(kind, container, value)
+        base, types = split_type(kind)
         if base == "dict":
             self.line(f"dict_put({container}, {box(types[0], index)}, {box(types[1], value)});")
         else:
             field = member_field(self.kind(node.value, scope))
             self.line(f"{container}->items[list_index({container}, {index})].{field} = {value};")
+
+    def refuse_cycle(self, kind, container, value):
+        """Fail if a new element or field holds its own container, which only recursive structures allow."""
+        reached, pending = set(), [kind]
+        while pending:
+            base, args = split_type(pending.pop())
+            for inner in args or self.checker.structs.get(base, {}).values():
+                if inner == kind:
+                    self.line(f'if (mini_holds({value}, {container})) fail("cyclic values are not allowed");')
+                    return
+                if inner not in reached:
+                    reached.add(inner)
+                    pending.append(inner)
 
     def emit_Assign(self, node, scope, symbols):
         kind = node.type_name or self.kind(node.value, scope)
@@ -107,6 +140,7 @@ class NativeStatements:
                     self.line(f"{phase} = 2;")
             self.cleanups.pop()
             self.line(f"if ({phase} == 3) {error} = mini_error;")
+            self.root_pointer(error, "string")
             self.line(f"mini_handler = {frame}.prev;")
             self.nested(node.final, scope, symbols)
             self.line(f"if ({phase} == 3) fail({error});")
@@ -124,7 +158,7 @@ class NativeStatements:
 
     def emit_For(self, node, scope, symbols):
         call = node.iterable
-        if isinstance(call, Call) and call.name == "range" and not call.labels:
+        if isinstance(call, Call) and call.name == "range" and len(call.args) < 3:
             self.range_loop(node, scope, symbols)
         else:
             self.collection_loop(node, scope, symbols)
@@ -178,7 +212,7 @@ class NativeStatements:
     emit_Continue = emit_Break
 
     def emit_Return(self, node, scope, symbols):
-        self.leave_function(self.expr(node.value, scope, symbols))
+        self.leave_function("" if node.value is None else self.expr(node.value, scope, symbols))
 
     def leave_function(self, value):
         self.finalizers()

@@ -1,7 +1,12 @@
 """Static checks for statements and control flow."""
+from mini_runtime.frontend.ast_nodes import Call
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.lowering import update
 from mini_runtime.semantics.checker_scope import Scope
-from mini_runtime.semantics.typesystem import TYPE_ARITIES, frozen_element, split_type
+from mini_runtime.semantics.typesystem import ENDING_BUILTINS, TYPE_ARITIES, frozen_element, split_type
+
+# The result type of a function that only runs its statements. Outside functions it is None.
+NO_VALUE = ""
 
 
 class StatementChecks:
@@ -53,8 +58,20 @@ class StatementChecks:
         self.require(node.target.index, index, "int" if base == "list" else args[0])
         self.require(node.value, value, args[-1])
 
+    def check_SetField(self, node, scope, result_type):
+        expected = self.expression(node.target, scope)
+        self.require(node.value, self.contextual(node.value, scope, expected), expected)
+
+    def check_Update(self, node, scope, result_type):
+        self.statements(update(node), Scope(scope), result_type)
+
     def check_ExpressionStatement(self, node, scope, result_type):
-        self.expression(node.value, scope)
+        call = node.value
+        if not isinstance(call, Call):
+            self.expression(call, scope)
+            return False
+        self.call_type(call, scope)
+        return call.name in ENDING_BUILTINS and call.name not in self.functions
 
     def check_Print(self, node, scope, result_type):
         self.expression(node.value, scope)
@@ -129,5 +146,11 @@ class StatementChecks:
     def check_Return(self, node, scope, result_type):
         if result_type is None:
             self.error(node, "return fora de função")
-        self.require(node, self.contextual(node.value, scope, result_type), result_type)
+        if node.value is None:
+            if result_type:
+                self.error(node, f"return exige um valor {result_type}")
+        elif not result_type:
+            self.error(node.value, "a função não declara retorno; escreva -> e o tipo depois dos parâmetros")
+        else:
+            self.require(node, self.contextual(node.value, scope, result_type), result_type)
         return True

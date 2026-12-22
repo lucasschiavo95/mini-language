@@ -19,4 +19,3 @@ log_info("Itens processados")
 print(resumo["total"])
 print(resultados)
 print(now_utc())
-

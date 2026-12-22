@@ -19,7 +19,9 @@ ALPHABET = 'let fn return if while []{}():,+-*/=!<>."0123xyz_\n'
 STATEMENTS = ("import m", "return 1", "break", "continue", "struct Q { a: list }", "let q: dict[int] = 1",
               "fn g(a: int) -> int { return a }", 'extern fn h(x: int) -> int from "x"', "try { } catch e { }",
               "match 1 { 1, 2 { } else { } }", "match Some(1) { Some(v) { print(v) } Nothing { } }",
-              "match q { Ok(v) { return v } Err(e) { } }", "if true { } else if false { }")
+              "match q { Ok(v) { return v } Err(e) { } }", "if true { } else if false { }",
+              "xs[f(1)] += 1", "p.x = 1", "return", 'print($"a {1} {{ {n}")', "fn p(a: int) { return }", "q %= 2",
+              "remove(xs, 0)", "print(1 in [1])", 'fail("x")')
 
 
 def changed_program(rng, programs, words):

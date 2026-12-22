@@ -6,3 +6,7 @@ usando `mini-1.2.0.mini` e metadados `typed=true`. O formato gerado
 
 `mini-2.7.1.mbc` foi gerado de `mini-2.7.1.mini` pelo comando `mini build`
 da versão 2.7.1 publicada. O formato gerado é a versão 4.
+
+`mini-2.9.0.mbc` foi gerado de `mini-2.9.0.mini` pelo comando `mini build`
+da versão 2.9.0 publicada. O formato gerado é a versão 5. O programa declara
+uma função `sort`, nome que virou função da linguagem na versão seguinte.

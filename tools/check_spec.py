@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.1 specification."""
+"""Executable examples for the Mini 2.2 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.1"
+SPEC_VERSION = "2.2"
 CASES = [
     ('const n = 4; print(n + 1)', ["5"], None),
     ('const n = 4; n = 5', None, "constante"),
@@ -13,6 +13,12 @@ CASES = [
     ('try { print(9223372036854775807 + 1) } catch e { print("overflow") }', ["overflow"], None),
     ('print(-7 % 3); print(7 % -3); print(-7.5 % 2.0)', ["2", "-2", "0.5"], None),
     ('print(1 % 0)', None, "divisão por zero"),
+    ('struct P { x: int }; let p = P(1); let q = p; q.x += 2; print(p.x)', ["3"], None),
+    ('let n = 2; print($"{n} {{}}")', ["2 {}"], None),
+    ('print($"{[1]}")', None, "recebido list"),
+    ('print("b" in {"a": 1}); print("a" < "b")', ["false", "true"], None),
+    ("fn f() { return }; f(); print(f())", None, "não retorna valor"),
+    ('try { fail("x") } catch e { print(e) }', ["x"], None),
     ('match parse_int("7") { Ok(n) { print(n) } Err(e) { print(e) } }', ["7"], None),
     ('match parse_int("7") { Ok(n) { print(n) } }', None, "match incompleto: falta Err"),
     ('match 5 { 1, 5 { print("a") } else { print("b") } }', ["a"], None),

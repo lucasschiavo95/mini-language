@@ -14,7 +14,7 @@ fn somar_vendas(caminho: string) -> Result[int, string] {
     let total = 0
     for linha in linhas {
         let valor = result_context(parse_int(linha[1]), "valor inválido")?
-        total = total + valor
+        total += valor
     }
     return Ok(total)
 }
