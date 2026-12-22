@@ -4,7 +4,8 @@
 
 - `mini build` aceita `--emit-c` e `--native`, com `--unsafe`, para gerar C ou um executável.
 - `mini fmt` recusa bytecode, que antes era regravado, e só grava o arquivo quando algo muda.
-- `mini fmt` aceita separadores de linha Unicode dentro de strings.
+- `mini fmt` aceita separadores de linha Unicode dentro de strings e mantém a quebra de linha
+  do arquivo; `mini fmt --check` reprovava todo arquivo com CRLF.
 - Salvar bytecode exige a extensão `.mbc`; com outra, o arquivo não podia ser executado.
 - Erros de arquivo ausente, diretório, permissão e codificação aparecem em português.
 - Erros em linhas muito longas mostram só o trecho ao redor da falha.

@@ -64,10 +64,13 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(binary.read_bytes(), original)
 
     def test_format_leaves_formatted_and_invalid_files_untouched(self):
-        for name, text in (("pronto.mini", "let x = 1\n"), ("invalido.mini", "let x =\n")):
-            path = self.write(name, text)
+        for name, text, status in (("pronto.mini", b"let x = 1\n", 0), ("windows.mini", b"let x = 1\r\n", 0),
+                                   ("invalido.mini", b"let x =\n", 1)):
+            path = self.root / name
+            path.write_bytes(text)
             before = path.stat().st_mtime_ns, path.read_bytes()
-            self.mini("fmt", path)
+            self.assertEqual(self.mini("fmt", "--check", path).returncode, status)
+            self.assertEqual(self.mini("fmt", path).returncode, status)
             self.assertEqual((path.stat().st_mtime_ns, path.read_bytes()), before)
 
     def test_bytecode_needs_its_extension(self):

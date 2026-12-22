@@ -48,6 +48,12 @@ print(value_or(vazio, 7))
         self.assertIn("    print(1)", formatted)
         self.assertEqual(formatted, format_source(formatted))
 
+    def test_formatter_keeps_the_line_ending(self):
+        for ending in ("\n", "\r\n"):
+            with self.subTest(ending=ending):
+                source = ending.join(("if true {", "print(1)", "}", ""))
+                self.assertEqual(format_source(source), ending.join(("if true {", "    print(1)", "}", "")))
+
     def test_formatter_keeps_unicode_line_separators_in_strings(self):
         source = 'let s = "a\u2028b"\n'
         self.assertEqual(format_source(source), source)
