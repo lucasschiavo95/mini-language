@@ -1,5 +1,6 @@
 """Static checks for expressions and function calls."""
 from mini_runtime.frontend.ast_nodes import Function, Literal
+from mini_runtime.frontend.defaults import missing_arguments
 from mini_runtime.frontend.enums import constant_variant, suggestion
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.builtin_signatures import builtin_type
@@ -205,7 +206,13 @@ class ExpressionChecks:
             hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else suggestion(node.name, candidates)
             self.error(node, f"função não definida: {node.name}{hint}")
         if len(node.args) != len(fn.params):
-            self.error(node, f"quantidade incorreta de argumentos em {node.name}")
+            unknown = next((label for label in node.labels if label and label not in dict(fn.params)), None)
+            if unknown:
+                self.error(node, f"Argumento desconhecido: {unknown}")
+            defaults = dict(getattr(fn, "defaults", ()))
+            missing = [name for name in missing_arguments(node, fn.params) if name not in defaults]
+            hint = f"; falta {' e '.join(missing)}" if missing else ""
+            self.error(node, f"quantidade incorreta de argumentos em {node.name}{hint}")
         bindings = {}
         for arg, (_, expected) in zip(self.ordered(node, fn.params), fn.params):
             # An annotation with undetermined type parameters says nothing about a literal.

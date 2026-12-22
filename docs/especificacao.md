@@ -1,4 +1,4 @@
-# Especificação do Mini 2.4
+# Especificação do Mini 2.5
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -59,7 +59,7 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
     importacao   = "import" nome ;
     tipos_genericos = "[" nome { "," nome } "]" ;
     parametros   = parametro { "," parametro } ;
-    parametro    = nome ":" tipo ;
+    parametro    = nome ":" tipo [ "=" expressao ] ;
     tipo         = nome [ "." nome ] [ "[" tipo { "," tipo } "]" ] ;
     bloco        = "{" { separador | comando } "}" ;
     comando      = declaracao | ("let" | "const") nome [ ":" tipo ] "=" expressao
@@ -103,7 +103,8 @@ Estruturas têm tipos nominais. A CLI verifica tipos por padrão.
 Anotações explícitas também são verificadas em execução.
 
 Argumentos são avaliados da esquerda para a direita. Argumentos nomeados
-vêm após os posicionais. `and` e `or` usam curto-circuito.
+vêm após os posicionais. Os valores padrão que faltam são avaliados depois deles,
+a cada chamada, e não podem usar variáveis, funções nem `?`. `and` e `or` usam curto-circuito.
 Laços percorrem uma cópia dos elementos de listas e strings ou das chaves
 de dicionários. `break` e `continue` afetam o laço mais próximo.
 Blocos criam escopos locais. `catch` recebe a mensagem do erro em uma

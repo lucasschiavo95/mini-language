@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from mini_runtime.frontend.ast_nodes import Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, Struct, Variable
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.defaults import fill_defaults
 from mini_runtime.frontend.enums import check_untyped_cases, collect, constant_variant
 from mini_runtime.frontend.lexer import tokenize
 from mini_runtime.frontend.lowering import branches, joined, subject, update
@@ -285,6 +286,7 @@ class Compiler(NodeVisitor):
     def program(self, nodes):
         names = set(RESERVED_BUILTINS)
         self.enums = collect(nodes)
+        fill_defaults(nodes)
         for node in nodes:
             if isinstance(node, Enum):
                 self.token = node.token

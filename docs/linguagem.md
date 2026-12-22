@@ -87,6 +87,21 @@ fn soma(a: int, b: int) -> int {
 print(soma(b: 2, a: 1))
 ```
 
+Um parâmetro pode ter um valor padrão, usado quando a chamada não o informa.
+Depois dele, todos os parâmetros também precisam de um.
+
+```mini
+fn saudar(nome: string, saudacao: string = "Olá", vezes: int = 1) {
+    for i in range(vezes) { print($"{saudacao}, {nome}") }
+}
+saudar("Ana")
+saudar("Ana", vezes: 2)
+```
+
+O valor padrão pode ter constantes, coleções, estruturas e variantes, mas não
+variáveis nem chamadas de função. Ele é criado de novo a cada chamada: uma
+lista padrão alterada em uma chamada começa vazia na seguinte.
+
 Estruturas usam `struct` e têm tipos nominais. Os campos podem mudar, e a
 mudança aparece em todas as variáveis que guardam o mesmo valor, como nas listas.
 

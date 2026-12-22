@@ -1,5 +1,11 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Parâmetros de funções podem ter valor padrão, como em `fn saudar(nome: string = "mundo")`.
+  O valor é criado de novo a cada chamada.
+- O erro de quantidade de argumentos diz quais faltam.
+
 ## 2.12.0
 
 - Módulos podem declarar `struct` e `enum`, usados como `geometria.Ponto(1, 2)`,
