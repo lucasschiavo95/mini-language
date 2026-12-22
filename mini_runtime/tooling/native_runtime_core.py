@@ -52,13 +52,15 @@ union MiniAllocation {
     int64_t integer_alignment;
 };
 static MiniAllocation *mini_allocations = NULL;
-static MiniAllocation *mini_buckets[8192];
+static MiniAllocation *mini_first_buckets[8192];
+static MiniAllocation **mini_buckets = mini_first_buckets;
+static size_t mini_bucket_count = 8192, mini_allocation_count = 0;
 static size_t mini_live = 0, mini_threshold = 1048576;
 #ifdef MINI_GC_STATS
 static size_t mini_gc_runs = 0, mini_gc_reclaimed = 0;
 #endif
 static size_t mini_bucket(uintptr_t address) {
-    return (size_t)((address >> 4) ^ (address >> 17)) % 8192;
+    return (size_t)((address >> 4) ^ (address >> 17)) & (mini_bucket_count - 1);
 }
 static MiniAllocation *mini_lookup(uintptr_t address) {
     if (!address) return NULL;
@@ -71,6 +73,19 @@ static void mini_release_all(void) {
         MiniAllocation *next = mini_allocations->info.next;
         free(mini_allocations); mini_allocations = next;
     }
+    if (mini_buckets != mini_first_buckets) free(mini_buckets);
+}
+static void mini_insert(MiniAllocation *a) {
+    size_t bucket = mini_bucket((uintptr_t)(a + 1));
+    a->info.bucket_next = mini_buckets[bucket]; mini_buckets[bucket] = a;
+}
+static void mini_grow_buckets(void) {
+    if (mini_bucket_count > SIZE_MAX / 2 / sizeof(*mini_buckets)) return;
+    MiniAllocation **buckets = calloc(mini_bucket_count * 2, sizeof(*buckets));
+    if (!buckets) return; /* Longer chains are slower but still correct. */
+    if (mini_buckets != mini_first_buckets) free(mini_buckets);
+    mini_buckets = buckets; mini_bucket_count *= 2;
+    for (MiniAllocation *a = mini_allocations; a; a = a->info.next) mini_insert(a);
 }
 static void *mini_alloc(size_t size) {
     static bool initialized = false;
@@ -80,8 +95,8 @@ static void *mini_alloc(size_t size) {
     if (!a) fail("out of memory");
     a->info.size = size; a->info.next = mini_allocations;
     a->info.scan = true;
-    size_t bucket = mini_bucket((uintptr_t)(a + 1));
-    a->info.bucket_next = mini_buckets[bucket]; mini_buckets[bucket] = a;
+    if (++mini_allocation_count > mini_bucket_count) mini_grow_buckets();
+    mini_insert(a);
     mini_live += size;
     if (mini_allocations) mini_allocations->info.prev = a;
     mini_allocations = a;
@@ -94,7 +109,7 @@ static void mini_free(void *ptr) {
     MiniAllocation **link = &mini_buckets[bucket];
     while (*link && *link != a) link = &(*link)->info.bucket_next;
     if (*link) *link = a->info.bucket_next;
-    mini_live -= a->info.size;
+    mini_live -= a->info.size; --mini_allocation_count;
     if (a->info.prev) a->info.prev->info.next = a->info.next;
     else mini_allocations = a->info.next;
     if (a->info.next) a->info.next->info.prev = a->info.prev;

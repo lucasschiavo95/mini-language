@@ -16,6 +16,20 @@ from tests.tooling.test_toolchain import output
 
 @unittest.skipUnless(any(shutil.which(c) for c in ("clang", "gcc", "cc", "cl")), "compilador C indisponível")
 class NativeParityTests(unittest.TestCase):
+    def test_large_dictionaries(self):
+        rng = random.Random(7)
+        lines = ["let n: dict[int, int] = {}", "let s: dict[string, int] = {}", "let b: dict[bool, int] = {}"]
+        for i in range(120):
+            number, word = rng.randint(-40, 40) * 2**rng.choice((0, 32, 56)), "ação" * rng.randint(0, 3) + str(rng.randint(0, 30))
+            lines += [f"n[{number}] = {i}", f's["{word}"] = {i}', f"b[{str(i % 2 == 0).lower()}] = {i}"]
+            if i % 6 == 0:
+                lines += [f"print(is_some(get(n, {number + 1})))", f'print(is_some(get(s, "{word}x")))']
+        lines += ["print(n)", "print(s)", "print(b)", "print(len(n))", "print(thaw(freeze(s)) == s)",
+                  "for k in n { print(n[k]) }",
+                  "let m: dict[int, int] = {}", "for i in range(1500) { m[i * 1024] = i }",
+                  "let t = 0", "for k in m { t = t + m[k] }", "print(t)"]
+        self.compare("\n".join(lines))
+
     def test_csv_and_paths(self):
         quote = lambda value: json.dumps(value, ensure_ascii=False)
         inputs = ["", "\n", ",", '""', 'a,b\r\nc,d\n', '"a""b",c',

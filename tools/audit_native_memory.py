@@ -32,6 +32,9 @@ values[0][0] = 9
 let copy = thaw(snapshot)
 assert(copy[0][0] == 1)
 assert(snapshot[1][0] == 3)
+let index: dict[string, list[int]] = {}
+for i in range(20000) { index[unwrap(to_string(i))] = [i] }
+for i in range(20000) { assert(index[unwrap(to_string(i))][0] == i) }
 '''
 
 

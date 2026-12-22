@@ -59,8 +59,9 @@ caminhos alcançáveis e rejeita saltos e estados inválidos.
 
 ## Integração contínua
 
-O fluxo `.github/workflows/ci.yml` testa Windows, Linux e macOS com Python
-3.10 a 3.13. Valida o wheel em ambiente virtual e publica relatórios JSON.
+O fluxo `.github/workflows/ci.yml` roda em pull requests e em pushes para
+`main`. Um push novo no mesmo pull request cancela a rodada anterior. Ele testa
+Windows, Linux e macOS com Python 3.10 a 3.13. Valida o wheel em ambiente virtual e publica relatórios JSON.
 O job Linux também constrói e testa o contêiner. O fluxo de segurança
 executa verificações agendadas. Docker é necessário para testar o
 isolamento do contêiner localmente.
