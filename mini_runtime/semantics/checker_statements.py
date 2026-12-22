@@ -119,9 +119,12 @@ class StatementChecks:
         self.loop(node, Scope(scope), result_type)
 
     def check_For(self, node, scope, result_type):
-        item_type = self.item_type(node, self.expression(node.iterable, scope))
+        iterable = self.expression(node.iterable, scope)
         inner = Scope(scope)
-        inner.types[node.name] = item_type
+        if node.value_name:
+            inner.types[node.name], inner.types[node.value_name] = self.pair_types(node, iterable)
+        else:
+            inner.types[node.name] = self.item_type(node, iterable)
         self.loop(node, inner, result_type)
 
     def item_type(self, node, iterable):
@@ -136,6 +139,17 @@ class StatementChecks:
         if args[0] == "?":
             self.error(node, "declare o tipo da coleção antes de iterar")
         return frozen_element(args[0]) if frozen else args[0]
+
+    def pair_types(self, node, iterable):
+        """Return the types of the two names of a loop."""
+        item = self.item_type(node, iterable)
+        base, args = split_type(iterable)
+        frozen = base == "Frozen"
+        if frozen:
+            base, args = split_type(args[0])
+        if base != "dict":
+            return "int", item
+        return item, frozen_element(args[1]) if frozen else args[1]
 
     def loop(self, node, scope, result_type):
         self.loop_depth += 1

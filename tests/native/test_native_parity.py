@@ -299,6 +299,12 @@ print(7 / 2)
     def test_float_overflow(self):
         self.compare('let x = ' + '9' * 155 + '.0; try { print(x * x) } catch e { print("overflow") }')
 
+    def test_rounding_matches(self):
+        values = [0.5, 1.5, 2.5, 2.675, 1.005, 0.125, 0.375, 1e-7, 123456789.987654321, 4503599627370497.5, 1e22, 0.1]
+        text = ", ".join(repr(sign * value) for value in values for sign in (1.0, -1.0))
+        self.compare(f"for x in [{text}] {{ for n in range(16) {{ print(round(x, n)) }}; try {{ print(round(x)); print(floor(x)); "
+                     'print(ceil(x)) } catch e { print("grande") } }')
+
     def test_frozen_snapshots(self):
         self.compare('''
 let xs: list[list[int]] = [[1, 2]]

@@ -209,6 +209,15 @@ static int64_t mod_i(int64_t a, int64_t b) {
     int64_t rest = a % b;
     return rest != 0 && (rest < 0) != (b < 0) ? rest + b : rest;
 }
+static int64_t idiv_i(int64_t a, int64_t b) {
+    if (b == 0) fail("division by zero");
+    if (b == -1) return sub_i(0, a);
+    return a / b - (a % b != 0 && (a < 0) != (b < 0));
+}
+static int64_t whole(double value) {
+    if (value < -9223372036854775808.0 || value >= 9223372036854775808.0) fail("integer overflow");
+    return (int64_t)value;
+}
 static double mod_f(double a, double b) {
     if (b == 0) fail("division by zero");
     double rest = fmod(a, b);

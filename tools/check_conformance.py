@@ -70,6 +70,21 @@ CASES = {
     "field_defaults": 'struct A { s: string = "é"; n: int = -1; xs: list[int] = [] }; '
                       "struct B { k: int; a: A = A(n: 2); next: Option[B] = Nothing() }; let x = B(1); let y = B(2, next: Some(x)); "
                       "append(x.a.xs, 5); x.a.n += 1; print(x); print(y); print(B(3)); print(A() == A()); print([A()])",
+    "pairs": 'let d = {"a": 1, "é": 2, "c": 3}; for k, v in d { if v == 2 { d["z"] = 9 }; print($"{k}={v}") }; '
+             'for i, x in ["a", "b", "c"] { if i == 1 { continue }; print($"{i} {x}") }; for i, c in "ação" { print($"{i}{c}") }; '
+             'for k, v in freeze({"x": [1, 2]}) { print(k); print(v); print(v[1]) }; for i, v in freeze([5, 6]) { print(i * v) }; '
+             "fn f(d: dict[string, list[int]], n: int) -> string { for k, v in d { try { if n in v { return k } } "
+             'finally { print("f") } }; return "" }; print(f({"p": [1], "q": [2, 3]}, 3)); '
+             'for i in range(3) { for k, v in d { let t = ""; for j, n in range(350) { t = t + $"{j}{k}" }; if v > 2 { break }; print(len(t)) } }',
+    "slices": 'let xs = [1, 2, 3, 4, 5]; print(xs[1:3]); print(xs[:2]); print(xs[-2:]); print(xs[4:1]); print("ação😀"[1:-1]); '
+              "print(xs[1:4][1:]); print(-7 // 2); print(7 // -2); let n = 17; n //= 5; print(n); "
+              'let m = -9223372036854775808; try { print(m // -1) } catch e { print("limite") }; try { print(m // 0) } catch e { print("zero") }',
+    "lists_and_rounding": 'let xs = [1, 2]; insert(xs, 0, 0); insert(xs, 3, 9); insert(xs, -1, 8); print(xs); '
+                          'try { insert(xs, 99, 1) } catch e { print("fora") }; print(reverse(xs)); print(reverse("maçã😀")); print(find(xs, 9)); '
+                          'print(find(xs, 77)); print(find("maçã", "ã")); print(find("a", "")); print(find([[1], [2]], [2])); print(find([], 1)); '
+                          'print(values({"a": [1], "b": []})); print(round(2.5)); print(floor(-2.1)); print(ceil(-0.5)); print(round(2.675, 2)); '
+                          'print(as_float(-3)); try { print(ceil(1.0e300)) } catch e { print("grande") }; '
+                          "struct N { all: list[N] }; let n = N([]); try { insert(n.all, 0, n) } catch e { print(\"ciclo\") }",
     "runtime_names": "struct alloc { x: int }; struct bucket { x: int }; enum collect { value }; print(alloc(1)); "
                      "print(bucket(2)); print(collect.value)",
     "range_step": "for i in range(10, -5, -4) { print(i) }; print(range(0, 10, 3)); print(range(1, 0, 2)); "

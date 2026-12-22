@@ -140,6 +140,12 @@ class Compiler(NodeVisitor):
         self.expression(node.index)
         self.emit("INDEX")
 
+    def expression_Slice(self, node):
+        self.expression(node.value)
+        self.expression(node.start)
+        self.expression(node.end)
+        self.emit("SLICE")
+
     def expression_Call(self, node):
         for arg in node.args:
             self.expression(arg)
@@ -241,7 +247,7 @@ class Compiler(NodeVisitor):
 
     def statement_For(self, node):
         self.expression(node.iterable)
-        self.emit("ITER_INIT")
+        self.emit("ITER_PAIRS" if node.value_name else "ITER_INIT")
         self.loop(node, len(self.code), self.emit("ITER_NEXT", None))
         self.emit("ITER_END")
 
@@ -252,6 +258,9 @@ class Compiler(NodeVisitor):
         self.scope_depth += 1
         if isinstance(node, For):
             self.emit("DECLARE", node.name, None)
+            if node.value_name:
+                self.emit("ITER_VALUE")
+                self.emit("DECLARE", node.value_name, None)
         self.statements(node.body)
         self.scope_depth -= 1
         self.emit("LEAVE")

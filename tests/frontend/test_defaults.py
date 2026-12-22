@@ -5,7 +5,7 @@ from pathlib import Path
 
 from mini_runtime.editor.symbols import Symbols
 from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.semantics.checker import check
+from mini_runtime.semantics.checker import check, diagnose
 from mini_runtime.tooling.runner import prepare
 from tests.support import output, run_typed
 
@@ -72,6 +72,11 @@ print(f()); print(f()); for i in range(2) { print(f([5, 5])) }
             'fn f(xs: list[int] = ["x"]) { }': "esperado int, recebido string",
             "fn f(a: int = 1.5) { }": "esperado int, recebido float",
         })
+
+    def test_missing_type_is_the_only_problem(self):
+        errors = diagnose(parse_source('fn f(a = "x") { }'))
+        self.assertEqual(len(errors), 1)
+        self.assertRegex(str(errors[0]), "tipo")
 
     def test_call_errors(self):
         self.assert_refused({"fn f(a: int, b: int, c: int = 3) { }; " + call: message for call, message in {

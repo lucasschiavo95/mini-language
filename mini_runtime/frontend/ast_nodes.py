@@ -67,6 +67,14 @@ class Index:
 
 
 @dataclass
+class Slice:
+    """The part of a list or string between two positions, as in xs[1:3]."""
+    value: object
+    start: object
+    end: object
+
+
+@dataclass
 class Member:
     value: object
     name: str
@@ -152,9 +160,11 @@ class While:
 
 @dataclass
 class For:
+    """A loop. With two names, the first receives the key or position and the second receives the value."""
     name: str
     iterable: object
     body: list
+    value_name: str | None = None
 
 
 @dataclass

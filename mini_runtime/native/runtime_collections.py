@@ -118,6 +118,25 @@ static MiniValue list_remove(MiniList *list, int64_t position) {
     memmove(list->items + i, list->items + i + 1, (--list->len - i) * sizeof(MiniValue));
     return value;
 }
+static bool list_insert(MiniList *list, int64_t position, MiniValue value) {
+    int64_t length = (int64_t)list->len;
+    if (position < -length || position > length) fail("index out of bounds");
+    size_t i = (size_t)(position < 0 ? position + length : position);
+    list_append(list, value);
+    memmove(list->items + i + 1, list->items + i, ((size_t)length - i) * sizeof(MiniValue));
+    list->items[i] = value;
+    return true;
+}
+static MiniList *list_reverse(MiniList *source) {
+    MiniList *list = list_new(source->len);
+    for (size_t i = 0; i < list->len; ++i) list->items[i] = source->items[list->len - 1 - i];
+    return list;
+}
+static MiniVariant *position_option(int64_t position) {
+    MiniValue value = {0};
+    value.i = position < 0 ? 0 : position;
+    return variant_new(position >= 0, value);
+}
 typedef struct MiniScratch { MiniList *list; struct MiniScratch *prev; } MiniScratch;
 static MiniScratch *mini_scratch = NULL;
 void *mini_scratch_root(void) { return mini_scratch; }
@@ -223,6 +242,12 @@ static MiniList *dict_key_list(MiniDict *d) {
     for (size_t i = 0; i < d->len; ++i) l->items[i] = d->items[i].key;
     return l;
 }
+static MiniList *dict_value_list(MiniDict *d) {
+    MiniList *l = list_new(d->len);
+    for (size_t i = 0; i < d->len; ++i) l->items[i] = d->items[i].value;
+    return l;
+}
+static MiniList *dict_values(MiniDict *d) { return scratch_list(dict_value_list(d)); }
 static MiniList *dict_keys(MiniDict *d) { return scratch_list(dict_key_list(d)); }
 static MiniVariant *dict_get_option(MiniDict *d, MiniValue key) {
     size_t i = dict_find(d, key);

@@ -1,5 +1,5 @@
 """Execute Mini bytecode."""
-from mini_runtime.runtime.collections_ops import COLLECTION_OPS, take
+from mini_runtime.runtime.collections_ops import COLLECTION_OPS, Pairs, current_item, take
 from mini_runtime.runtime.environment import Environment, boolean
 from mini_runtime.runtime.errors import MiniRuntimeError, located
 from mini_runtime.runtime.frozen import Frozen
@@ -139,11 +139,13 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                 elif op == "PRINT":
                     value = stack.pop()
                     print(str(value).lower() if type(value) is bool else value)
-                elif op == "ITER_INIT":
+                elif op == "ITER_VALUE":
+                    stack.append(current_item(iterators[-1]))
+                elif op in ("ITER_INIT", "ITER_PAIRS"):
                     value = stack.pop()
                     if type(value) not in (list, dict, str, Frozen):
                         raise ValueError("for exige lista, dicionário ou string")
-                    iterators.append(iter(list(value)))
+                    iterators.append(iter(list(value)) if op == "ITER_INIT" else Pairs(value))
                 elif op == "ITER_END":
                     iterators.pop()
                 elif op == "UNWIND":

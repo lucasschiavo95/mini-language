@@ -323,7 +323,9 @@ class Symbols:
 
     def visit_For(self, node, scope):
         self.visit(node.iterable, scope)
-        self.block(node.body, scope, self.after(node.token))
+        first = self.after(node.token)
+        names = [first, self.tokens[self.indices[key(first)] + 2]] if node.value_name else [first]
+        self.block(node.body, scope, *names)
 
     def visit_Function(self, node, scope):
         self.define(self.after(node.token), "function", scope)

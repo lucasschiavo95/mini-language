@@ -148,17 +148,17 @@ class NativeStatements:
     def catch_body(self, node, name, scope, symbols):
         self.line(f"const char * volatile {name} = mini_error;")
         self.root_pointer(name, "string")
-        self.with_name(node.handler, scope, symbols, node.name, "string", name)
+        self.with_names(node.handler, scope, symbols, {node.name: ("string", name)})
 
-    def with_name(self, nodes, scope, symbols, name, kind, symbol):
-        """Emit statements in a scope that declares one more name."""
+    def with_names(self, nodes, scope, symbols, names):
+        """Emit statements in a scope that declares more names, given as {name: (type, C name)}."""
         inner = Scope(scope)
-        inner.types[name] = kind
-        self.statements(nodes, inner, {**symbols, name: (symbol, None)})
+        inner.types.update({name: kind for name, (kind, _) in names.items()})
+        self.statements(nodes, inner, {**symbols, **{name: (symbol, None) for name, (_, symbol) in names.items()}})
 
     def emit_For(self, node, scope, symbols):
         call = node.iterable
-        if isinstance(call, Call) and call.name == "range" and len(call.args) < 3:
+        if isinstance(call, Call) and call.name == "range" and len(call.args) < 3 and not node.value_name:
             self.range_loop(node, scope, symbols)
         else:
             self.collection_loop(node, scope, symbols)
@@ -171,16 +171,25 @@ class NativeStatements:
         if frozen:
             base, types = split_type(types[0])
         kind = "string" if base == "string" else frozen_element(types[0]) if frozen else types[0]
+        first, second = self.checker.pair_types(node, iterable) if node.value_name else (kind, None)
         copy = {"string": "text_chars", "dict": "dict_keys", "list": "list_copy"}[base]
         items = self.temp(f"list[{kind}]", f"{copy}({source})")
-        index = self.unique("idx")
+        copies, index = [items], self.unique("idx")
+        item = unbox(kind, f"{items}->items[{index}]")
+        names = {node.name: (kind, item)}
+        if second and base == "dict":
+            copies.append(self.temp(f"list[{second}]", f"dict_values({source})"))
+            names[node.value_name] = second, unbox(second, f"{copies[1]}->items[{index}]")
+        elif second:
+            names = {node.name: (first, f"(int64_t){index}"), node.value_name: (second, item)}
         with self.braces(f"for (size_t {index} = 0; {index} < {items}->len; ++{index}) {{"):
             self.line("mini_collect();")
-            value = self.temp(kind, unbox(kind, f"{items}->items[{index}]"))
-            self.loop_resources.append(items)
-            self.loop_body(node, scope, symbols, kind, value)
-            self.loop_resources.pop()
-        self.line(f"list_discard({items});")
+            names = {name: (kind, self.temp(kind, value)) for name, (kind, value) in names.items()}
+            self.loop_resources.extend(copies)
+            self.loop_body(node, scope, symbols, names)
+            del self.loop_resources[-len(copies):]
+        for copied in reversed(copies):
+            self.line(f"list_discard({copied});")
 
     def range_loop(self, node, scope, symbols):
         bounds = [self.expr(arg, scope, symbols) for arg in node.iterable.args]
@@ -189,11 +198,11 @@ class NativeStatements:
         name = self.unique("v")
         with self.braces(f"for (volatile int64_t {name} = {start}; {name} < {end}; {name} = add_i({name}, 1)) {{"):
             self.line("mini_collect();")
-            self.loop_body(node, scope, symbols, "int", name)
+            self.loop_body(node, scope, symbols, {node.name: ("int", name)})
 
-    def loop_body(self, node, scope, symbols, kind, symbol):
+    def loop_body(self, node, scope, symbols, names):
         self.loop_depth += 1
-        self.with_name(node.body, scope, symbols, node.name, kind, symbol)
+        self.with_names(node.body, scope, symbols, names)
         self.loop_depth -= 1
 
     def emit_While(self, node, scope, symbols):

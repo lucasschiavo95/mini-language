@@ -1,0 +1,9 @@
+struct Item { nome: string; preco: int = 5 }
+fn find(itens: list[Item], nome: string) -> int {
+    for item in itens { if item.nome == nome { return item.preco } }
+    return -1
+}
+fn values(quantidade: int = 2) -> list[Item] { return [Item("a"), Item("b", preco: quantidade)] }
+print(find(values(), "a"))
+print(find(values(9), "b"))
+for chave in {"x": 1} { print(chave) }

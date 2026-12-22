@@ -3,12 +3,14 @@ from collections import deque
 
 # Values that each instruction needs on the stack and how it changes the height.
 STACK = {
-    **dict.fromkeys(("PUSH", "LOAD", "ITER_NEXT"), (0, 1)),
-    **dict.fromkeys(("DECLARE", "CONST", "STORE", "POP", "PRINT", "ITER_INIT", "JUMP_IF_FALSE"), (1, -1)),
+    **dict.fromkeys(("PUSH", "LOAD", "ITER_NEXT", "ITER_VALUE"), (0, 1)),
+    **dict.fromkeys(("DECLARE", "CONST", "STORE", "POP", "PRINT", "ITER_INIT", "ITER_PAIRS", "JUMP_IF_FALSE"), (1, -1)),
     **dict.fromkeys(("NEG", "NOT", "CHECK_BOOL", "FIELD", "PROPAGATE", "IS_VARIANT", "VARIANT_FIELD"), (1, 0)),
-    **dict.fromkeys(("ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "INDEX"), (2, -1)),
+    **dict.fromkeys(("ADD", "SUB", "MUL", "DIV", "MOD", "IDIV", "EQ", "NE", "LT", "LE", "GT", "GE", "IN",
+                     "INDEX"), (2, -1)),
     **dict.fromkeys(("ENTER", "LEAVE", "UNWIND", "ITER_END", "JUMP", "LOOP_DISPATCH", "ESCAPE", "RETURN",
                      "RETURN_NOTHING", "DEF", "EXTERN", "STRUCT", "ENUM", "TRY"), (0, 0)),
+    "SLICE": (3, -2),
     "SET_INDEX": (3, -3),
     "SET_FIELD": (2, -2),
 }
@@ -38,7 +40,7 @@ def misplaced(op, state, function, protected):
         return "retorno inválido"
     if op == "ESCAPE" and not protected:
         return "saída de laço fora de try"
-    if op in ("ITER_NEXT", "ITER_END") and not iterators:
+    if op in ("ITER_NEXT", "ITER_VALUE", "ITER_END") and not iterators:
         return "iterador ausente"
     return None
 
@@ -47,7 +49,7 @@ def next_states(pc, op, args, state, change, leaving):
     """Return every position that can follow an instruction and its state."""
     height, scopes, iterators = state
     after = (height + change, scopes - leaving + (op == "ENTER"),
-             iterators + (op == "ITER_INIT") - (op == "ITER_END"))
+             iterators + (op in ("ITER_INIT", "ITER_PAIRS")) - (op == "ITER_END"))
     # A finished iteration jumps without pushing an item; a loop that goes on keeps its scopes.
     jump = state if op == "ITER_NEXT" else after
     following = [(target, jump) for target in jump_targets(op, args)]
