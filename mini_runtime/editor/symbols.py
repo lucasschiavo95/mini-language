@@ -212,13 +212,14 @@ class Symbols:
                 params[token.value] = self.define(token, "parameter", scope)
                 params[token.value].type_name = dict(node.params).get(token.value)
                 expect_name = False
-            elif token.value == "[":
+            elif token.value in ("(", "[", "{"):
                 depth += 1
-            elif token.value == "]":
+            elif token.value in (")", "]", "}"):
                 depth -= 1
             elif token.value == "," and depth == 0:
                 expect_name = True
             i += 1
+        self.visit(node.defaults, self.root)
         for child in body:
             self.visit(child, scope)
 

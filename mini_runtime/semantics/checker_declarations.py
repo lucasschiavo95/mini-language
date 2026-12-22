@@ -1,5 +1,6 @@
 """Register and validate top-level declarations."""
 from mini_runtime.frontend.ast_nodes import Enum, Extern, Function, Struct
+from mini_runtime.frontend.defaults import fill_defaults
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import collect
 from mini_runtime.semantics.checker_scope import Scope
@@ -59,8 +60,12 @@ class DeclarationChecks:
             self.validate_type(node, annotation, node.type_params)
         self.functions[node.name] = node
 
+    def check_default(self, value, expected):
+        self.require(value, self.contextual(value, Scope(), expected), expected)
+
     def check(self, nodes):
         self.enums = collect(nodes)
+        fill_defaults(nodes)
         for node in nodes:
             if isinstance(node, Struct):
                 self.declaration_attempt(self.register_struct, node)
@@ -75,6 +80,9 @@ class DeclarationChecks:
                     self.declaration_attempt(self.validate_type, node, annotation)
             elif isinstance(node, (Function, Extern)):
                 self.declaration_attempt(self.register_function, node)
+        for fn in self.functions.values():
+            for name, value in getattr(fn, "defaults", ()):
+                self.declaration_attempt(self.check_default, value, dict(fn.params)[name])
         self.statements([n for n in nodes if not isinstance(n, (Function, Extern, Struct, Enum))], self.global_scope)
         for fn in self.functions.values():
             if isinstance(fn, Extern):

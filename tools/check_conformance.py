@@ -62,6 +62,11 @@ CASES = {
     "enum_cycles": "enum N { L(xs: list[N]); D(d: dict[int, N]); E }; let xs = [N.E]; let d = {1: N.E}; "
                    'try { append(xs, N.L(xs)) } catch e { print("ciclo") }; append(xs, N.D(d)); '
                    'try { d[2] = N.L(xs) } catch e { print("ciclo") }; print(len(xs)); print(len(d))',
+    "defaults": "struct P { x: int }; enum E { A(n: int); B }; "
+                'fn f(s: string = "é", n: int = -2 * 3, p: P = P(1), e: E = E.A(4), xs: list[int] = [], o: Option[P] = Nothing(), '
+                'd: dict[string, float] = {"a": 1.5}) -> int { append(xs, n); p.x += 1; d["b"] = 2.0; print($"{s} {n} {p.x}"); '
+                "print(e); print(o); print(d); return len(xs) }; print(f()); print(f()); print(f(n: 1, xs: [1, 2])); "
+                'print(f("a", 7, e: E.B)); fn g[T](x: T, xs: list[T] = []) -> int { return len(xs) }; print(g(1)); print(g("a", ["b"]))',
     "runtime_names": "struct alloc { x: int }; struct bucket { x: int }; enum collect { value }; print(alloc(1)); "
                      "print(bucket(2)); print(collect.value)",
     "range_step": "for i in range(10, -5, -4) { print(i) }; print(range(0, 10, 3)); print(range(1, 0, 2)); "

@@ -182,6 +182,7 @@ class Function:
     result_type: str | None
     body: list
     type_params: list = field(default_factory=list)
+    defaults: list = field(default_factory=list)  # Pairs of a parameter and its value.
 
 
 @dataclass

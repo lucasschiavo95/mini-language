@@ -1,0 +1,99 @@
+"""Default values of parameters."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from mini_runtime.editor.symbols import Symbols
+from mini_runtime.frontend.compiler import Compiler, parse_source
+from mini_runtime.semantics.checker import check
+from mini_runtime.tooling.runner import prepare
+from tests.support import output, run_typed
+
+
+class DefaultTests(unittest.TestCase):
+    def assert_output(self, source, expected, folder="."):
+        for optimize in (False, True):
+            with self.subTest(optimize=optimize):
+                self.assertEqual(output(prepare(source, folder, typed=True, optimize=optimize)), expected)
+
+    def assert_refused(self, cases, action=check):
+        for source, message in cases.items():
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
+                action(parse_source(source))
+
+    def test_missing_arguments_take_the_default(self):
+        source = """
+fn f(a: int, b: int = 2 * 5, c: string = "fim") -> string { return $"{a} {b} {c}" }
+print(f(1)); print(f(1, 3)); print(f(1, 3, "x")); print(f(1, c: "y")); print(f(c: "z", a: 4)); print(f(f2()))
+fn f2(n: int = -7) -> int { return n }
+"""
+        expected = ["1 10 fim", "1 3 fim", "1 3 x", "1 10 y", "4 10 z", "-7 10 fim"]
+        self.assert_output(source, expected)
+        self.assertEqual(output(Compiler().program(parse_source(source))), expected)
+
+    def test_untyped_parameters(self):
+        self.assertEqual(output(Compiler().program(parse_source("fn f(a = 1, b = [a2.B]) { print(a); print(b) }; "
+                                                                "enum a2 { B }; f(); f(b: 0)"))), ["1", "[B]", "1", "0"])
+
+    def test_each_call_creates_the_value(self):
+        self.assert_output("""
+struct P { x: int }
+fn f(xs: list[int] = [], p: P = P(1)) -> int { append(xs, 1); p.x += 1; return len(xs) + p.x }
+print(f()); print(f()); for i in range(2) { print(f([5, 5])) }
+""", ["3", "3", "5", "5"])
+
+    def test_generic_functions(self):
+        self.assert_output('fn f[T](x: T, xs: list[T] = []) -> int { return len(xs) }; print(f(1)); print(f("a", ["b"]))',
+                           ["0", "1"])
+        self.assert_refused({"fn f[T](x: T = 1) { }": "esperado T, recebido int"})
+
+    def test_defaults_of_a_module(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "m.mini").write_text(
+                "struct P { x: int }\nenum E { A; B(p: P) }\nfn f(p: P = P(3), e: E = E.B(P(4))) { print(p); print(e) }\n"
+                "fn g() { f(e: E.A) }", encoding="utf-8")
+            self.assert_output("import m\nstruct P { y: int }\nm.f()\nm.f(m.P(1))\nm.g()\n"
+                               "fn h(p: m.P = m.P(9), e: m.E = m.E.A) { m.f(p, e) }\nh()",
+                               ["P(x=3)", "B(p=P(x=4))", "P(x=1)", "B(p=P(x=4))", "P(x=3)", "A", "P(x=9)", "A"], directory)
+
+    def test_declaration_errors(self):
+        cases = {
+            "fn f(a: int = 1, b: int) { }": "b precisa de um valor padrão",
+            "let x = 1; fn f(a: int = x) { }": "não pode usar variáveis: x",
+            "fn f(a: int, b: int = a) { }": "não pode usar variáveis: a",
+            "fn g() -> int { return 1 }; fn f(a: int = g()) { }": "não pode chamar funções: g",
+            "fn f(a: int = len([1])) { }": "não pode chamar funções: len",
+            "fn f(a: int = Ok(1)?) { }": r"não pode usar \?",
+        }
+        self.assert_refused(cases)
+        self.assert_refused(cases, action=lambda nodes: Compiler().program(nodes))
+        self.assert_refused({
+            'fn f(a: int = "x") { }': "Linha 1, coluna 15: esperado int, recebido string",
+            'fn f(xs: list[int] = ["x"]) { }': "esperado int, recebido string",
+            "fn f(a: int = 1.5) { }": "esperado int, recebido float",
+        })
+
+    def test_call_errors(self):
+        self.assert_refused({"fn f(a: int, b: int, c: int = 3) { }; " + call: message for call, message in {
+            "f()": "quantidade incorreta de argumentos em f; falta a e b",
+            "f(1)": "; falta b",
+            "f(1, c: 2)": "; falta b",
+            "f(1, 2, 3, 4)": "argumentos em f$",
+            "f(1, 2, d: 3)": "desconhecido: d",
+            "f(1, d: 3)": "desconhecido: d",
+            "f(1, 2, b: 3)": "repetido: b",
+            'f(1, 2, "x")': "esperado int, recebido string",
+        }.items()})
+
+    def test_many_calls_of_a_large_default_are_limited(self):
+        source = f"fn f(xs: list[int] = [{', '.join(['1'] * 2000)}]) {{ }}; " + "; ".join(["f()"] * 100)
+        self.assert_refused({source: "valores padrão excedem o limite"})
+
+    def test_names_in_defaults_can_be_found(self):
+        symbols = Symbols("struct P { x: int }\nfn f(a: P = P(x: 1), b: int = 2) -> int { return b }\nf(b: 3)\n")
+        self.assertEqual([(t.line, t.col) for t in symbols.at((1, 8)).uses], [(1, 8), (2, 13), (2, 9)])
+        self.assertEqual([(t.line, t.col) for t in symbols.at((3, 3)).uses], [(2, 22), (2, 50), (3, 3)])
+
+    def test_failing_default_points_to_it(self):
+        with self.assertRaisesRegex(ValueError, "Linha 1, coluna 15"):
+            run_typed("fn f(a: int = 1 % 0) { }\nf()")

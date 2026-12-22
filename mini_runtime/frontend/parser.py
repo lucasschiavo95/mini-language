@@ -138,9 +138,20 @@ class Parser(ExpressionParser):
         self.expect(":")
         return name, self.type_name()
 
-    def parameter(self):
-        name = self.name()
-        return name, self.type_name() if self.accept(":") else None
+    def parameters(self):
+        """Parse the parameters of a function and return them and their defaults, as two lists of pairs."""
+        defaults = []
+
+        def parameter():
+            token, name = self.current, self.name()
+            annotation = self.type_name() if self.accept(":") else None
+            if self.accept("="):
+                defaults.append((name, self.expression()))
+            elif defaults:
+                raise SourceError(f"{name} precisa de um valor padrão, como o parâmetro anterior", token)
+            return name, annotation
+
+        return self.items(")", parameter), defaults
 
     def optional_block(self, keyword):
         """Parse a block introduced by a keyword that may follow line breaks."""
@@ -224,13 +235,13 @@ class Parser(ExpressionParser):
                 type_params.append(self.name())
             self.expect("]")
         self.expect("(")
-        params = self.items(")", self.parameter)
+        params, defaults = self.parameters()
         result_type = None
         if self.accept("-"):
             self.expect(">")
             result_type = self.type_name()
         self.separators()
-        return Function(name, params, result_type, self.block(), type_params)
+        return Function(name, params, result_type, self.block(), type_params, defaults)
 
     def try_statement(self):
         self.separators()
