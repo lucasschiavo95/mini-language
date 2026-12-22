@@ -23,7 +23,7 @@ houver mudanças no formato ou na semântica.
 ## Publicação
 
 Atualize as versões, execute os testes e revise as notas da versão.
-Após a CI aprovar um push em `main`, o fluxo publica a versão do pacote se
+Após a CI de Windows e Linux aprovar um push em `main`, o fluxo publica a versão do pacote se
 a tag correspondente ainda não existir. Também é possível disparar o fluxo
 com uma tag `vMAJOR.MINOR.PATCH` correspondente à versão do pacote e a um
 commit com a CI de `main` aprovada. O fluxo valida a instalação, gera wheel,
