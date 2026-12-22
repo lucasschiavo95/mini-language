@@ -10,9 +10,11 @@ from mini_runtime.frontend.lexer import Token
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, split_type
 
 
-VERSION = 7  # 5 added MOD; 6 added IN, SET_FIELD and RETURN_NOTHING; 7 adds ENUM, IS_VARIANT and VARIANT_FIELD.
+# 5 added MOD; 6 added IN, SET_FIELD and RETURN_NOTHING; 7 added ENUM, IS_VARIANT and VARIANT_FIELD;
+# 8 adds types with the name of a module, like module.Type.
+VERSION = 8
 MAX_BYTES = 16_000_000
-TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
+TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)?")
 C_TYPES = ("int", "float", "bool", "string")
 
 

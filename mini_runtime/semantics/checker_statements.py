@@ -90,6 +90,9 @@ class StatementChecks:
             if kind not in self.enums:
                 self.error(node.value, f"os casos são de um enum, recebido {kind}")
             check_cases(node, kind, self.enums[kind])
+            for case in node.cases:
+                for option in case.values:
+                    self.used(kind, (option.value,), option.token)
         elif node.family and base != node.family:
             self.error(node.value, f"os casos exigem {node.family}, recebido {kind}")
         outer = Scope(scope)

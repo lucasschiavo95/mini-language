@@ -154,6 +154,62 @@ print(value)
             with self.subTest(data=data), self.assertRaisesRegex(ValueError, "^Mensagem"):
                 read_message(io.BytesIO(data))
 
+    def test_names_of_a_module_type_in_every_file(self):
+        files = {
+            "formas": "struct Ponto { x: int }\nenum Cor { Azul(tom: int); Verde }\n"
+                      "fn novo() -> Ponto { return Ponto(x: 1) }\nfn cor() -> Cor { return Cor.Verde }\n",
+            "main": "import formas\nstruct Outro { x: int }\nenum Fruta { Verde; Azul }\n"
+                    "let ps: list[formas.Ponto] = [formas.novo(), formas.Ponto(x: 2)]\n"
+                    "for p in ps { print(p.x) }\nprint(Outro(x: 1).x)\n"
+                    "match formas.cor() { Azul(t) { print(t) } Verde { } }\n"
+                    "match Fruta.Azul { Azul { } Verde { } }\nprint(formas.Cor.Azul(tom: 1))\n",
+        }
+        cases = {
+            ("formas", 1, 8): {"formas": 3, "main": 2},  # Ponto
+            ("formas", 1, 16): {"formas": 2, "main": 2},  # x
+            ("main", 5, 23): {"formas": 2, "main": 2},  # x, found from its use
+            ("main", 6, 19): {"main": 3},  # The other x
+            ("formas", 2, 6): {"formas": 3, "main": 1},  # Cor
+            ("formas", 2, 12): {"formas": 1, "main": 2},  # Azul
+            ("main", 7, 22): {"formas": 1, "main": 2},  # Azul, found from a case
+            ("formas", 2, 17): {"formas": 1, "main": 1},  # tom
+            ("main", 3, 14): {"main": 2},  # The other Verde
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory).resolve()
+            for name, text in files.items():
+                (folder / f"{name}.mini").write_text(text, encoding="utf-8")
+            for (name, line, column), expected in cases.items():
+                with self.subTest(file=name, line=line, column=column):
+                    changes = self.rename(folder / f"{name}.mini", files[name], line, column)
+                    self.assertEqual({path.stem: len(edits) for path, edits in changes.items()}, expected)
+                    for path, edits in changes.items():
+                        self.check_renamed(folder, files, changes)
+                        self.assertEqual(len({str(edit) for edit in edits}), len(edits))
+
+    def test_uncertain_field_is_not_renamed(self):
+        source = "struct P { x: int }\nlet p = nada(1)\nprint(p.x)\n"
+        with self.assertRaisesRegex(ValueError, "não pode ser renomeado com segurança"):
+            self.rename(Path(tempfile.gettempdir()).resolve() / "vazio-mini" / "main.mini", source, 1, 12)
+
+    def rename(self, path, source, line, column):
+        server, document = lsp.Server(), {"uri": path.as_uri()}
+        with patch.object(lsp, "send"):
+            server.opened({"textDocument": {**document, "text": source}})
+        found = server.rename({"textDocument": document, "position": {"line": line - 1, "character": column - 1},
+                               "newName": "novo_nome"})
+        return {lsp.path_for(uri): edits for uri, edits in found["changes"].items()}
+
+    def check_renamed(self, folder, files, changes):
+        """Check that the project still has no errors after the edits."""
+        with tempfile.TemporaryDirectory() as directory:
+            for name, text in files.items():
+                edits = changes.get(folder / f"{name}.mini", [])
+                for edit in sorted(edits, key=lambda e: (e["range"]["start"]["line"], -e["range"]["start"]["character"])):
+                    text = apply_changes(text, [{"range": edit["range"], "text": edit["newText"]}])
+                Path(directory, f"{name}.mini").write_text(text, encoding="utf-8")
+            self.assertEqual(diagnostics(Path(directory, "main.mini").as_uri(), text), [])
+
     def test_lsp_session_completion_rename_and_close(self):
         with tempfile.TemporaryDirectory() as directory:
             uri = (Path(directory) / "main.mini").as_uri()

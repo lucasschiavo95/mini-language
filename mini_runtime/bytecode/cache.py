@@ -7,7 +7,7 @@ import sys
 from mini_runtime.bytecode.format import dump, load
 from mini_runtime.runtime.files.atomic import replace_file
 
-CACHE_VERSION = 7
+CACHE_VERSION = 8
 
 
 def cache_key(source, directory, dependencies, typed, optimize):

@@ -7,7 +7,8 @@ from mini_runtime.editor.symbols import Symbols, key
 from mini_runtime.frontend.ast_nodes import Import
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import lsp_range
-from mini_runtime.frontend.modules import project_root
+from mini_runtime.frontend.modules import Linker, project_root
+from mini_runtime.semantics.checker import Checker
 
 
 SKIPPED_DIRECTORIES = ("dist", "build", "__pycache__", "node_modules", "venv")
@@ -44,6 +45,7 @@ class Resolved:
     uses: list
     files: dict
     index: Symbols
+    doubtful: bool = False  # Some token may or may not name the same thing.
 
     def location(self, path, token):
         return {"uri": path.as_uri(), "range": lsp_range(self.files[path], token)}
@@ -128,24 +130,28 @@ class Workspace:
     def imported_uses(self, indexes):
         """Map each token that names something of another module to its symbol."""
         found = {}
-
-        def function(path, name):
-            module, member = name.split(".", 1)
-            target = self.module(path, module)
-            other = indexes.get(target)
-            symbol = other.root.names.get(member) if other else None
-            return target, symbol if symbol and symbol.kind == "function" else None
-
         for path, index in indexes.items():
-            for call, token in index.qualified:
-                target, symbol = function(path, call.name)
-                if symbol is None:
+            for (module, name), token, call in index.qualified:
+                target = self.module(path, module)
+                other = indexes.get(target)
+                symbol = other.root.names.get(name) if other else None
+                if symbol is None or symbol.kind not in ("function", "struct", "enum"):
                     continue
                 found[path, key(token)] = (target, symbol, token)
-                params = indexes[target].parameters.get(symbol, {})
+                params = other.parameters.get(symbol, {})
                 for label in getattr(call, "label_tokens", ()):
                     if label and label.value in params:
                         found[path, key(label)] = (target, params[label.value], label)
+        return found
+
+    def member_uses(self, files, indexes, paths):
+        """Map each token that names a field or variant to its symbol, by the types that the checker finds."""
+        found = {}
+        for path in paths:
+            for owner, kind, names, token in recorded_members(path, files):
+                symbol = indexes[owner].member(kind, names) if owner in indexes else None
+                if symbol:
+                    found[Path(token.source), key(token)] = (owner, symbol, token)
         return found
 
     def resolve(self, path, source, position, documents):
@@ -155,19 +161,52 @@ class Workspace:
         except ValueError:
             return None
         symbol = local.at(position)
-        if symbol and symbol.kind in ("variable", "field", "struct", "enum", "variant"):
+        if symbol and symbol.kind == "variable":
             return Resolved(path, symbol, [(path, t) for t in symbol.uses], {path: source}, local)
         files = {**self.files(path, documents), path: source}
         indexes = self.indexes(files)
-        imported = self.imported_uses(indexes)
+        elsewhere = self.imported_uses(indexes)
         target = path
         if symbol is None:
-            line, column = position
-            target, symbol = next(((target, symbol) for (p, _), (target, symbol, t) in imported.items()
-                                   if p == path and t.line == line and t.col <= column < t.col + len(t.value)),
-                                  (None, None))
+            target, symbol = find(path, position, elsewhere) or find(
+                path, position, self.member_uses(files, indexes, [path])) or (None, None)
             if symbol is None:
                 return None
-        uses = [(target, t) for t in symbol.uses]
-        uses += [(p, t) for (p, _), (_, other, t) in imported.items() if other is symbol]
-        return Resolved(target, symbol, uses, files, indexes[target])
+        doubtful = False
+        if symbol.kind in ("field", "variant"):
+            members = self.member_uses(files, indexes, [p for p in indexes if symbol.name in files[p]])
+            elsewhere.update(members)
+            doubtful = any(t.value == symbol.name and (p, key(t)) not in elsewhere
+                           for p, index in indexes.items() for t in index.doubts)
+        uses = {(target, key(t)): t for t in symbol.uses}
+        uses.update({place: t for place, (_, other, t) in elsewhere.items() if other is symbol})
+        return Resolved(target, symbol, [(p, t) for (p, _), t in uses.items()], files, indexes[target], doubtful)
+
+
+def find(path, position, uses):
+    """Return the file and the symbol named at a position."""
+    line, column = position
+    return next(((target, symbol) for (p, _), (target, symbol, t) in uses.items()
+                 if p == path and t.line == line and t.col <= column < t.col + len(t.value)), None)
+
+
+class Recorder(Checker):
+    """Checker that keeps the tokens of fields and variants with their types."""
+
+    def __init__(self):
+        super().__init__()
+        self.collect_errors = True
+        self.members = []
+
+    def used(self, kind, names, token):
+        self.members.append((kind, names, token))
+
+
+def recorded_members(path, files):
+    """Return the file, type, names and token of each field and variant used by a program and its modules."""
+    linker, checker = Linker(files), Recorder()
+    try:
+        checker.check(linker.link(parse_source(files[path], source_name=str(path)), path.parent))
+    except (ValueError, OSError, ArithmeticError):
+        pass  # A program with errors still tells the types found before them.
+    return [(*linker.origins.get(kind, (path, kind)), names, token) for kind, names, token in checker.members]

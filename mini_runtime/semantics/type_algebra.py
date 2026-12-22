@@ -22,7 +22,8 @@ class Record:
 
     def __str__(self):
         fields = ", ".join(f"{key}={value}" for key, value in self.values.items())
-        return self.variant if self.variant and not fields else f"{self.variant or self.type_name}({fields})"
+        name = self.variant or self.type_name.rpartition(".")[2]
+        return name if self.variant and not fields else f"{name}({fields})"
 
     __repr__ = __str__
 

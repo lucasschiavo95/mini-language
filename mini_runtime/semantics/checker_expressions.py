@@ -56,6 +56,7 @@ class ExpressionChecks:
         name = constant_variant(node, self.enums)
         if name:
             kind, fields = self.constructor(node, name)
+            self.used(kind, (node.name,), node.name_token)
             if fields:
                 self.error(node, f"{node.name} tem campos; escreva {name}({', '.join(fields)})")
             return kind
@@ -65,6 +66,7 @@ class ExpressionChecks:
         fields = self.structs.get(value)
         if fields is None or node.name not in fields:
             self.error(node, f"campo {node.name} não existe em {value}" + suggestion(node.name, fields or ()))
+        self.used(value, (node.name,), node.name_token)
         return fields[node.name]
 
     def type_of_Index(self, node, scope):
@@ -182,6 +184,11 @@ class ExpressionChecks:
         return [kind for fields in groups for kind in fields.values()]
 
     def record_type(self, node, scope, kind, fields):
+        owner = (node.name.rpartition(".")[2],) if kind in self.enums else ()
+        if owner:
+            self.used(kind, owner, node.name_token)
+        for label in filter(None, node.label_tokens if node.labels else ()):
+            self.used(kind, (*owner, label.value), label)
         if len(node.args) != len(fields):
             self.error(node, f"{node.name} espera {len(fields)} campos")
         for arg, expected in zip(self.ordered(node, list(fields.items())), fields.values()):

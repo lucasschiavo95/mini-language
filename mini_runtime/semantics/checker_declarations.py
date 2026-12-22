@@ -10,6 +10,12 @@ RESERVED_TYPES = {"int", "float", "bool", "string", "json", "any", "list", "dict
                   "Option", "Result", "Task", "Frozen"}
 
 
+def reserved(name):
+    """Tell whether a type, which may belong to a module, has a name of the language."""
+    name = name.rpartition(".")[2]
+    return name in RESERVED_BUILTINS or name in RESERVED_TYPES
+
+
 class DeclarationChecks:
     def declaration_attempt(self, action, *args):
         try:
@@ -22,11 +28,11 @@ class DeclarationChecks:
             return False
 
     def register_enum(self, node):
-        if node.name in RESERVED_BUILTINS or node.name in RESERVED_TYPES:
+        if reserved(node.name):
             self.error(node, f"enum com nome reservado: {node.name}")
 
     def register_struct(self, node):
-        if node.name in self.structs or node.name in self.enums or node.name in RESERVED_BUILTINS or node.name in RESERVED_TYPES:
+        if node.name in self.structs or node.name in self.enums or reserved(node.name):
             self.error(node, f"estrutura duplicada ou reservada: {node.name}")
         fields = dict(node.fields)
         if len(fields) != len(node.fields):

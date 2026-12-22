@@ -1,3 +1,17 @@
+import geometria
 import matematica
 
 print(matematica.quadrado(7))
+
+let ponto = geometria.Ponto(1, 2)
+geometria.mover(ponto, 3, 4)
+print($"{ponto.x}, {ponto.y}")
+
+let formas: list[geometria.Forma] = [geometria.Forma.Circulo(ponto, raio: 2)]
+append(formas, geometria.Forma.Retangulo(ponto, largura: 3, altura: 5))
+for forma in formas {
+    match forma {
+        Circulo { print($"círculo: {geometria.area(forma)}") }
+        Retangulo { print($"retângulo: {geometria.area(forma)}") }
+    }
+}

@@ -1,5 +1,16 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Módulos podem declarar `struct` e `enum`, usados como `geometria.Ponto(1, 2)`,
+  `geometria.Forma.Vazia` e `list[geometria.Ponto]`.
+- No editor, renomear e localizar campos, variantes e tipos alcança todos os arquivos
+  do projeto e segue os tipos do verificador. Antes, um campo lido dentro de um laço
+  ficava com o nome antigo.
+- Recusa uma estrutura com o nome de uma função da linguagem usada por um módulo
+  importado, que passava a chamar a estrutura.
+- O bytecode passa para a versão 8. As versões 1 a 7 continuam legíveis.
+
 ## 2.11.0
 
 - Adiciona `enum`, com variantes simples ou com campos, como `Pagamento.Pix("chave")`.

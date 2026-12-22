@@ -66,7 +66,9 @@ def update(node):
         return at(value.token, Variable(name))
 
     if isinstance(target, Member):
+        name_token = target.name_token
         target = at(target.token, Member(once(CONTAINER, target.value), target.name))
+        target.name_token = name_token
     elif isinstance(target, Index):
         target = at(target.token, Index(once(CONTAINER, target.value), once(POSITION, target.index)))
     value = at(node.token, Binary(target, node.op, node.value))

@@ -6,7 +6,7 @@ from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.lowering import joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
-from mini_runtime.native.types import box, c_string, ctype, member_field, unbox
+from mini_runtime.native.types import box, c_name, c_string, ctype, member_field, unbox
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.typesystem import merge_types, split_type
 
@@ -255,8 +255,10 @@ class NativeExpressions:
         return self.temp(kind, BUILTIN_CALLS[name](kind, types, args))
 
     def constructor_symbol(self, name):
+        if name in self.checker.structs:
+            return f"new{c_name(name)}"
         enum, _, variant = name.rpartition(".")
-        return f"variant_{list(self.checker.enums[enum]).index(variant)}_{enum}" if enum else f"new_{name}"
+        return f"variant{c_name(enum)}_{list(self.checker.enums[enum]).index(variant)}"
 
     def function_call(self, node, scope, symbols):
         """Return the C call of a function, structure or variant of the program."""

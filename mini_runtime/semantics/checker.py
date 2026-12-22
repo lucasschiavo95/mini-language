@@ -22,6 +22,9 @@ class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks)
         self.collect_errors = False
         self.errors = []
 
+    def used(self, kind, names, token):
+        """Learn that a token names a field or variant of a type. The editor overrides this."""
+
     def error(self, node, message):
         raise SourceError(message, node.token)
 

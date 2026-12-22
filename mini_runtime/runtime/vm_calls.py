@@ -52,7 +52,7 @@ class CallDispatcher:
         if name in self.externals:
             return self.externals[name][0]
         if name in self.structures:
-            return self.structures[name]
+            return self.structures[name][2]
         raise ValueError("Argumentos nomeados exigem função ou estrutura declarada")
 
     def call_external(self, name, values):
@@ -64,13 +64,12 @@ class CallDispatcher:
         return result
 
     def create_record(self, name, values):
-        fields = self.structures[name]
+        type_name, variant, fields = self.structures[name]
         if len(values) != len(fields):
             raise ValueError(f"{name} espera {len(fields)} campos")
         for (field, annotation), value in zip(fields, values):
             check_type(field, value, annotation)
-        type_name, _, variant = name.partition(".")
-        return Record(type_name, {field: value for (field, _), value in zip(fields, values)}, dict(fields), variant or None)
+        return Record(type_name, {field: value for (field, _), value in zip(fields, values)}, dict(fields), variant)
 
     def call_function(self, name, values, depth):
         function = self.functions[name]

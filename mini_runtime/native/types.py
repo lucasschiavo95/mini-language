@@ -16,6 +16,12 @@ def each_pending(names):
         done += 1
 
 
+def c_name(name):
+    """Return the ending of the C names of a type. Two types never share it, even from different modules."""
+    module, _, name = name.rpartition(".")
+    return f"{len(module)}_{module}_{name}" if module else f"_{name}"
+
+
 def ctype(name):
     if name == "any":
         raise ValueError("Tipo desconhecido: any")
@@ -29,8 +35,8 @@ def ctype(name):
         return "MiniDict *"
     if base in ("Option", "Result"):
         return "MiniVariant *"
-    if not args and base.isidentifier() and base not in types and base not in ("json",):
-        return f"type_{base} *"
+    if not args and base.replace(".", "_").isidentifier() and base not in types and base not in ("json",):
+        return f"type{c_name(base)} *"
     if name not in types:
         raise ValueError(f"Tipo não suportado pelo backend C: {name}")
     return types[name]
