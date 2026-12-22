@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.5.0
 
 Correções
 
