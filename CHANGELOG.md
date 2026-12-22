@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.13.0
 
 - Parâmetros de funções podem ter valor padrão, como em `fn saudar(nome: string = "mundo")`.
   O valor é criado de novo a cada chamada.
