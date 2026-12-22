@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.14.0
 
 - Campos de estruturas podem ter valor padrão, como em `struct Conta { saldo: int = 0 }`.
 - O erro de quantidade de campos diz quais faltam.
