@@ -32,7 +32,7 @@ O fluxo não publica no PyPI.
 
 Para verificar a geração localmente
 
-    python -m tools.build_release --tag v2.5.0
+    python -m tools.build_release --tag v2.6.0
 
 Os arquivos são gravados em `dist/`. Confira as somas antes de distribuir.
 

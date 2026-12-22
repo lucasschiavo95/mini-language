@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.6.0
 
 - Organiza `mini_runtime` em pacotes por assunto: `bytecode`, `native`,
   `packages`, `editor`, `runtime/files`, `runtime/policy` e `runtime/processes`.
