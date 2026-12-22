@@ -7,7 +7,7 @@ def format_source(source):
     parse_source(source)
     depth = 0
     lines = []
-    for line in source.splitlines():
+    for line in source.split("\n"):
         text = line.strip()
         if not text:
             if lines and lines[-1]:

@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 import unicodedata
 
+MAX_EXCERPT = 120
 MODULE_PREFIX = re.compile(r"__m[0-9a-f]{16}\.")
 
 
@@ -29,6 +30,23 @@ def source_text(token, fallback=None):
     return fallback
 
 
+def width_of(char):
+    """Return how many terminal columns a character takes."""
+    if unicodedata.combining(char):
+        return 0
+    return 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+
+
+def excerpt(line, start):
+    """Cut a very long line around a position and return the text and the new position."""
+    if len(line) <= MAX_EXCERPT:
+        return line, start
+    first = max(0, min(start - MAX_EXCERPT // 3, len(line) - MAX_EXCERPT))
+    text = line[first:first + MAX_EXCERPT]
+    before, after = "…" if first else "", "…" if first + MAX_EXCERPT < len(line) else ""
+    return before + text + after, start - first + len(before)
+
+
 def render(error, source=None):
     token = getattr(error, "token", None)
     text = source_text(token, source)
@@ -38,13 +56,7 @@ def render(error, source=None):
     if not 1 <= token.line <= len(lines):
         return str(error)
     line = lines[token.line - 1].rstrip("\r")
-    start = max(0, token.col - 1)
-
-    def width_of(char):
-        if unicodedata.combining(char):
-            return 0
-        return 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
-
+    line, start = excerpt(line, max(0, token.col - 1))
     width = max(1, sum(width_of(c) for c in line[start:start + len(token.value)]))
     padding = "".join("\t" if c == "\t" else " " * width_of(c) for c in line[:start])
     return f"{error}\n  {line}\n  {padding}{'^' * width}"

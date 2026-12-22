@@ -11,7 +11,10 @@ def read_source(path):
         data = stream.read(MAX_SOURCE_BYTES + 1)
     if len(data) > MAX_SOURCE_BYTES:
         raise ValueError("Código fonte excede o limite de 2 MB")
-    return data.decode("utf-8-sig")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ValueError(f"O arquivo não está em UTF-8: {path}") from None
 
 
 def validate_tree(root):

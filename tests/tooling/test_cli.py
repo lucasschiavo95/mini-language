@@ -51,6 +51,63 @@ class CommandLineTests(unittest.TestCase):
         result = self.mini("run", binary, "--", "oi")
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "oi"))
 
+    def test_only_source_files_are_formatted_or_debugged(self):
+        source = self.write("programa.mini", "print(42)")
+        binary = self.root / "programa.mbc"
+        self.assertEqual(self.mini("build", source, "-o", binary).returncode, 0)
+        original = binary.read_bytes()
+        for command in ("fmt", "debug"):
+            with self.subTest(command=command):
+                result = self.mini(command, binary)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Informe o código fonte .mini", result.stderr)
+        self.assertEqual(binary.read_bytes(), original)
+
+    def test_format_leaves_formatted_and_invalid_files_untouched(self):
+        for name, text in (("pronto.mini", "let x = 1\n"), ("invalido.mini", "let x =\n")):
+            path = self.write(name, text)
+            before = path.stat().st_mtime_ns, path.read_bytes()
+            self.mini("fmt", path)
+            self.assertEqual((path.stat().st_mtime_ns, path.read_bytes()), before)
+
+    def test_bytecode_needs_its_extension(self):
+        result = self.mini("build", self.write("programa.mini", "print(42)"), "-o", self.root / "programa.bin")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(".mbc", result.stderr)
+        self.assertFalse((self.root / "programa.bin").exists())
+
+    def test_c_backend_needs_unsafe(self):
+        source, target = self.write("programa.mini", "print(42)"), self.root / "programa.c"
+        self.write("politica.json", "{}")
+        for options in ((), ("--policy", "politica.json")):
+            with self.subTest(options=options):
+                result = self.mini(*options, "build", source, "--emit-c", target)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("--unsafe", result.stderr)
+                self.assertFalse(target.exists())
+        self.assertEqual(self.mini("--unsafe", "build", source, "--emit-c", target).returncode, 0)
+        self.assertIn("int main", target.read_text(encoding="utf-8"))
+
+    def test_file_errors_are_explained(self):
+        (self.root / "binario.mini").write_bytes(b"\xff\xfe")
+        for name, message in (("nada.mini", "não encontrado: nada.mini"), (".", "não um diretório: ."),
+                              ("binario.mini", "não está em UTF-8")):
+            with self.subTest(name=name):
+                result = self.mini("run", name, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn("Errno", result.stderr)
+
+    def test_registry_has_its_own_help(self):
+        result = self.mini("registry", "--help")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("mini registry", result.stdout)
+        self.assertIn("publish", result.stdout)
+        environment = {key: value for key, value in os.environ.items() if key != "MINI_REGISTRY_TOKEN"}
+        result = self.mini("registry", "serve", "--directory", ".", env=environment)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("MINI_REGISTRY_TOKEN", result.stderr)
+
     def test_errors_show_the_source_line(self):
         result = self.mini("run", self.write("falha.mini", "let xs = [1]\nprint(xs[4])"))
         self.assertEqual(result.returncode, 1)

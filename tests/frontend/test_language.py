@@ -48,6 +48,10 @@ print(value_or(vazio, 7))
         self.assertIn("    print(1)", formatted)
         self.assertEqual(formatted, format_source(formatted))
 
+    def test_formatter_keeps_unicode_line_separators_in_strings(self):
+        source = 'let s = "a\u2028b"\n'
+        self.assertEqual(format_source(source), source)
+
     def test_automation_examples_check(self):
         root = Path(__file__).resolve().parents[2]
         for path in sorted((root / "examples" / "automacao").glob("*.mini")):

@@ -117,6 +117,7 @@ terceiros, leia [segurança](docs/seguranca.md).
 | `mini repl` | Abre o modo interativo |
 | `mini debug arquivo.mini` | Abre o depurador no terminal |
 | `mini build arquivo.mini -o programa.mbc` | Gera bytecode |
+| `mini --unsafe build arquivo.mini --native programa` | Gera um executável com o compilador C instalado |
 | `mini init` e `mini pkg` | Criam projetos e gerenciam pacotes |
 
 Sem instalar, use `python mini.py` no lugar de `mini` na pasta do projeto.

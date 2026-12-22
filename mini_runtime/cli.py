@@ -7,8 +7,9 @@ from mini_runtime import __version__
 from mini_runtime.frontend.formatter import format_source
 from mini_runtime.frontend.source import read_source
 from mini_runtime.packages.project import initialize, package_add
+from mini_runtime.runtime.files.atomic import replace_file
 from mini_runtime.runtime.limits import add_limit_options, limits_from_args
-from mini_runtime.tooling.runner import Job, fail, guarded, prepare, run_job, run_tests
+from mini_runtime.tooling.runner import Job, fail, guarded, is_bytecode, prepare, run_job, run_tests
 
 
 def run(args, limits):
@@ -24,7 +25,9 @@ def check(args, limits):
 
 def build(args, limits):
     cache = Path(args.file).resolve().parent / ".mini-cache" if args.incremental else None
-    return run_checked(Job(file=args.file, output=args.output, typed=True, optimize=True, cache_dir=cache), limits)
+    job = Job(file=args.file, output=args.output, emit_c=args.emit_c, native=args.native,
+              typed=True, optimize=True, cache_dir=cache)
+    return run_checked(job, limits)
 
 
 def run_checked(job, limits):
@@ -38,21 +41,29 @@ def repl(args, limits):
     return run_job(Job(repl=True, typed=True), limits)
 
 
+def source_file(name):
+    """Return the path and the text of a source file, refusing compiled programs."""
+    if is_bytecode(name):
+        raise ValueError(f"Informe o código fonte .mini, não o bytecode: {name}")
+    path = Path(name).resolve()
+    return path, read_source(path)
+
+
 def debug(args, limits):
     from mini_runtime.editor.debugger import Debugger
     from mini_runtime.runtime.vm import execute
-    path = Path(args.file).resolve()
-    source = read_source(path)
+    path, source = source_file(args.file)
     execute(prepare(source, path.parent, typed=True), trace=Debugger(source, args.breakpoints), limits=limits)
 
 
 def fmt(args, limits):
-    path = Path(args.file)
-    original = read_source(path)
+    path, original = source_file(args.file)
     formatted = format_source(original)
     if args.check:
-        return 0 if original == formatted else 1
-    path.write_text(formatted, encoding="utf-8")
+        return int(original != formatted)
+    if original != formatted:
+        replace_file(path, formatted.encode())
+    return 0
 
 
 def test(args, limits):
@@ -110,7 +121,11 @@ def arguments():
     command("check", check).add_argument("file")
     parser = command("build", build)
     parser.add_argument("file")
-    parser.add_argument("-o", "--output", required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("-o", "--output", metavar="ARQUIVO.mbc", help="Salvar bytecode")
+    target.add_argument("--emit-c", metavar="ARQUIVO", help="Salvar o código C; exige --unsafe antes do comando")
+    target.add_argument("--native", metavar="EXECUTAVEL",
+                        help="Compilar com o compilador C instalado; exige --unsafe antes do comando")
     parser.add_argument("--incremental", action="store_true",
                         help="Reutilizar bytecode em cache quando o programa e as dependências não mudarem")
     parser = command("fmt", fmt)
@@ -131,7 +146,9 @@ def arguments():
     parser = command("bench", bench)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--output", type=Path)
-    command("registry", registry).add_argument("arguments", nargs=argparse.REMAINDER)
+    # The registry has its own parser. Without a usable prefix, its options (--help too) reach it untouched.
+    parser = command("registry", registry, add_help=False, prefix_chars="\0")
+    parser.add_argument("arguments", nargs=argparse.REMAINDER)
     return cli.parse_args()
 
 

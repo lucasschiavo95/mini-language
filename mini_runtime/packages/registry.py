@@ -256,40 +256,45 @@ def install(base, name, version, root, allow_unsigned=False):
     return packages[name].checksum
 
 
-def main(argv=None):
-    cli = argparse.ArgumentParser(description="Registro de módulos Mini")
-    sub = cli.add_subparsers(dest="command", required=True)
-    serve = sub.add_parser("serve")
-    serve.add_argument("--directory", required=True)
-    serve.add_argument("--port", type=int, default=8765)
-    pub = sub.add_parser("publish")
-    pub.add_argument("registry")
-    pub.add_argument("source")
-    pub.add_argument("version")
-    pub.add_argument("--signing-key", type=Path)
-    get = sub.add_parser("install")
-    get.add_argument("registry")
-    get.add_argument("name")
-    get.add_argument("version")
-    get.add_argument("--allow-unsigned", action="store_true")
-    args = cli.parse_args(argv)
+def serve(directory, port):
+    token = os.environ.get("MINI_REGISTRY_TOKEN")
+    if not token:
+        raise ValueError("Defina MINI_REGISTRY_TOKEN antes de iniciar o registro")
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler(directory, token))
+    print(f"Registro em http://127.0.0.1:{port}", flush=True)
     try:
-        if args.command == "serve":
-            token = os.environ.get("MINI_REGISTRY_TOKEN")
-            if not token:
-                raise ValueError("Defina MINI_REGISTRY_TOKEN antes de iniciar o registro")
-            server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(args.directory, token))
-            print(f"Registro em http://127.0.0.1:{args.port}", flush=True)
-            try:
-                server.serve_forever()
-            except KeyboardInterrupt:
-                server.server_close()
-        elif args.command == "publish":
-            print(publish(args.registry, args.source, args.version, os.environ.get("MINI_REGISTRY_TOKEN"), args.signing_key))
-        else:
-            print(install(args.registry, args.name, args.version, Path.cwd(), args.allow_unsigned))
-    except (ValueError, OSError) as error:
-        cli.exit(1, f"Erro: {error}\n")
+        server.serve_forever()
+    except KeyboardInterrupt:
+        server.server_close()
+
+
+def arguments(argv):
+    cli = argparse.ArgumentParser(prog="mini registry", description="Registro de módulos Mini")
+    sub = cli.add_subparsers(dest="command", required=True)
+    server = sub.add_parser("serve", help="Servir os pacotes de um diretório em 127.0.0.1")
+    server.add_argument("--directory", required=True)
+    server.add_argument("--port", type=int, default=8765)
+    sender = sub.add_parser("publish", help="Publicar um módulo; usa MINI_REGISTRY_TOKEN")
+    sender.add_argument("registry")
+    sender.add_argument("source")
+    sender.add_argument("version")
+    sender.add_argument("--signing-key", type=Path)
+    receiver = sub.add_parser("install", help="Instalar um módulo no projeto atual")
+    receiver.add_argument("registry")
+    receiver.add_argument("name")
+    receiver.add_argument("version")
+    receiver.add_argument("--allow-unsigned", action="store_true")
+    return cli.parse_args(argv)
+
+
+def main(argv=None):
+    args = arguments(argv)
+    if args.command == "serve":
+        serve(args.directory, args.port)
+    elif args.command == "publish":
+        print(publish(args.registry, args.source, args.version, os.environ.get("MINI_REGISTRY_TOKEN"), args.signing_key))
+    else:
+        print(install(args.registry, args.name, args.version, Path.cwd(), args.allow_unsigned))
 
 
 if __name__ == "__main__":
