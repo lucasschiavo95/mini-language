@@ -2,169 +2,260 @@
 import json
 import math
 from pathlib import Path
-from urllib.error import URLError
 from urllib.parse import urlparse
 
-from mini_runtime.semantics.typesystem import AUTOMATION, SCRIPT_NAMES, JsonValue, Variant, reject_constant
-from mini_runtime.semantics.builtin_catalog import check_arity
+from mini_runtime.runtime.conversions import convert
+from mini_runtime.runtime.frozen import Frozen, freeze, thaw
+from mini_runtime.runtime.io_runtime import fetch, read_text_limited, write_text_scoped
+from mini_runtime.runtime.numeric import check_number
+from mini_runtime.runtime.policy import check_builtin
+from mini_runtime.runtime.stdlib import call as call_script
+from mini_runtime.semantics.builtin_catalog import AUTOMATION, SCRIPT_NAMES, check_arity
+from mini_runtime.semantics.type_algebra import JsonValue, Variant
+
+HANDLERS = {}
+
+
+class CallContext:
+    """Policy, limits and state that a built-in call may use."""
+
+    def __init__(self, name, values, context):
+        context = context or {}
+        self.budget = context.get("_budget")
+        self.cancel = context.get("_cancel_event")
+        self.argv = context.get("argv", [])
+        self.policy = self.budget.limits.policy if self.budget else None
+        self.max_string = self.budget.limits.max_string_length if self.budget else 16_777_216
+        # The path allowed by the policy, or None without a policy.
+        self.path = check_builtin(name, values, self.policy)
+
+
+def handler(*names):
+    def register(function):
+        HANDLERS.update(dict.fromkeys(names, function))
+        return function
+    return register
 
 
 def builtin_call(name, args, context=None):
     if name in SCRIPT_NAMES:
-        from mini_runtime.runtime.stdlib import call
-        return call(name, args, context.get("_budget") if context else None)
+        return call_script(name, args, context.get("_budget") if context else None)
     if name in AUTOMATION:
         from mini_runtime.runtime.automation import call
         return call(name, args, context)
     check_arity(name, len(args))
-    if name == "Nothing":
-        return Variant(name, None)
+    return HANDLERS[name](name, args, context)
+
+
+@handler("Nothing")
+def nothing(name, args, context):
+    return Variant(name, None)
+
+
+@handler("Some", "Ok", "Err")
+def variant(name, args, context):
+    return Variant(name, args[0])
+
+
+@handler("is_some", "is_ok", "unwrap", "unwrap_err", "value_or")
+def variant_query(name, args, context):
     value = args[0]
-    budget = (context or {}).get('_budget')
-    if name in ("freeze", "thaw"):
-        from mini_runtime.runtime.frozen import freeze, thaw, Frozen
-        if name == "freeze":
-            if type(value) not in (list, dict):
-                raise ValueError("freeze exige coleção")
-            return freeze(value)
-        if not isinstance(value, Frozen):
-            raise ValueError("thaw exige Frozen")
-        return thaw(value)
-    if name in ("to_int", "to_float", "to_string"):
-        from mini_runtime.runtime.conversions import convert
-        return convert(name, value, budget)
-    policy = budget.limits.policy if budget else None
-    if name == "http_get" and (type(value) is not str or urlparse(value).scheme not in ("http", "https")):
-        return Variant("Err", "URL deve usar http ou https")
-    from mini_runtime.runtime.policy import check_builtin
-    checked_path = check_builtin(name, args, policy)
-    if name == "json_parse":
-        if type(value) is not str:
-            raise ValueError("json_parse exige string")
-        try:
-            return Variant("Ok", JsonValue(json.loads(value, parse_constant=reject_constant)))
-        except RecursionError:
-            return Variant("Err", "JSON excede a profundidade máxima")
-        except ValueError as error:
-            return Variant("Err", str(error))
-    if name == "json_stringify":
-        try:
-            return json.dumps(value.value if isinstance(value, JsonValue) else value,
-                              ensure_ascii=False, allow_nan=False)
-        except (ValueError, TypeError) as error:
-            raise ValueError(f"JSON inválido: {error}") from None
-    if name == "json_get":
-        if not isinstance(value, JsonValue) or type(args[1]) is not str:
-            raise ValueError("json_get exige json e string")
-        if type(value.value) is dict and args[1] in value.value:
-            return Variant("Some", JsonValue(value.value[args[1]]))
-        return Variant("Nothing", None)
-    if name in ("json_as_string", "json_as_int"):
-        if not isinstance(value, JsonValue):
-            raise ValueError(f"{name} exige json")
-        expected = str if name == "json_as_string" else int
-        if expected is int and type(value.value) is int:
-            from mini_runtime.runtime.numeric import check_number
-            try:
-                check_number(value.value)
-            except ValueError:
-                return Variant("Nothing", None)
-        return Variant("Some", value.value) if type(value.value) is expected else Variant("Nothing", None)
-    if name == "http_get":
-        if type(value) is not str or urlparse(value).scheme not in ("http", "https"):
-            return Variant("Err", "URL deve usar http ou https")
-        try:
-            from mini_runtime.runtime.io_runtime import fetch
-            return Variant("Ok", fetch(value, policy, (context or {}).get('_cancel_event')))
-        except (OSError, URLError, ValueError, UnicodeError) as error:
-            return Variant("Err", str(error))
-    if name == "assert":
-        if type(value) is not bool or not value:
-            raise ValueError("Falha de assert")
-        return True
-    if name == "get":
-        if type(value) is not dict:
-            raise ValueError("get exige dicionário")
-        key = args[1]
-        if type(key) not in (str, int, bool):
-            raise ValueError("Chave inválida")
-        return Variant("Some", value[key]) if key in value else Variant("Nothing", None)
-    if name in ("parse_int", "parse_float", "try_read_text"):
-        if type(value) is not str:
-            raise ValueError(f"{name} exige string")
-        try:
-            if name == "try_read_text":
-                from mini_runtime.runtime.io_runtime import read_text_limited
-                result = read_text_limited(checked_path if policy else value, budget.limits.max_string_length if budget else 16_777_216,
-                                           policy, resolved=bool(policy))
-            elif name == "parse_int":
-                result = int(value)
-            else:
-                result = float(value)
-                if not math.isfinite(result):
-                    raise ValueError("Número não finito")
-            from mini_runtime.runtime.numeric import check_number
-            check_number(result)
-            return Variant("Ok", result)
-        except (ValueError, OSError) as error:
-            return Variant("Err", str(error))
-    if name in ("Some", "Ok", "Err"):
-        return Variant(name, value)
-    if name in ("is_some", "is_ok", "unwrap", "unwrap_err", "value_or"):
-        if not isinstance(value, Variant):
-            raise ValueError(f"{name} exige Option ou Result")
-        if name == "is_some":
-            if value.tag not in ("Some", "Nothing"):
-                raise ValueError("is_some exige Option")
-            return value.tag == "Some"
-        if name == "is_ok":
-            if value.tag not in ("Ok", "Err"):
-                raise ValueError("is_ok exige Result")
-            return value.tag == "Ok"
-        if name == "unwrap_err":
-            if value.tag != "Err":
-                raise ValueError("unwrap_err exige Err")
-            return value.value
-        if value.tag in ("Some", "Ok"):
-            return value.value
-        if name == "value_or":
-            return args[1]
-        raise ValueError(f"unwrap falhou: {value}")
-    if name == "len":
-        from mini_runtime.runtime.frozen import Frozen
-        if type(value) not in (str, list, dict) and not isinstance(value, Frozen):
-            raise ValueError("len exige string, lista ou dicionário")
-        return len(value)
-    if name == "keys":
-        if type(value) is not dict:
-            raise ValueError("keys exige dicionário")
-        return list(value)
-    if name in ("upper", "lower", "trim", "read_text", "write_text"):
-        if any(type(x) is not str for x in args):
-            raise ValueError(f"{name} exige strings")
-        if name == "upper":
-            return value.upper()
-        if name == "lower":
-            return value.lower()
-        if name == "trim":
-            return value.strip()
-        try:
-            if name == "read_text":
-                from mini_runtime.runtime.io_runtime import read_text_limited
-                return read_text_limited(checked_path if policy else value, budget.limits.max_string_length if budget else 16_777_216,
-                                         policy, resolved=bool(policy))
-            if policy:
-                from mini_runtime.runtime.io_runtime import write_text_scoped
-                write_text_scoped(checked_path, args[1], policy, resolved=True)
-            else:
-                Path(value).write_text(args[1], encoding="utf-8")
-            return True
-        except OSError as error:
-            raise ValueError(f"Falha de arquivo: {error}") from None
+    if not isinstance(value, Variant):
+        raise ValueError(f"{name} exige Option ou Result")
+    if name == "is_some":
+        if value.tag not in ("Some", "Nothing"):
+            raise ValueError("is_some exige Option")
+        return value.tag == "Some"
+    if name == "is_ok":
+        if value.tag not in ("Ok", "Err"):
+            raise ValueError("is_ok exige Result")
+        return value.tag == "Ok"
+    if name == "unwrap_err":
+        if value.tag != "Err":
+            raise ValueError("unwrap_err exige Err")
+        return value.value
+    if value.tag in ("Some", "Ok"):
+        return value.value
+    if name == "value_or":
+        return args[1]
+    raise ValueError(f"unwrap falhou: {value}")
+
+
+@handler("freeze")
+def freeze_value(name, args, context):
+    if type(args[0]) not in (list, dict):
+        raise ValueError("freeze exige coleção")
+    return freeze(args[0])
+
+
+@handler("thaw")
+def thaw_value(name, args, context):
+    if not isinstance(args[0], Frozen):
+        raise ValueError("thaw exige Frozen")
+    return thaw(args[0])
+
+
+@handler("to_int", "to_float", "to_string")
+def conversion(name, args, context):
+    return convert(name, args[0], (context or {}).get("_budget"))
+
+
+@handler("parse_int", "parse_float")
+def parse_number(name, args, context):
+    value = args[0]
+    if type(value) is not str:
+        raise ValueError(f"{name} exige string")
+    try:
+        result = int(value) if name == "parse_int" else float(value)
+        if type(result) is float and not math.isfinite(result):
+            raise ValueError("Número não finito")
+        return Variant("Ok", check_number(result))
+    except ValueError as error:
+        return Variant("Err", str(error))
+
+
+@handler("sqrt", "abs")
+def number(name, args, context):
+    value = args[0]
     if type(value) not in (int, float):
         raise ValueError(f"{name} exige número")
-    if name == "sqrt":
-        if value < 0:
-            raise ValueError("sqrt exige número não negativo")
-        return math.sqrt(value)
-    return abs(value)
+    if name == "abs":
+        return abs(value)
+    if value < 0:
+        raise ValueError("sqrt exige número não negativo")
+    return math.sqrt(value)
+
+
+@handler("assert")
+def assertion(name, args, context):
+    if args[0] is not True:
+        raise ValueError("Falha de assert")
+    return True
+
+
+@handler("len")
+def length(name, args, context):
+    if type(args[0]) not in (str, list, dict, Frozen):
+        raise ValueError("len exige string, lista ou dicionário")
+    return len(args[0])
+
+
+@handler("keys")
+def keys(name, args, context):
+    if type(args[0]) is not dict:
+        raise ValueError("keys exige dicionário")
+    return list(args[0])
+
+
+@handler("get")
+def get(name, args, context):
+    values, key = args
+    if type(values) is not dict:
+        raise ValueError("get exige dicionário")
+    if type(key) not in (str, int, bool):
+        raise ValueError("Chave inválida")
+    return Variant("Some", values[key]) if key in values else Variant("Nothing", None)
+
+
+@handler("upper", "lower", "trim")
+def text_operation(name, args, context):
+    require_strings(name, args)
+    return {"upper": str.upper, "lower": str.lower, "trim": str.strip}[name](args[0])
+
+
+def require_strings(name, args):
+    if any(type(value) is not str for value in args):
+        raise ValueError(f"{name} exige strings")
+
+
+def read_file(context, value):
+    return read_text_limited(context.path if context.policy else value, context.max_string,
+                             context.policy, resolved=bool(context.policy))
+
+
+@handler("try_read_text")
+def try_read_text(name, args, context):
+    context = CallContext(name, args, context)
+    if type(args[0]) is not str:
+        raise ValueError(f"{name} exige string")
+    try:
+        return Variant("Ok", read_file(context, args[0]))
+    except (ValueError, OSError) as error:
+        return Variant("Err", str(error))
+
+
+@handler("read_text", "write_text")
+def text_file(name, args, context):
+    context = CallContext(name, args, context)
+    require_strings(name, args)
+    try:
+        if name == "read_text":
+            return read_file(context, args[0])
+        if context.policy:
+            write_text_scoped(context.path, args[1], context.policy, resolved=True)
+        else:
+            Path(args[0]).write_text(args[1], encoding="utf-8")
+        return True
+    except OSError as error:
+        raise ValueError(f"Falha de arquivo: {error}") from None
+
+
+@handler("http_get")
+def http_get(name, args, context):
+    url = args[0]
+    if type(url) is not str or urlparse(url).scheme not in ("http", "https"):
+        return Variant("Err", "URL deve usar http ou https")
+    context = CallContext(name, args, context)
+    try:
+        return Variant("Ok", fetch(url, context.policy, context.cancel))
+    except (OSError, ValueError) as error:
+        return Variant("Err", str(error))
+
+
+def reject_constant(value):
+    raise ValueError(f"Constante JSON inválida: {value}")
+
+
+@handler("json_parse")
+def json_parse(name, args, context):
+    if type(args[0]) is not str:
+        raise ValueError("json_parse exige string")
+    try:
+        return Variant("Ok", JsonValue(json.loads(args[0], parse_constant=reject_constant)))
+    except RecursionError:
+        return Variant("Err", "JSON excede a profundidade máxima")
+    except ValueError as error:
+        return Variant("Err", str(error))
+
+
+@handler("json_stringify")
+def json_stringify(name, args, context):
+    value = args[0]
+    try:
+        return json.dumps(value.value if isinstance(value, JsonValue) else value,
+                          ensure_ascii=False, allow_nan=False)
+    except (ValueError, TypeError) as error:
+        raise ValueError(f"JSON inválido: {error}") from None
+
+
+@handler("json_get")
+def json_get(name, args, context):
+    source, key = args
+    if not isinstance(source, JsonValue) or type(key) is not str:
+        raise ValueError("json_get exige json e string")
+    if type(source.value) is dict and key in source.value:
+        return Variant("Some", JsonValue(source.value[key]))
+    return Variant("Nothing", None)
+
+
+@handler("json_as_string", "json_as_int")
+def json_as(name, args, context):
+    if not isinstance(args[0], JsonValue):
+        raise ValueError(f"{name} exige json")
+    value = args[0].value
+    if type(value) is not (str if name == "json_as_string" else int):
+        return Variant("Nothing", None)
+    try:
+        return Variant("Some", check_number(value))
+    except ValueError:
+        return Variant("Nothing", None)

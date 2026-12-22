@@ -3,9 +3,10 @@ from mini_runtime.frontend.parser import (
     Literal, Variable, Unary, Binary, Call, ListLiteral, DictLiteral, Index, Member, Function,
 )
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, bind_type, builtin_type, compatible, generic, is_list, list_type,
+    BUILTINS, bind_type, compatible, generic, is_list, list_type,
     element_type, split_type, substitute, frozen_element,
 )
+from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_scope import suggestion
 
 

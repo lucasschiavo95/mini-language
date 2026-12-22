@@ -34,6 +34,7 @@ class StandardLibraryTests(unittest.TestCase):
 
     def test_files_and_network_errors(self):
         self.assertEqual(run('print(is_ok(http_get("file:///no")))'), ["false"])
+        self.assertEqual(run('print(is_ok(http_get("http://127.0.0.1:1/a b")))', Limits(policy=None)), ["false"])
         with tempfile.TemporaryDirectory() as tmp:
             path = json.dumps(str(Path(tmp) / "texto.txt"))
             policy = Policy(read=(tmp,), write=(tmp,))

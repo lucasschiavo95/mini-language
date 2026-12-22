@@ -1,4 +1,5 @@
 """Collection built-ins."""
+from mini_runtime.semantics.type_algebra import compatible, element_type, is_list
 
 NAMES = {"range", "append"}
 
@@ -8,7 +9,6 @@ def typecheck(name, types):
         if len(types) not in (1, 2) or any(t != "int" for t in types):
             raise ValueError("range exige um ou dois inteiros")
         return "list[int]"
-    from mini_runtime.semantics.typesystem import compatible, element_type, is_list
     if len(types) != 2 or not is_list(types[0]) or not compatible(types[1], element_type(types[0])):
         raise ValueError("append exige lista e elemento compatível")
     return "bool"

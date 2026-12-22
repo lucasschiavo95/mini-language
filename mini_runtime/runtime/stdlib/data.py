@@ -4,8 +4,7 @@ import io
 import os
 from pathlib import PurePosixPath, PureWindowsPath
 
-NAMES = {"parse_csv", "format_csv", "parse_options", "options_help", "has_flag", "error_info", "result_context",
-         "path_suffix", "path_stem", "path_is_absolute"}
+from mini_runtime.semantics.type_algebra import Variant, check_values, split_type
 
 SIGNATURES = {
     "parse_csv": (["string"], "Result[list[list[string]], string]"),
@@ -18,6 +17,7 @@ SIGNATURES = {
     "path_stem": (["string"], "string"),
     "path_is_absolute": (["string"], "bool"),
 }
+NAMES = {*SIGNATURES, "result_context"}
 
 
 def lexical_path(text, windows=os.name == "nt"):
@@ -32,85 +32,98 @@ def lexical_path(text, windows=os.name == "nt"):
 
 
 def typecheck(name, types):
-    from mini_runtime.semantics.typesystem import compatible, split_type
-    if name == "result_context":
-        if len(types) == 2:
-            base, args = split_type(types[0])
-            if base == "Result" and args[1] == "string" and types[1] == "string":
-                return types[0]
+    """Check result_context, the only generic function of this module."""
+    if len(types) == 2:
+        base, args = split_type(types[0])
+        if base == "Result" and args[1] == types[1] == "string":
+            return types[0]
+    raise ValueError("result_context exige Result[T, string] e string")
+
+
+def result_context(values, max_items, max_string):
+    result, context = values if len(values) == 2 else (None, None)
+    if (not isinstance(result, Variant) or result.tag not in ("Ok", "Err") or type(context) is not str
+            or (result.tag == "Err" and type(result.value) is not str)):
         raise ValueError("result_context exige Result[T, string] e string")
-    expected, result = SIGNATURES[name]
-    if len(types) != len(expected) or any(not compatible(a, b) for a, b in zip(types, expected)):
-        raise ValueError(f"{name} exige ({', '.join(expected)})")
-    return result
+    if result.tag == "Ok":
+        return result
+    message = context + ": " + result.value
+    if len(message) > max_string:
+        raise ValueError("Limite de tamanho de string atingido")
+    return Variant("Err", message)
+
+
+def parse_csv(values, max_items, max_string):
+    rows, count = [], 0
+    try:
+        for row in csv.reader(io.StringIO(values[0], newline=""), strict=True):
+            count += len(row) + 1
+            if count > max_items:
+                return Variant("Err", "Limite de tamanho de coleção atingido")
+            rows.append(row)
+    except csv.Error as error:
+        return Variant("Err", str(error))
+    return Variant("Ok", rows)
+
+
+def format_csv(values, max_items, max_string):
+    out = io.StringIO(newline="")
+    writer = csv.writer(out, lineterminator="\r\n")
+    for row in values[0]:
+        writer.writerow(row)
+        if out.tell() > max_string:
+            raise ValueError("Limite de tamanho de string atingido")
+    return out.getvalue()
+
+
+def options_help(values, max_items, max_string):
+    program, options = values
+    return f"Uso: {program}" + "".join(f" --{option} VALOR" for option in options) + " [--help]"
+
+
+def valid_option(name):
+    return bool(name) and name != "help" and all(char.isalnum() or char in "-_" for char in name)
+
+
+def parse_options(values, max_items, max_string):
+    argv, options = values
+    if len(set(options)) != len(options) or not all(map(valid_option, options)):
+        return Variant("Err", "Definição de opções inválida")
+    result = {}
+    arguments = iter(argv)
+    for argument in arguments:
+        if not argument.startswith("--"):
+            return Variant("Err", f"Argumento inesperado: {argument}")
+        key, separator, value = argument[2:].partition("=")
+        if key not in options:
+            return Variant("Err", f"Opção desconhecida: --{key}")
+        if key in result:
+            return Variant("Err", f"Opção duplicada: --{key}")
+        if not separator:
+            value = next(arguments, "--")
+            if value.startswith("--"):
+                return Variant("Err", f"Valor ausente: --{key}")
+        result[key] = value
+    return Variant("Ok", result)
+
+
+HANDLERS = {
+    "result_context": result_context,
+    "parse_csv": parse_csv,
+    "format_csv": format_csv,
+    "options_help": options_help,
+    "parse_options": parse_options,
+    "has_flag": lambda values, *limits: values[1] in values[0],
+    "error_info": lambda values, *limits: {"code": values[0], "message": values[1]},
+    "path_suffix": lambda values, *limits: lexical_path(values[0]).suffix,
+    "path_stem": lambda values, *limits: lexical_path(values[0]).stem,
+    "path_is_absolute": lambda values, *limits: lexical_path(values[0]).is_absolute(),
+}
 
 
 def call(name, values, budget=None):
-    from mini_runtime.semantics.typesystem import Variant
-    limit = budget.limits.max_collection_items if budget else 1_000_000
-    string_limit = budget.limits.max_string_length if budget else 16_777_216
-    if name == "result_context":
-        result, context = values
-        if not isinstance(result, Variant) or result.tag not in ("Ok", "Err") or type(context) is not str:
-            raise ValueError("result_context exige Result e string")
-        if result.tag == "Ok":
-            return result
-        message = context + ": " + result.value
-        if len(message) > string_limit:
-            raise ValueError("Limite de tamanho de string atingido")
-        return Variant("Err", message)
-    if name == "error_info":
-        code, message = values
-        return {"code": code, "message": message}
-    if name == "has_flag":
-        return values[1] in values[0]
-    if name.startswith("path_"):
-        path = lexical_path(values[0])
-        return {"path_suffix": path.suffix, "path_stem": path.stem,
-                "path_is_absolute": path.is_absolute()}[name]
-    if name == "parse_csv":
-        try:
-            rows, count = [], 0
-            for row in csv.reader(io.StringIO(values[0], newline=""), strict=True):
-                count += len(row) + 1
-                if count > limit:
-                    return Variant("Err", "Limite de tamanho de coleção atingido")
-                rows.append(row)
-            return Variant("Ok", rows)
-        except csv.Error as error:
-            return Variant("Err", str(error))
-    if name == "format_csv":
-        out = io.StringIO(newline="")
-        writer = csv.writer(out, lineterminator="\r\n")
-        for row in values[0]:
-            writer.writerow(row)
-            if out.tell() > string_limit:
-                raise ValueError("Limite de tamanho de string atingido")
-        return out.getvalue()
-    if name == "options_help":
-        program, options = values
-        return f"Uso: {program}" + "".join(f" --{option} VALOR" for option in options) + " [--help]"
-    if name == "parse_options":
-        argv, options = values
-        if len(set(options)) != len(options) or any(not s or s == "help" or not all(c.isalnum() or c in "-_" for c in s) for s in options):
-            return Variant("Err", "Definição de opções inválida")
-        result = {}
-        i = 0
-        while i < len(argv):
-            arg = argv[i]
-            if not arg.startswith("--"):
-                return Variant("Err", f"Argumento inesperado: {arg}")
-            key, sep, value = arg[2:].partition("=")
-            if key not in options:
-                return Variant("Err", f"Opção desconhecida: --{key}")
-            if key in result:
-                return Variant("Err", f"Opção duplicada: --{key}")
-            if not sep:
-                i += 1
-                if i >= len(argv) or argv[i].startswith("--"):
-                    return Variant("Err", f"Valor ausente: --{key}")
-                value = argv[i]
-            result[key] = value
-            i += 1
-        return Variant("Ok", result)
-    raise ValueError(f"Operação desconhecida: {name}")
+    if name in SIGNATURES:
+        check_values(name, values, SIGNATURES)
+    limits = budget.limits if budget else None
+    return HANDLERS[name](values, limits.max_collection_items if limits else 1_000_000,
+                          limits.max_string_length if limits else 16_777_216)

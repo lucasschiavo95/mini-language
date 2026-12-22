@@ -1,6 +1,8 @@
+"""Process, library and environment permissions of a policy."""
 import os
 import shutil
 from pathlib import Path
+
 
 class AccessPermissions:
     def command(self, command):
