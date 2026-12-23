@@ -5,6 +5,7 @@ from mini_runtime.frontend.ast_nodes import (
     Assign, Call, CallValue, Enum, Function, FunctionName, Lambda, Literal, Member, Return, Struct, Unpack,
     Variable,
 )
+from mini_runtime.frontend.defaults import children
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.lowering import at
 from mini_runtime.semantics.builtin_catalog import TASK_STARTERS, value_arity
@@ -193,8 +194,18 @@ class Resolver:
 
     def visit_Function(self, node, frame):
         self.visit(node.defaults, frame)
+        self.refuse_parameters(node.defaults, {name for name, _ in node.params})
         self.body(node, Frame())
         return node
+
+    def refuse_parameters(self, defaults, names):
+        """Refuse a default with a name that could be a parameter or a constant."""
+        pending = [defaults]
+        while pending:
+            node = pending.pop()
+            pending.extend(children(node))
+            if isinstance(node, Variable) and node.name in names and getattr(node, "top_level", False):
+                raise SourceError(f"valor padrão não pode usar parâmetros: {node.name}", node.token)
 
     def visit_Lambda(self, node, frame):
         inner = Frame(node=node, parent=frame)

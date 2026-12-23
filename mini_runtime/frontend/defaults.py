@@ -1,12 +1,14 @@
 """Default values of parameters and fields, which calls receive as if they had been written there."""
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Call, CallValue, Enum, Function, Lambda, Literal, Struct, Unary, Variable
+from mini_runtime.frontend.ast_nodes import (
+    Assign, Call, CallValue, DictLiteral, Enum, Function, Lambda, ListLiteral, Literal, Member, Struct, Unary, Variable,
+)
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.matching import VARIANTS
-from mini_runtime.frontend.source import MAX_TREE_DEPTH, MAX_TREE_NODES
+from mini_runtime.frontend.source import MAX_TREE_DEPTH, MAX_TREE_NODES, validate_tree
 
 
 def children(node):
@@ -45,6 +47,94 @@ def fill(call, target, copy=lambda value: value):
 def copied(value):
     """Copy a default that is not a literal, since each call may use a generic function or type with other types."""
     return value if isinstance(value, Literal) else deepcopy(value)
+
+
+class Constants:
+    """Put the values of constants in the defaults that name them.
+
+    A value, unlike a name, cannot be hidden by a variable of the function that makes the call.
+    """
+
+    def __init__(self, nodes):
+        self.structs = {node.name for node in nodes if isinstance(node, Struct)}
+        self.enums = {node.name for node in nodes if isinstance(node, Enum)}
+        self.variables = {}
+        for node in nodes:
+            if isinstance(node, Assign) and node.declared:
+                self.variables.setdefault(node.name, node)
+        self.values = {}
+        self.open = set()
+        self.added = 0
+
+    def place(self, target):
+        """Complete the defaults of a function or structure."""
+        for index, (name, value) in enumerate(target.defaults):
+            before = self.added
+            value = self.replace(value)
+            if self.added > before:
+                validate_tree(value)
+            target.defaults[index] = name, value
+
+    def replace(self, node, constant=None, token=None, depth=0):
+        """Return a node with values in the place of constants. The last arguments tell the constant that has it."""
+        if depth > MAX_TREE_DEPTH:
+            raise ValueError("Os valores padrão excedem a profundidade máxima")
+        if constant and (problem := self.problem(node)):
+            raise SourceError(f"valor padrão não pode usar a constante {constant}, que {problem}", token)
+        if isinstance(node, list):
+            node[:] = [self.replace(item, constant, token, depth + 1) for item in node]
+        elif isinstance(node, tuple):
+            return tuple(self.replace(item, constant, token, depth + 1) for item in node)
+        elif isinstance(node, Variable) and getattr(node, "top_level", False):
+            return self.value(node, token or node.token, depth)
+        elif is_dataclass(node) and not constant_variant(node, self.enums):
+            for item in fields(node):
+                setattr(node, item.name, self.replace(getattr(node, item.name), constant, token, depth + 1))
+        return node
+
+    def value(self, node, token, depth):
+        """Return the value of the constant that a node names, at the position of the node."""
+        name = node.name
+        declaration = self.variables.get(name)
+        if declaration is None or not declaration.constant:
+            hint = f"; declare {name} com const" if declaration else ""
+            raise SourceError(f"valor padrão não pode usar variáveis: {name}{hint}", token)
+        if name not in self.values:
+            if name in self.open:
+                raise SourceError(f"valor padrão não pode usar a constante {name}, que depende dela mesma", token)
+            self.open.add(name)
+            value = self.replace(deepcopy(declaration.value), name, token, depth + 1)
+            self.values[name] = value, validate_tree(value)
+            self.open.remove(name)
+        value, size = self.values[name]
+        self.added += size
+        if self.added > MAX_TREE_NODES:
+            raise ValueError("Os valores padrão excedem o limite de nós")
+        value = copy(value)
+        value.token = node.token
+        if declaration.type_name and isinstance(value, (Call, Member)):
+            value.full_type = declaration.type_name  # Nothing() alone would fit any other Option.
+        return value
+
+    def problem(self, node):
+        """Tell why a constant with this node may change or cannot be known before the program runs, or None."""
+        if isinstance(node, (ListLiteral, DictLiteral)) or isinstance(node, Call) and node.name in self.structs:
+            return "tem uma lista, um dicionário ou uma estrutura, e estes podem mudar"
+        if isinstance(node, Variable) and not (
+                getattr(node, "top_level", False) and getattr(self.variables.get(node.name), "constant", True)):
+            return f"usa a variável {node.name}"
+        if isinstance(node, (CallValue, Lambda)) or isinstance(node, Unary) and node.op == "?" or isinstance(node, Call) and not (
+                node.name in VARIANTS or node.name.rpartition(".")[0] in self.enums):
+            return "chama ou cria uma função"
+        return None
+
+
+def place_constants(nodes):
+    """Put the values of constants in all defaults. A second run changes nothing."""
+    constants = Constants(nodes)
+    for node in nodes:
+        if isinstance(node, (Function, Struct)) and node.defaults:
+            constants.place(node)
 
 
 class Defaults:
@@ -100,7 +190,6 @@ class Defaults:
         if isinstance(node, Unary) and node.op == "?":
             raise SourceError("valor padrão não pode usar ?", node.token)
 
-
     def fill(self, call, name):
         """Complete a call of a function, structure or method. A complete call does not change."""
         if name in self.targets:
@@ -112,6 +201,7 @@ class Defaults:
 
 def fill_defaults(nodes):
     """Complete the calls that leave out arguments with defaults and return what completes those of methods."""
+    place_constants(nodes)
     defaults = Defaults(nodes)
     for target in defaults.targets.values():
         for name, _ in target.defaults:

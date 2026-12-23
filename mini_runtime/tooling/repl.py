@@ -7,6 +7,7 @@ from mini_runtime.frontend.ast_nodes import (
     Call, CallValue, Enum, ExpressionStatement, Extern, Function, Import, Lambda, Print, Return, Struct,
 )
 from mini_runtime.frontend.compiler import Compiler, parse_source
+from mini_runtime.frontend.defaults import place_constants
 from mini_runtime.frontend.diagnostics import describe
 from mini_runtime.frontend.lexer import UnfinishedString, tokenize
 from mini_runtime.frontend.methods import chosen_at_run_time, short_name
@@ -66,6 +67,7 @@ class Session:
         earlier = [node for number, entry in enumerate(self.entries, 1)
                    for node in parse_source(entry, source_name=f"<entrada {number}>")]
         nodes = link(earlier + current, Path.cwd())
+        place_constants(nodes)  # Those of earlier entries do not run again below.
         if self.typed:
             check(nodes)
         if count:

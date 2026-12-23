@@ -176,9 +176,26 @@ saudar("Ana")
 saudar("Ana", vezes: 2)
 ```
 
-O valor padrão pode ter constantes, coleções, estruturas e variantes, mas não
-variáveis, chamadas de função nem funções anônimas. Ele é criado de novo a cada chamada: uma
-lista padrão alterada em uma chamada começa vazia na seguinte.
+O valor padrão pode ter coleções, estruturas e variantes, mas não variáveis, chamadas de função
+nem funções anônimas. Ele é criado de novo a cada chamada: uma lista padrão alterada em uma chamada
+começa vazia na seguinte.
+
+Ele também pode usar uma constante do arquivo ou de um módulo, o que evita repetir o mesmo valor.
+
+```mini
+const LIMITE = 10
+const MAXIMO = LIMITE * 10
+
+fn buscar(termo: string, limite: int = LIMITE) -> string {
+    return $"{termo}: até {limite} de {MAXIMO}"
+}
+print(buscar("mini"))
+print(buscar("mini", MAXIMO))
+```
+
+A constante precisa ter um valor que não muda: número, texto, `bool`, função ou variante. Listas, dicionários e
+estruturas podem ser alterados, e por isso uma constante com eles não serve de valor padrão. Também não serve a que
+chama uma função, como `const N = len(nomes)`.
 
 Estruturas usam `struct` e têm tipos nominais. Os campos podem mudar, e a
 mudança aparece em todas as variáveis que guardam o mesmo valor, como nas listas.

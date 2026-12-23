@@ -1,5 +1,11 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- O valor padrão de um parâmetro ou campo pode usar constantes, inclusive de módulos, como em
+  `fn buscar(limite: int = LIMITE)`. A constante precisa ter número, texto, `bool`, função ou variante.
+- O erro de um valor padrão com uma variável sugere declará-la com `const`.
+
 ## 2.24.0
 
 - `struct` e `enum` podem ser genéricos, como em `struct Pilha[T] { itens: list[T] = [] }`, usado como `Pilha[int]`.

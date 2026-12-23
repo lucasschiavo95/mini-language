@@ -60,6 +60,7 @@ Quando só o contexto informa o tipo de uma expressão, o verificador o escreve 
 Na VM, um valor guarda em `Record.bindings` os tipos que seus campos mostram, com `?` para os que ainda não aparecem. Em C, há
 uma única estrutura para cada declaração, e seus campos são `MiniValue`.
 `defaults.py` completa as chamadas e os valores de estruturas com os valores padrão antes da verificação e da compilação.
+Antes disso, põe nos valores padrão o valor das constantes que eles usam, para que uma variável local não as esconda.
 
 Os tipos e a compatibilidade entre eles ficam em `semantics/type_algebra.py`.
 Nomes, assinaturas e regras das funções embutidas ficam em

@@ -136,6 +136,12 @@ CASES = {
                      'let r: R[string] = R(fn(s) => len(s) > 1); print(filter(["a", "bc"], r.f)); r.last = Some("z"); print(r.last); '
                      'print(P(P("x")).to(fn(q) => q.v)); print([P(1), P(2)] == [P(1), P(2)]); print(P(1) in [P(3)]); '
                      'print([]); print([] == []); print(size([])); print(map([], fn(x: int) => x)); try { print(e.all()[0]) } catch x { print("out") }',
+    "constant_defaults": 'enum C { A, B(n: int) }; fn sq(x: int) -> int { return x * x }; const K = 3; const M = K * 2 + 1; const S = $"<{M:>3}>"; '
+                         'const N: Option[int] = Nothing(); const V = C.B(M); const A = C.A; const F = sq; const T = if K > 2 { 0.5 } else { 1.5 }; '
+                         'struct P[T] { x: T; n: int = M; v: C = V; fn up(p, k: int = K) -> int { let K = 100; return p.n * k + K } }; '
+                         'fn f(a: int = -K, s: string = S, o: Option[int] = N, c: C = A, g: fn(int) -> int = F, xs: list[int] = [K, M], t: float = T) '
+                         '{ append(xs, 1); print(a); print(s); print(o); print(c); print(g(4)); print(xs); print(t) }; '
+                         'fn hidden() { let K = 0; let M = 0; f(); f(5, c: V); print(P("a")); print(P(1).up()); print(P(1, K).up(2)) }; hidden()',
     "line_breaks": 'struct P {\n x: int\n f: fn(\n int,\n ) -> int\n}\nlet ps = [\n P(\n 1,\n fn(n) {\n let m = n\n return m\n },\n ),\n]\n'
                    'print(\n ps[\n 0\n ]\n .f(\n 2,\n )\n + 1,\n)\nlet d = {\n "a": 1,\n "b": 2,\n}\nprint(d)\n',
     "functional": 'let xs = [5, 3, 8, 1]; print(filter(xs, fn(x) => x > 2)); print(sort_by(xs, fn(x) => -x)); '

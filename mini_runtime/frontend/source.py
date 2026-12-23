@@ -18,6 +18,7 @@ def read_source(path):
 
 
 def validate_tree(root):
+    """Refuse a tree that is too deep or too large and return how many nodes it has."""
     pending = [(root, 0)]
     count = 0
     while pending:
@@ -31,3 +32,4 @@ def validate_tree(root):
             if count > MAX_TREE_NODES:
                 raise ValueError("Código fonte excede o limite de nós")
             pending.extend((getattr(value, field.name), depth + 1) for field in fields(value))
+    return count

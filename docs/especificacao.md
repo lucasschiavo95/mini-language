@@ -1,4 +1,4 @@
-# Especificação do Mini 2.16
+# Especificação do Mini 2.17
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -179,7 +179,11 @@ Anotações explícitas também são verificadas em execução.
 
 Argumentos são avaliados da esquerda para a direita. Argumentos nomeados
 vêm após os posicionais. Os valores padrão que faltam são avaliados depois deles,
-a cada chamada, e não podem usar variáveis, chamadas de função, funções anônimas nem `?`. `and` e `or` usam curto-circuito.
+a cada chamada, e não podem usar variáveis, chamadas de função, funções anônimas nem `?`.
+Uma constante declarada fora de blocos, no mesmo arquivo ou em um módulo importado, pode ser usada em um valor padrão
+e equivale ao valor dela, mesmo que a declaração venha depois ou que uma variável de quem chama tenha o mesmo nome.
+Esse valor segue as mesmas regras e não pode ter listas, dicionários nem estruturas. Um valor padrão não pode usar um
+nome que também seja de um parâmetro da função. `and` e `or` usam curto-circuito.
 Laços percorrem uma cópia dos elementos de listas e strings ou das chaves
 de dicionários. Com dois nomes, o primeiro recebe a chave ou a posição, a partir
 de zero, e o segundo recebe o valor. `break` e `continue` afetam o laço mais próximo.
