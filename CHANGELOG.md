@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.26.0
 
 - `for [a, b] in listas` separa cada elemento em variáveis, e `for i, [a, b] in listas` também dá a posição ou a chave.
 
