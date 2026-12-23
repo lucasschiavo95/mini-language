@@ -33,7 +33,7 @@ class EqualityHelpers:
             lines = [f"static bool {name}({self.ctype(kind)} a, {self.ctype(kind)} b, const MiniEqualPair *trail) {{",
                      "    if (a == b) return true;",
                      "    for (const MiniEqualPair *p = trail; p; p = p->prev)",
-                     '        if (p->a == a && p->b == b) fail("cyclic comparison");',
+                     '        if (p->a == a && p->b == b) stop("Coleções cíclicas não são permitidas");',
                      "    MiniEqualPair pair = {a, b, trail};"]
             if base in ("list", "dict"):
                 lines.append("    if (a->len != b->len) return false;")
@@ -54,12 +54,12 @@ class EqualityHelpers:
                 lines.append("    if (a->tag == 0) return true;")
                 for tag, inner in tags:
                     if inner == "?":
-                        lines.append(f'    if (a->tag == {tag}) fail("unknown variant type");')
+                        lines.append(f'    if (a->tag == {tag}) stop("Valor inválido");')
                     else:
                         condition = self.compare(inner, self.unbox(inner, "a->value"),
                                                  self.unbox(inner, "b->value"), "&pair")
                         lines.append(f"    if (a->tag == {tag}) return {condition};")
-                lines.append('    fail("invalid variant");')
+                lines.append('    stop("Valor inválido");')
             elif base in self.checker.structs:
                 for field, field_type in self.checker.fields_of(kind).items():
                     left, right = (self.read_field(kind, field_type, f"{side}->f_{field}") for side in "ab")

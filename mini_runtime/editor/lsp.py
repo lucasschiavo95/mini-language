@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from mini_runtime.editor.completion import member_names
 from mini_runtime.editor.framing import read_message, write_message
 from mini_runtime.editor.symbols import cursor_key
 from mini_runtime.editor.workspace import Workspace, apply_changes
@@ -137,11 +138,12 @@ class Server:
     def completion(self, params):
         path, source = self.document(params)
         line, column = cursor_key(source, params["position"])
-        owner = re.search(r"(\w+)\.\w*$", source.split("\n")[line - 1][:column - 1])
-        if owner:
-            module = imported_modules(source).get(owner[1])
+        before = source.split("\n")[line - 1][:column - 1]
+        if re.search(r"\.\w*$", before):
+            owner = re.search(r"(?<![\w.])(\w+)\.\w*$", before)
+            module = owner and imported_modules(source).get(owner[1])
             names = (self.workspace.exports(path, module, self.overlays()) if module
-                     else self.workspace.members(source, line, owner))
+                     else member_names(path, source, line, column, self.workspace.files(path, self.overlays())))
             return [{"label": name} for name in sorted(names)]
         try:
             names = self.workspace.index(path, source).visible((line, column))

@@ -2,6 +2,8 @@
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import fields as dataclass_fields, is_dataclass
+from pathlib import Path
+import re
 
 from mini_runtime.frontend.ast_nodes import Assign, Enum, Extern, Function, FunctionName, Lambda, NodeVisitor, Struct, Unpack
 from mini_runtime.semantics.checker import Checker, Scope
@@ -19,6 +21,28 @@ from mini_runtime.native.types import box, c_name, c_string, ctype, each_pending
 # A generic function that calls itself with ever larger types would need endless copies.
 MAX_SPECIALIZATIONS = 5000
 MAX_TYPE_LENGTH = 1000
+
+
+CALLED = re.compile(r"\w+(?=\()")
+
+
+def failing_functions(source):
+    """Return the names of the functions of a C source that may call fail, directly or through others."""
+    bodies = dict(re.findall(r"^static [^\n(]*?(\w+)\([^\n]*\) \{(.*?)(?=^static|\Z)", source, re.MULTILINE | re.DOTALL))
+    calls = {name: set(CALLED.findall(body)) for name, body in bodies.items()}
+    found, size = {"fail", "fail_reported"}, 0
+    while size < len(found):
+        size = len(found)
+        found |= {name for name, called in calls.items() if called & found}
+    return found
+
+
+FALLIBLE = failing_functions(PRELUDE)
+
+
+def position(token):
+    """Return the text that comes before an error, without the folder of the module."""
+    return f"{Path(token.source).name + ': ' if token.source else ''}Linha {token.line}, coluna {token.col}: "
 
 
 def substitute_annotations(value, bindings):
@@ -52,6 +76,9 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         self.references = {}  # Objects of the functions of the program used as values.
         self.globals = {name: (f"g_{i}", f"init_{i}")
                         for i, name in enumerate(self.checker.global_scope.types)}
+        self.token = None
+        # The functions of C that fail for some values.
+        self.fallible = FALLIBLE | {self.functions[name] for name, fn in self.checker.functions.items() if isinstance(fn, Extern)}
         self.lines = []
         self.counter = 0
         self.indent = 0
@@ -130,7 +157,18 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             slot = self.root_slots.setdefault(name, len(self.root_slots))
             self.line(f"root_slots[{slot}] = (void *){name};")
 
+    @contextmanager
+    def at(self, token):
+        """Tell the position of what is emitted next, which its errors show."""
+        previous, self.token = self.token, token
+        try:
+            yield
+        finally:
+            self.token = previous
+
     def line(self, text):
+        if self.token and not self.fallible.isdisjoint(CALLED.findall(text)):
+            self.lines.append("    " * self.indent + f"mini_place = {c_string(position(self.token))};")
         self.lines.append("    " * self.indent + text)
 
     def temp(self, kind, expression):
@@ -294,7 +332,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             self.line("if (!function) { union { void *p; fn_type f; } u; "
                       f"u.p = mini_symbol({c_string(fn.library)}, {c_string(fn.symbol)}); function = u.f; }}")
             if fn.result_type == "string":
-                self.line(f'const char *result = function({args}); if (!result) fail("null string"); return text_copy(result);')
+                self.line(f'const char *result = function({args}); if (!result) fail("Função C retornou ponteiro nulo"); return text_copy(result);')
             elif fn.result_type == "float":
                 self.line(f"return checked_f(function({args}));")
             else:

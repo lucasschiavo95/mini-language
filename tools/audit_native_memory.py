@@ -9,6 +9,7 @@ import tempfile
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.native.build import compiler_command, find_compiler, is_msvc
 from mini_runtime.native.generator import emit_c
+from tools.visual_studio import run_with_msvc
 
 SOURCE = '''
 struct Box { value: string }
@@ -41,15 +42,9 @@ for i in range(20000) { assert(index[unwrap(to_string(i))][0] == i) }
 def main():
     # MSVC's developer environment also exposes its ASan runtime DLL on PATH.
     if os.name == "nt" and not shutil.which("cl"):
-        vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        if vswhere.is_file():
-            result = subprocess.run([str(vswhere), "-latest", "-products", "*", "-requires",
-                                     "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
-                                     "-property", "installationPath"], capture_output=True, text=True, check=True)
-            devcmd = Path(result.stdout.strip()) / "Common7/Tools/VsDevCmd.bat"
-            if result.stdout.strip() and devcmd.is_file():
-                command = f'call "{devcmd}" -arch=x64 && "{sys.executable}" -m tools.audit_native_memory'
-                return subprocess.call(command, shell=True, executable=os.environ.get("COMSPEC", "cmd.exe"))
+        status = run_with_msvc(subprocess.list2cmdline([sys.executable, "-m", "tools.audit_native_memory"]))
+        if status is not None:
+            return status
     names = ("cl", "clang", "gcc", "cc") if os.name == "nt" else ("clang", "gcc", "cc", "cl")
     compiler = find_compiler(names)
     if not compiler:

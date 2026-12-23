@@ -7,6 +7,7 @@ from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, member_field, unbox
+from mini_runtime.runtime.errors import hide_module_prefix
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, merge_types, split_type
 
@@ -46,7 +47,7 @@ class NativeExpressions:
         elif base == "fn":
             self.line(f"fputs({value}->label, stdout);")
         elif kind == "?":
-            self.line('fail("unknown type");')
+            self.line('stop("Valor inválido");')
         elif self.checker.declared_type(kind):
             # A function for each type lets a value hold others of the same type.
             self.line(f"{self.printers.setdefault(kind, f'show_{len(self.printers)}')}({value});")
@@ -100,17 +101,18 @@ class NativeExpressions:
             with self.braces(f"else if ({value}->tag == {VARIANT_TAGS[label]}) {{"):
                 self.line(f'fputs("{label}(", stdout);')
                 if inner == "?":
-                    self.line('fail("unknown variant type");')
+                    self.line('stop("Valor inválido");')
                 else:
                     self.display(inner, self.temp(inner, unbox(inner, f"{value}->value")))
                 self.line("putchar(')');")
-        self.line('else fail("invalid variant");')
+        self.line('else stop("Valor inválido");')
 
     def expr(self, node, scope, symbols):
         """Emit an expression and return the C name that holds its value."""
         kind = self.kind(node, scope)
         ctype(kind)  # Reject unsupported types before emitting anything.
-        return self.visit_node("expr_", node, kind, scope, symbols)
+        with self.at(node.token):
+            return self.visit_node("expr_", node, kind, scope, symbols)
 
     def expr_ListLiteral(self, node, kind, scope, symbols):
         _, types = split_type(kind)
@@ -197,7 +199,8 @@ class NativeExpressions:
     def expr_Variable(self, node, kind, scope, symbols):
         name, flag = symbols[node.name]
         if flag:
-            self.line(f'if (!{flag}) fail("uninitialized global");')
+            message = c_string(f"Variável não definida: {hide_module_prefix(node.name)}")
+            self.line(f"if (!{flag}) fail({message});")
         return self.temp(kind, name)
 
     def expr_Unary(self, node, kind, scope, symbols):
@@ -205,7 +208,6 @@ class NativeExpressions:
         if node.op == "?":
             with self.braces(f"if ({value}->tag == 3) {{"):
                 self.leave_function(value)
-            self.line(f'if ({value}->tag != 2) fail("expected Result");')
             return self.temp(kind, unbox(kind, f"{value}->value"))
         if node.op == "not":
             return self.temp(kind, f"!{value}")

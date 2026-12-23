@@ -105,17 +105,13 @@ class Budget:
         return True
 
     def before_operator(self, op, stack):
-        if op == "ADD":
-            if len(stack) >= 2 and type(stack[-1]) is type(stack[-2]) in (str, list):
-                size = len(stack[-1]) + len(stack[-2])
-                if type(stack[-1]) is str and size > self.limits.max_string_length:
-                    raise ValueError("Limite de tamanho de string atingido")
-                if type(stack[-1]) is list and size > self.limits.max_collection_items:
-                    raise ValueError("Limite de tamanho de coleção atingido")
-        elif op == "MUL" and len(stack) >= 2 and type(stack[-1]) is type(stack[-2]) is int:
-            a, b = stack[-2:]
-            if a and b and a.bit_length() + b.bit_length() - 1 > self.limits.max_int_bits:
-                raise ValueError("Limite de tamanho de inteiro atingido")
+        """Refuse a text or list that would be too large before building it."""
+        if op == "ADD" and len(stack) >= 2 and type(stack[-1]) is type(stack[-2]) in (str, list):
+            size = len(stack[-1]) + len(stack[-2])
+            if type(stack[-1]) is str and size > self.limits.max_string_length:
+                raise ValueError("Limite de tamanho de string atingido")
+            if type(stack[-1]) is list and size > self.limits.max_collection_items:
+                raise ValueError("Limite de tamanho de coleção atingido")
 
     def discard(self, task):
         with self.lock:

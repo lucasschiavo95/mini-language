@@ -30,17 +30,27 @@ typedef struct MiniHandler {
 } MiniHandler;
 static MiniHandler *mini_handler = NULL;
 static const char *mini_error = NULL;
+/* The position in the source of what runs, set before each operation that may fail. */
+static const char *mini_place = "", *mini_error_place = "";
 static void mini_unwind_scratch(void *mark);
-static void fail(const char *message) {
-    mini_error = message;
+static const char *text_add(const char *a, const char *b);
+/* Go to the innermost handler, which receives the message without the place. */
+static void mini_raise(const char *place, const char *message) {
+    mini_error_place = place; mini_error = message;
     if (mini_handler) {
         mini_unwind_scratch(mini_handler->scratch_mark);
         mini_roots = mini_handler->roots;
         longjmp(mini_handler->env, 1);
     }
-    fprintf(stderr, "%s\n", message); exit(1);
+    fflush(stdout);
+    fprintf(stderr, "Erro: %s%s\n", place, message); exit(1);
 }
-static bool fail_assert(void) { fail("assert failed"); return false; }
+static void fail(const char *message) { mini_raise("", text_add(mini_place, message)); }
+static void fail_reported(const char *message) { mini_raise(mini_place, message); }
+/* Fail for a reason that has nothing to do with the position. */
+static void stop(const char *message) { mini_raise("", message); }
+static void no_memory(void) { stop("Memória insuficiente"); }
+static void too_long(void) { stop("Limite de tamanho de string atingido"); }
 typedef union MiniAllocation MiniAllocation;
 union MiniAllocation {
     struct {
@@ -89,10 +99,10 @@ static void mini_grow_buckets(void) {
 }
 static void *mini_alloc(size_t size) {
     static bool initialized = false;
-    if (!initialized) { if (atexit(mini_release_all)) fail("cannot register cleanup"); initialized = true; }
-    if (size > SIZE_MAX - sizeof(MiniAllocation)) fail("allocation overflow");
+    if (!initialized) { if (atexit(mini_release_all)) stop("Não foi possível registrar a limpeza da memória"); initialized = true; }
+    if (size > SIZE_MAX - sizeof(MiniAllocation)) no_memory();
     MiniAllocation *a = calloc(1, sizeof(*a) + size);
-    if (!a) fail("out of memory");
+    if (!a) no_memory();
     a->info.size = size; a->info.next = mini_allocations;
     a->info.scan = true;
     if (++mini_allocation_count > mini_bucket_count) mini_grow_buckets();
@@ -176,7 +186,7 @@ static bool mini_holds(const void *value, const void *target) {
     return found;
 }
 static void *mini_array(size_t n, size_t size) {
-    if (size && n > SIZE_MAX / size) fail("allocation overflow");
+    if (size && n > SIZE_MAX / size) no_memory();
     return mini_alloc(n * size);
 }
 static void *mini_resize(void *ptr, size_t size) {
@@ -189,45 +199,45 @@ static void *mini_resize(void *ptr, size_t size) {
     return next;
 }
 static int64_t add_i(int64_t a, int64_t b) {
-    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) fail("integer overflow");
+    if ((b > 0 && a > INT64_MAX - b) || (b < 0 && a < INT64_MIN - b)) fail("inteiro fora do intervalo de 64 bits");
     return a + b;
 }
 static int64_t sub_i(int64_t a, int64_t b) {
-    if ((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b)) fail("integer overflow");
+    if ((b < 0 && a > INT64_MAX + b) || (b > 0 && a < INT64_MIN + b)) fail("inteiro fora do intervalo de 64 bits");
     return a - b;
 }
 static int64_t mul_i(int64_t a, int64_t b) {
     if (a > 0 ? (b > 0 ? a > INT64_MAX / b : b < INT64_MIN / a) :
         (a < 0 ? (b > 0 ? a < INT64_MIN / b : b < 0 && a < INT64_MAX / b) : false))
-        fail("integer overflow");
+        fail("inteiro fora do intervalo de 64 bits");
     return a * b;
 }
 /* The sign of a remainder follows the divisor, as in the VM. */
 static int64_t mod_i(int64_t a, int64_t b) {
-    if (b == 0) fail("division by zero");
+    if (b == 0) fail("divisão por zero");
     if (b == -1) return 0; /* INT64_MIN % -1 overflows in C. */
     int64_t rest = a % b;
     return rest != 0 && (rest < 0) != (b < 0) ? rest + b : rest;
 }
 static int64_t idiv_i(int64_t a, int64_t b) {
-    if (b == 0) fail("division by zero");
+    if (b == 0) fail("divisão por zero");
     if (b == -1) return sub_i(0, a);
     return a / b - (a % b != 0 && (a < 0) != (b < 0));
 }
 static int64_t whole(double value) {
-    if (value < -9223372036854775808.0 || value >= 9223372036854775808.0) fail("integer overflow");
+    if (value < -9223372036854775808.0 || value >= 9223372036854775808.0) fail("inteiro fora do intervalo de 64 bits");
     return (int64_t)value;
 }
 static double mod_f(double a, double b) {
-    if (b == 0) fail("division by zero");
+    if (b == 0) fail("divisão por zero");
     double rest = fmod(a, b);
     if (rest == 0) return copysign(0.0, b);
     return (rest < 0) != (b < 0) ? rest + b : rest;
 }
-static double checked_f(double value) { if (!isfinite(value)) fail("non-finite float"); return value; }
+static double checked_f(double value) { if (!isfinite(value)) fail("float deve ser finito"); return value; }
 static int64_t power_i(int64_t base, int64_t exponent) {
     int64_t result = 1;
-    if (exponent < 0) fail("negative exponent");
+    if (exponent < 0) fail("pow com int exige expoente a partir de 0; para outros, use float");
     if (base == 0 || base == 1) return exponent ? base : 1;
     if (base == -1) return exponent % 2 ? -1 : 1;
     /* Any other base overflows after at most 64 steps. */
@@ -235,8 +245,8 @@ static int64_t power_i(int64_t base, int64_t exponent) {
     return result;
 }
 static double power_f(double base, double exponent) {
-    if ((base == 0 && exponent < 0) || (base < 0 && exponent != floor(exponent))) fail("power without a result");
+    if ((base == 0 && exponent < 0) || (base < 0 && exponent != floor(exponent))) fail("pow não tem resultado para esses valores");
     return checked_f(pow(base, exponent));
 }
-static double divide(double a, double b) { if (b == 0) fail("division by zero"); return checked_f(a / b); }
+static double divide(double a, double b) { if (b == 0) fail("divisão por zero"); return checked_f(a / b); }
 """
