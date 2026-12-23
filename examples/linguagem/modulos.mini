@@ -1,7 +1,9 @@
 import geometria
-import matematica
+import matematica as mat
 
-print(matematica.quadrado(7))
+print(mat.quadrado(7))
+print(geometria.pi)
+print(geometria.origem)
 
 let ponto = geometria.Ponto(1, 2)
 geometria.mover(ponto, 3, 4)

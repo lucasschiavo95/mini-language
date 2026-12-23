@@ -1,4 +1,4 @@
-# Especificação do Mini 2.9
+# Especificação do Mini 2.10
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -23,8 +23,11 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Um valor de `enum` tem uma única variante e não muda depois de criado. Dois
   valores são iguais se têm a mesma variante e campos iguais. Variáveis não
   podem ter o nome de um enum.
-- Um módulo exporta funções, estruturas e enums, usados como `modulo.nome`. Tipos
-  com o mesmo nome em módulos diferentes são diferentes.
+- Um módulo exporta funções, estruturas, enums e constantes, usados como `modulo.nome`,
+  ou como `apelido.nome` depois de `import modulo as apelido`. Tipos com o mesmo nome em
+  módulos diferentes são diferentes.
+- As constantes de um módulo recebem seus valores uma única vez, antes do programa, na ordem
+  das importações. Quem importa não pode reatribuí-las, e um módulo não acessa nomes de quem o importa.
 - `x += v` equivale a `x = x + v`, e assim para `-=`, `*=`, `/=`, `//=` e `%=`. O
   recipiente e o índice do destino são avaliados uma vez.
 - Campos de estruturas são mutáveis e compartilhados, como listas e dicionários.
@@ -75,7 +78,7 @@ Uma string, inclusive as expressões de uma string com `$`, ocupa uma só linha.
     variante     = nome [ "(" [ campo { "," campo } ] ")" ] ;
     externo      = "extern" "fn" nome "(" [ parametros ] ")" "->" tipo
                    "from" string [ "as" string ] ;
-    importacao   = "import" nome ;
+    importacao   = "import" nome [ "as" nome ] ;
     tipos_genericos = "[" nome { "," nome } "]" ;
     parametros   = parametro { "," parametro } ;
     parametro    = nome ":" tipo [ "=" expressao ] ;

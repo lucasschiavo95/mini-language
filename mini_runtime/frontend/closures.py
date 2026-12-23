@@ -13,11 +13,18 @@ def member_of(node):
     """Return the expression that gives the function called in value.field(...)."""
     head, *names = node.name.split(".")
     result = at(node.token, Variable(head))
-    result.bound = True
+    result.bound, result.top_level = True, getattr(node, "top_level", False)
     for name, token in zip(names, node.part_tokens[1:]):
         result = at(node.token, Member(result, name))
         result.name_token = token
     return result
+
+
+def member_call(node):
+    """Turn a call like value.field(...) into the call of the function that the field holds."""
+    if node.labels:
+        raise SourceError("argumentos nomeados exigem função ou estrutura declarada", node.token)
+    return at(node.token, CallValue(member_of(node), node.args))
 
 
 @dataclass(eq=False)
@@ -110,19 +117,25 @@ class Resolver:
 
     def visit_Variable(self, node, frame):
         name = node.name
-        node.bound = self.lookup(name, frame) is not None
+        self.locate(node, name, frame)
         if node.bound or name in self.modules or name in self.types:
             return node
         if name in self.functions:
             return at(node.token, FunctionName(name))
         return node if value_arity(name) is None else builtin_function(name, node.token)
 
+    def locate(self, node, name, frame):
+        """Write in a node whether its name is a variable and if that is one of the top level."""
+        binding = self.lookup(name, frame)
+        node.bound, node.top_level = binding is not None, binding is not None and not binding.local
+        return binding
+
     def visit_Call(self, node, frame):
         self.visit(node.args, frame)
         head, *members = node.name.split(".")
-        binding = None if members and head in self.modules else self.lookup(head, frame)
+        binding = None if members and head in self.modules else self.locate(node, head, frame)
         if binding and members:
-            return self.member_call(node)
+            return member_call(node)
         if binding:
             node.variable = head
             node.calls_value = binding.function
@@ -130,16 +143,9 @@ class Resolver:
             node.args[0] = at(node.args[0].token, Literal(node.args[0].name))
         return node
 
-    def member_call(self, node):
-        """Turn a call like value.field(...) into the call of the function that the field holds."""
-        if node.labels:
-            raise SourceError("argumentos nomeados exigem função ou estrutura declarada", node.token)
-        callee = member_of(node)
-        return at(node.token, CallValue(callee, node.args))
-
     def visit_Assign(self, node, frame):
         node.value = self.visit(node.value, frame)
-        binding = None if node.declared else self.lookup(node.name, frame)
+        binding = None if node.declared else self.locate(node, node.name, frame)
         if binding:
             binding.changed = True
         elif frame.scopes[-1] is not self.globals:
@@ -150,7 +156,7 @@ class Resolver:
         if not isinstance(node.target, Variable):
             return self.children(node, frame)
         node.value = self.visit(node.value, frame)
-        binding = self.lookup(node.target.name, frame)
+        binding = self.locate(node.target, node.target.name, frame)
         if binding:
             binding.changed = True
         return node

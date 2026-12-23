@@ -23,11 +23,13 @@ class ExpressionChecks:
     def type_of_Variable(self, node, scope):
         found = scope.lookup(node.name)
         if found is None:
-            hint = suggestion(node.name, scope.visible())
+            hint = self.suggestion(node, node.name, scope.visible().union(self.functions))
             if node.name in BUILTINS or node.name in self.functions:
                 hint = f"; para chamar a função, escreva {node.name}(...)"
             elif node.name in self.enums:
                 hint = f"; {node.name} é um enum, escreva {node.name}.{next(iter(self.enums[node.name]))}"
+            elif node.name in self.structs:
+                hint = f"; {node.name} é uma estrutura, escreva {node.name}({', '.join(self.structs[node.name])})"
             self.error(node, f"variável não declarada: {node.name}{hint}")
         return found
 

@@ -74,7 +74,7 @@ function registerLanguageFeatures(client, log) {
                 const items = await query("completion", document, { position: fromPosition(position) });
                 return (items || []).map(item => new vscode.CompletionItem(item.label));
             }
-        }),
+        }, "."),
         languages.registerDefinitionProvider(SELECTOR, {
             async provideDefinition(document, position) {
                 const result = await query("definition", document, { position: fromPosition(position) });

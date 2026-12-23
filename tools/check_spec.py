@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.9 specification."""
+"""Executable examples for the Mini 2.10 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.9"
+SPEC_VERSION = "2.10"
 CASES = [
     ("let xs = [\n  1,\n  2,\n]\nprint(max(\n  xs[0]\n  + 5,\n  xs[1],\n))", ["6"], None),
     ("let d = {\n  1: 2,\nprint(d)", None, "'{' foi aberto na linha 1"),

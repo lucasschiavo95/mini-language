@@ -189,7 +189,8 @@ class Compiler(NodeVisitor):
 
     def statement_Assign(self, node):
         self.expression(node.value)
-        op = "CONST" if node.constant else "DECLARE" if node.declared else "STORE"
+        declares = node.declared or getattr(node, "undeclared", False)
+        op = "CONST" if node.constant else "DECLARE" if declares else "STORE"
         self.emit(op, node.name, node.type_name)
 
     def statement_SetIndex(self, node):

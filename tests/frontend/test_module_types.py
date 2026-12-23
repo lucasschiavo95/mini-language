@@ -71,7 +71,7 @@ print(repete(formas.Forma.Vazia))
         self.assert_output("import uso\nlet c = uso.nova(2)\nprint(c)\nprint(c.forma == uso.nova(2).forma)",
                            ["Caixa(forma=Circulo(centro=Ponto(x=0, y=0), raio=2))", "true"])
         self.assert_refused({
-            "import uso\nlet f = formas.Forma.Vazia": "não declarada: formas",
+            "import uso\nlet f = formas.Forma.Vazia": "para usar formas.Forma, escreva import formas",
             "import uso\nlet f = formas.Ponto(1, 2)": "Linha 2.*para usar formas.Ponto, escreva import formas",
             "import uso\nlet f = formas.Forma.Circulo(1, 2)": "para usar formas.Forma, escreva import formas",
             "import uso\nfn f(p: list[formas.Ponto]) { }": "para usar formas.Ponto, escreva import formas",
@@ -122,6 +122,21 @@ print(repete(formas.Forma.Vazia))
     def test_struct_with_the_name_of_a_builtin_used_by_a_module(self):
         self.module("ordem", "fn f() -> list[int] { return sort([2, 1]) }")
         self.assert_refused({"import ordem\nstruct sort { x: int }": "ordem.mini usa a função sort"})
+
+    def test_repl_evaluates_constants_once(self):
+        self.module("util", 'const lista = [1]\nfn novo() -> int { print("novo"); return 2 }\nconst dois = novo()')
+        previous = os.getcwd()
+        os.chdir(self.path)
+        stream = io.StringIO()
+        try:
+            for typed in (True, False):
+                session = Session(typed, True, Budget())
+                with contextlib.redirect_stdout(stream):
+                    for entry in ("let a = 1", "import util as u", "append(u.lista, u.dois)", "import util", "util.lista", "a"):
+                        session.run(entry)
+        finally:
+            os.chdir(previous)
+        self.assertEqual(stream.getvalue(), "novo\n[1, 2]\n1\n" * 2)
 
     def test_repl_keeps_values_of_a_module(self):
         previous = os.getcwd()

@@ -1,21 +1,14 @@
 """Source locations shared by the CLI and language server."""
 import os
-import re
 from pathlib import Path
 import unicodedata
 
 MAX_EXCERPT = 120
-MODULE_PREFIX = re.compile(r"__m[0-9a-f]{16}\.")
-
-
-def hide_module_prefix(text):
-    """Remove the internal prefix that the linker gives to module functions."""
-    return MODULE_PREFIX.sub("", text)
 
 
 class SourceError(ValueError):
     def __init__(self, message, token):
-        self.message = message = hide_module_prefix(message)
+        self.message = message
         self.token = token
         prefix = f"{token.source}: " if token.source else ""
         super().__init__(f"{prefix}Linha {token.line}, coluna {token.col}: {message}")

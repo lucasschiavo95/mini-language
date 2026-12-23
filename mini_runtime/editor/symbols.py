@@ -1,7 +1,7 @@
 """Lexical symbol resolution for editor features."""
 from dataclasses import dataclass, fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Call, CallValue, Enum, Extern, Function, Literal, Member, Struct, Variable
+from mini_runtime.frontend.ast_nodes import Call, CallValue, Enum, Extern, Function, Import, Literal, Member, Struct, Variable
 from mini_runtime.frontend.closures import member_of
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.semantics.type_algebra import split_type
@@ -27,6 +27,7 @@ class Symbol:
     uses: list
     dynamic: bool = False
     type_name: str | None = None
+    exported: bool = False  # A constant that other files can use.
 
 
 class Scope:
@@ -53,6 +54,9 @@ class Symbols:
         self.parameters = {}
         self.named_calls = []
         self.qualified = []  # Names of other modules: (module, name), the token of the name and the call, if any.
+        self.quoted = []  # Names of functions of other modules inside texts: (module, name).
+        self.modules = {}  # The module of each name that an import gives.
+        self.aliases = {}  # The symbols of the names given with as.
         self.doubts = []  # Tokens of fields and variants whose type is unknown here.
         self.members = {}
         type_names = []
@@ -75,7 +79,14 @@ class Symbols:
 
     def declare(self, nodes):
         for node in nodes:
-            if isinstance(node, Struct):
+            if isinstance(node, Import):
+                self.modules[node.local] = node.name
+                if node.alias and node.alias not in self.aliases:
+                    # Variables may have the same name, so it does not belong to a scope.
+                    self.aliases[node.alias] = self.define(node.alias_token, "module", Scope())
+                elif node.alias:
+                    self.refer(self.aliases[node.alias], node.alias_token)
+            elif isinstance(node, Struct):
                 self.define(node.name_token, "struct", self.root)
             elif isinstance(node, Enum):
                 self.define(node.name_token, "enum", self.root).type_name = node.name
@@ -113,11 +124,18 @@ class Symbols:
     def type_references(self, names):
         for token, *member in names:
             if member:
-                self.qualified.append(((token.value, member[0].value), member[0], None))
+                self.qualify(token, member[0])
                 continue
             symbol = self.root.lookup(token.value)
             if symbol and symbol.kind in ("struct", "enum"):
                 self.refer(symbol, token)
+
+    def qualify(self, module, name, call=None):
+        """Record a use of something of another module, given the tokens of module.name."""
+        if module.value in self.aliases:
+            self.refer(self.aliases[module.value], module)
+        if module.value in self.modules:
+            self.qualified.append(((self.modules[module.value], name.value), name, call))
 
     def type_of(self, node, scope):
         if isinstance(node, Variable):
@@ -212,6 +230,7 @@ class Symbols:
         if node.declared:
             symbol = self.define(node.name_token, "variable", scope)
             symbol.type_name = node.type_name or self.type_of(node.value, scope)
+            symbol.exported = node.constant and scope is self.root
         else:
             self.use(node.token, scope)
 
@@ -230,15 +249,17 @@ class Symbols:
         elif variant and enum and enum.kind in ("variable", "parameter"):
             self.visit(member_of(node), scope)
         elif variant:
-            module, name, *rest = node.name.split(".")
-            self.qualified.append(((module, name), node.part_tokens[1], None if rest else node))
+            self.qualify(node.token, node.part_tokens[1], None if "." in variant else node)
         else:
             self.use(node.token, scope)
             if node.labels:
                 self.named_calls.append((scope.lookup(node.name), node))
         if node.name in ("spawn", "parallel_map") and node.args and isinstance(node.args[0], Literal):
-            symbol = scope.lookup(node.args[0].value)
-            if symbol:
+            module, _, name = str(node.args[0].value).rpartition(".")
+            symbol = scope.lookup(name)
+            if module in self.modules:
+                self.quoted.append((self.modules[module], name))
+            elif symbol:
                 symbol.dynamic = True
         for arg in node.args:
             self.visit(arg, scope)
@@ -251,8 +272,8 @@ class Symbols:
             self.refer(field, node.name_token)
             return
         self.doubts.append(node.name_token)
-        if isinstance(node.value, Variable):
-            self.qualified.append(((node.value.name, node.name), node.name_token, None))
+        if isinstance(node.value, Variable) and scope.lookup(node.value.name) is None:
+            self.qualify(node.value.token, node.name_token)
 
     def visit_Try(self, node, scope):
         self.block(node.body, scope)
@@ -331,4 +352,4 @@ class Symbols:
                 if symbol.kind in ("function", "struct", "enum", "parameter") or key(symbol.token) <= position:
                     result.setdefault(name, symbol)
             scope = scope.parent
-        return result
+        return {**dict.fromkeys(self.modules), **result}

@@ -127,9 +127,9 @@ class CallChecks:
             if node.name in self.enums:
                 self.error(node, f"{node.name} é um enum, escreva {node.name}.{next(iter(self.enums[node.name]))}")
             candidates = {*self.functions, *self.structs, *BUILTINS}
-            owner, _, method = node.name.rpartition(".")
+            owner, _, method = self.written(node, node.name).rpartition(".")
             hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else (
-                self.recursion_hint(node.name) or suggestion(node.name, candidates))
+                self.recursion_hint(node.name) or self.suggestion(node, node.name, candidates))
             self.error(node, f"função não definida: {node.name}{hint}")
         if len(node.args) != len(fn.params):
             self.wrong_count(node, fn.params, f"quantidade incorreta de argumentos em {node.name}")

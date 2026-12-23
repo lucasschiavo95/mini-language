@@ -1,7 +1,13 @@
 """Runtime errors with position and call stack."""
-from mini_runtime.frontend.diagnostics import hide_module_prefix
+import re
 
 FIRST_FRAMES, LAST_FRAMES = 10, 5
+# The functions of modules had this prefix in the bytecode of versions before 2.18.
+OLD_MODULE_PREFIX = re.compile(r"__m[0-9a-f]{16}\.")
+
+
+def hide_module_prefix(text):
+    return OLD_MODULE_PREFIX.sub("", text)
 
 
 class ProgramFailure(ValueError):

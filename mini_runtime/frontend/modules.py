@@ -4,15 +4,16 @@ from hashlib import sha256
 from pathlib import Path
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, Enum, Extern, Function, FunctionName, Import, Lambda, Literal, Member, Struct, Variable, dotted,
+    Assign, Call, Enum, Extern, Function, FunctionName, Import, Lambda, Literal, Member, SetField, Struct, Update,
+    Variable, dotted,
 )
-from mini_runtime.frontend.closures import resolve
+from mini_runtime.frontend.closures import member_call, resolve
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import refuse_hidden
 from mini_runtime.frontend.lowering import at
 from mini_runtime.frontend.source import read_source
-from mini_runtime.semantics.typesystem import BUILTINS, REPLACEABLE_BUILTINS, TASK_STARTERS, generic, split_type
+from mini_runtime.semantics.typesystem import BUILTINS, REPLACEABLE_BUILTINS, RESERVED_TYPES, TASK_STARTERS, generic, split_type
 
 
 def project_root(directory):
@@ -28,17 +29,70 @@ def names_variable(node):
     return getattr(node, "bound", False)
 
 
+def belongs_to_module(node, names):
+    """Tell whether a node is an expression like module.name."""
+    return (isinstance(node, Member) and isinstance(node.value, Variable) and node.value.name in names.modules
+            and not names_variable(node))
+
+
+def field_call(node):
+    """Return the call of the function in a field of a constant, as in module.constant.field(...)."""
+    call = member_call(node)
+    module = call.callee
+    while isinstance(module, Member):
+        module = module.value
+    module.bound = False
+    return call
+
+
+def check_module(nodes, name):
+    """Refuse a module with anything that runs when it is imported, other than constants."""
+    for node in nodes:
+        if isinstance(node, Assign) and node.declared and node.constant:
+            continue
+        if not isinstance(node, (Import, Function, Struct, Enum)):
+            hint = f"; use const {node.name} = ..." if isinstance(node, Assign) and node.declared else ""
+            raise SourceError(f"Módulo {name} só pode conter funções, estruturas, enums, constantes e importações{hint}", node.token)
+
+
 @dataclass
 class Names:
-    """Internal names of the functions and types that a file can use, by the way it writes them."""
+    """Internal names of what a file can use, by the way it writes them.
+
+    What belongs to a module has the name of the module in front, so that messages and other modules can tell it.
+    """
+    prefix: str = ""
     functions: dict = field(default_factory=dict)
     types: dict = field(default_factory=dict)
+    constants: dict = field(default_factory=dict)
     enums: set = field(default_factory=set)
+    modules: dict = field(default_factory=dict)  # The prefix of each imported module.
 
     def include(self, module, names):
-        self.functions.update({f"{module}.{name}": internal for name, internal in names.functions.items()})
-        self.types.update({f"{module}.{name}": internal for name, internal in names.types.items()})
+        self.modules[module] = names.prefix
+        for own, others in ((self.functions, names.functions), (self.types, names.types), (self.constants, names.constants)):
+            own.update({f"{module}.{name}": internal for name, internal in others.items()})
         self.enums.update(f"{module}.{name}" for name in names.enums)
+
+    def add(self, names):
+        """Add the names that a module declares."""
+        self.prefix = names.prefix
+        self.functions.update(names.functions)
+        self.types.update(names.types)
+        self.constants.update(names.constants)
+        self.enums.update(names.enums)
+
+    def known(self, name):
+        """Tell whether a dotted name starts at an imported module or at a type of the file."""
+        head = name.partition(".")[0]
+        return head in self.modules or head in self.types
+
+    def internal(self, name):
+        """Return the internal form of a name that nothing declares, as errors show it."""
+        head, dot, rest = name.partition(".")
+        if dot:
+            return self.modules.get(head, self.types.get(head, head) + dot) + rest
+        return self.prefix + name
 
     def constructor(self, name):
         """Return the internal name of a structure or variant, or None."""
@@ -47,42 +101,56 @@ class Names:
 
 
 class Linker:
-    """Local modules export top-level functions, structures and enums and may import other modules."""
+    """Local modules export functions, structures, enums and constants and may import other modules."""
 
     def __init__(self, overlays=None):
         self.overlays = {Path(p).resolve(): s for p, s in (overlays or {}).items()}
         self.loaded = {}
         self.loading = set()
         self.declarations = []
+        self.constants = []  # Declarations that run before the program, in the order of the imports.
         self.sources = {}
         self.builtins_used = {}
-        self.origins = {}  # The file and the name of each type declared in a module.
-        self.type_prefixes = set()
+        self.origins = {}  # The file and the name of each declaration of a module.
+        self.prefixes = set()
         self.missing = []
+        self.type_params = ()  # Those of the function being rewritten.
 
-    def rewrite(self, value, names, prefix=""):
-        """Replace the names of functions and types by the internal ones and return the node."""
+    def rewrite(self, value, names):
+        """Replace the names that the file uses by the internal ones and return the node."""
         if isinstance(value, list):
-            value[:] = [self.rewrite(item, names, prefix) for item in value]
+            value[:] = [self.rewrite(item, names) for item in value]
         elif isinstance(value, tuple):
-            return tuple(self.rewrite(item, names, prefix) for item in value)
+            return tuple(self.rewrite(item, names) for item in value)
         if not is_dataclass(value):
             return value
-        if isinstance(value, (Member, Variable)):
-            name = dotted(value)
-            if name in names.enums:
-                return at(value.token, Variable(names.types[name]))
-            if isinstance(value, Member) and name in names.functions and not names_variable(value):
-                return at(value.token, FunctionName(names.functions[name]))
+        if isinstance(value, Variable):
+            self.rewrite_variable(value, names)
+        elif isinstance(value, Member):
+            if belongs_to_module(value, names):
+                return self.module_member(value, names)
+            if isinstance(value.value, Variable) and not names_variable(value):
+                self.missing.append((dotted(value), value.token, False))
+        elif isinstance(value, (SetField, Update)) and belongs_to_module(value.target, names):
+            name = dotted(value.target)
+            raise SourceError(f"{name} pertence ao módulo {name.partition('.')[0]} e não pode ser alterado", value.target.token)
         elif isinstance(value, FunctionName):
             value.name = names.functions.get(value.name, value.name)
         elif isinstance(value, Call):
-            self.rewrite_call(value, names, prefix)
+            field_call = self.rewrite_call(value, names)
+            if field_call:
+                return self.rewrite(field_call, names)
         elif isinstance(value, Assign):
+            if getattr(value, "top_level", False):
+                value.name = names.constants.get(value.name, value.name)
+            # Without let, the name could be a variable of the program that imports the module.
+            value.undeclared = bool(names.prefix) and not value.declared and not value.bound
             value.type_name = self.type_name(value.type_name, names, value.token)
         elif isinstance(value, (Function, Lambda)):
             if isinstance(value, Function) and any(name in names.types for name in value.type_params):
                 raise SourceError("parâmetro de tipo duplicado ou reservado", value.token)
+            if isinstance(value, Function):
+                self.type_params = value.type_params
             value.params = self.typed(value.params, names, value.token)
             value.result_type = self.type_name(value.result_type, names, value.token)
         elif isinstance(value, Struct):
@@ -90,26 +158,62 @@ class Linker:
         elif isinstance(value, Enum):
             value.variants = [(name, self.typed(parts, names, value.token)) for name, parts in value.variants]
         for item in fields(value):
-            setattr(value, item.name, self.rewrite(getattr(value, item.name), names, prefix))
+            setattr(value, item.name, self.rewrite(getattr(value, item.name), names))
         return value
 
-    def rewrite_call(self, node, names, prefix):
+    def rewrite_variable(self, node, names):
+        name = node.name
+        if getattr(node, "bound", False):
+            if node.top_level:
+                node.name = names.constants.get(name, name)
+        elif name in names.types:
+            node.name = names.types[name]
+        elif names.prefix and name not in BUILTINS and name not in names.modules:
+            # Without the prefix it could name a variable of the program that imports the module.
+            node.name = names.prefix + name
+
+    def module_member(self, node, names):
+        """Return the node of an expression like module.name."""
+        name = dotted(node)
+        if name in names.functions:
+            return at(node.token, FunctionName(names.functions[name]))
+        internal = names.constants.get(name) or names.types.get(name) or names.internal(name)
+        result = at(node.token, Variable(internal))
+        result.bound = name in names.constants
+        return result
+
+    def rewrite_call(self, node, names):
+        """Rewrite the name of a call. A field of a constant gives another call to rewrite in its place."""
         if node.name in TASK_STARTERS and node.args and not getattr(node, "calls_value", False):
             # These built-ins receive the function name as a literal string.
             target = node.args[0]
             if isinstance(target, Member) and dotted(target) in names.functions:
                 node.args[0] = at(target.token, Literal(names.functions[dotted(target)]))
             elif isinstance(target, Literal) and type(target.value) is str:
-                target.value = names.functions.get(target.value, prefix + target.value)
+                target.value = names.functions.get(target.value) or self.unknown(target.value, names, target.token)
+        if hasattr(node, "variable"):
+            if node.top_level:
+                node.variable = names.constants.get(node.variable, node.variable)
+        elif node.name in names.constants:
+            node.name = node.variable = names.constants[node.name]
+            node.calls_value = True
+        elif ".".join(node.name.split(".")[:2]) in names.constants:
+            return field_call(node)
         internal = names.functions.get(node.name) or names.constructor(node.name)
         if internal:
             node.name = internal
         elif node.name in BUILTINS:
-            if prefix and node.name in REPLACEABLE_BUILTINS:
+            if names.prefix and node.name in REPLACEABLE_BUILTINS:
                 self.builtins_used.setdefault(node.name, node.token)
         elif not hasattr(node, "variable"):
-            self.missing.append((node.name, node.token))
-            node.name = prefix + node.name
+            node.name = self.unknown(node.name, names, node.token)
+        return None
+
+    def unknown(self, name, names, token):
+        """Return the internal form of a name that the file does not have."""
+        if "." in name and not names.known(name):
+            self.missing.append((name, token, bool(names.prefix)))
+        return names.internal(name)
 
     def typed(self, pairs, names, token):
         return [(name, self.type_name(kind, names, token)) for name, kind in pairs]
@@ -119,16 +223,21 @@ class Linker:
             return None
         base, args = split_type(name)
         if "." in base and base not in names.types:
-            self.missing.append((base, token))
+            base = self.unknown(base, names, token)
+        elif names.prefix and base not in names.types and base not in (*RESERVED_TYPES, "fn", "?", *self.type_params):
+            base = names.prefix + base  # It could be a type of the program that imports the module.
         base = names.types.get(base, base)
         return generic(base, *(self.type_name(arg, names, token) for arg in args)) if args else base
 
     def check_missing(self):
-        """Refuse a type of a module that the file did not import."""
-        for name, token in self.missing:
+        """Refuse something of a module that the file did not import."""
+        for name, token, in_module in self.missing:
             owner = name if name in self.origins else name.rpartition(".")[0]
             if owner in self.origins:
                 raise SourceError(f"para usar {owner}, escreva import {self.origins[owner][0].stem}", token)
+            if in_module:
+                # An enum of the program that imports the module could have this name.
+                raise SourceError(f"nome não declarado: {name}", token)
 
     def locate(self, name, directory):
         """Find a module next to its importer or among the project packages."""
@@ -168,34 +277,35 @@ class Linker:
             raise ValueError(f"Módulo {path.name} não encontrado em {path.parent}") from None
         except (ValueError, OSError) as error:
             raise ValueError(f"Módulo {path.name}: {error}") from None
-        if any(not isinstance(node, (Import, Function, Struct, Enum)) for node in nodes):
-            raise ValueError(f"Módulo {path.name} só pode conter funções, estruturas, enums e importações")
+        check_module(nodes, path.name)
         return nodes
 
     def imports(self, nodes, directory):
         """Return the names that the imports of a file give access to."""
-        names, enums = Names(), {node.name: node.token for node in nodes if isinstance(node, Enum)}
+        names, enums, used = Names(), {node.name: node.token for node in nodes if isinstance(node, Enum)}, {}
         for node in nodes:
             if isinstance(node, Import):
-                if node.name in enums:
-                    raise SourceError(f"{node.name} já é o nome de um módulo importado", enums[node.name])
+                if node.local in enums:
+                    raise SourceError(f"{node.local} já é o nome de um módulo importado", enums[node.local])
+                if used.setdefault(node.local, node.name) != node.name:
+                    raise SourceError(f"{node.local} já é o nome de um módulo importado", node.token)
                 try:
                     exports = self.load(node.name, directory)
                 except SourceError:
                     raise
                 except (ValueError, OSError) as error:
                     raise SourceError(str(error), node.token) from None
-                names.include(node.name, exports)
+                names.include(node.local, exports)
         refuse_hidden(nodes, {name.partition(".")[0] for name in names.enums}, "módulo importado")
         return names
 
-    def type_prefix(self, path):
-        """Choose how the types of a module appear in messages, which is its name unless two modules share it."""
+    def prefix(self, path):
+        """Choose how the names of a module appear in messages, which is its own name unless two modules share it."""
         name, number = path.stem, 1
-        while name in self.type_prefixes:
+        while name in self.prefixes:
             number += 1
             name = f"{path.stem}_{number}"
-        self.type_prefixes.add(name)
+        self.prefixes.add(name)
         return name + "."
 
     def load(self, name, directory):
@@ -207,50 +317,51 @@ class Linker:
         self.loading.add(path)
         try:
             nodes = self.parse(path)
-            prefix = "__m" + sha256(str(path).encode()).hexdigest()[:16] + "."
-            type_prefix = self.type_prefix(path)
+            exports = Names(self.prefix(path))
             declared = [node for node in nodes if not isinstance(node, Import)]
-            exports = Names()
             for node in declared:
-                if isinstance(node, Function):
-                    exports.functions[node.name] = prefix + node.name
-                else:
-                    exports.types[node.name] = type_prefix + node.name
-                    self.origins[type_prefix + node.name] = path, node.name
-                if isinstance(node, Enum):
-                    exports.enums.add(node.name)
-            for node in declared:
-                if isinstance(node, Function) and node.name in exports.types:
-                    raise SourceError(f"função duplicada ou reservada: {node.name}", node.token)
+                self.export(node, exports, path)
             refuse_hidden(declared, exports.enums)
             names = self.imports(nodes, path.parent)
-            resolve(declared, [node.name for node in nodes if isinstance(node, Import)])
-            names.functions.update(exports.functions)
-            names.types.update(exports.types)
-            names.enums.update(exports.enums)
+            resolve(declared, [node.local for node in nodes if isinstance(node, Import)])
+            names.add(exports)
             for node in declared:
-                self.rewrite(node, names, prefix)
-                node.name = (exports.functions if isinstance(node, Function) else exports.types)[node.name]
-                self.declarations.append(node)
+                self.type_params = ()
+                self.rewrite(node, names)
+                node.name, node.module = exports.prefix + node.name, exports.prefix
+                (self.constants if isinstance(node, Assign) else self.declarations).append(node)
             self.loaded[path] = exports
             return exports
         finally:
             self.loading.remove(path)
 
+    def export(self, node, exports, path):
+        """Give a declaration of a module its internal name."""
+        group = {Function: exports.functions, Assign: exports.constants}.get(type(node), exports.types)
+        for others in (exports.functions, exports.constants, exports.types):
+            # The checker reports other repeated names.
+            if others is not group and node.name in others:
+                label = "função duplicada ou reservada" if isinstance(node, Function) else "nome repetido no módulo"
+                raise SourceError(f"{label}: {node.name}", node.token)
+        group[node.name] = exports.prefix + node.name
+        self.origins[exports.prefix + node.name] = path, node.name
+        if isinstance(node, Enum):
+            exports.enums.add(node.name)
+
     def link(self, nodes, directory):
         self.root = project_root(directory)
         # The types of a module must not look like the variants of an enum.
-        self.type_prefixes.update(node.name for node in nodes if isinstance(node, Enum))
+        self.prefixes.update(node.name for node in nodes if isinstance(node, Enum))
         names = self.imports(nodes, Path(directory))
         root = [node for node in nodes if not isinstance(node, Import)]
         for node in root:
             if isinstance(node, (Function, Extern, Struct, Enum)) and node.name in self.builtins_used:
                 module = Path(self.builtins_used[node.name].source).name
                 raise SourceError(f"o módulo {module} usa a função {node.name} da linguagem; escolha outro nome", node.token)
-        resolve(root, [node.name for node in nodes if isinstance(node, Import)])
+        resolve(root, [node.local for node in nodes if isinstance(node, Import)])
         self.rewrite(root, names)
         self.check_missing()
-        return self.declarations + root
+        return self.declarations + self.constants + root
 
 
 def link(nodes, directory, overlays=None):

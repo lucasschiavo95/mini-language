@@ -2,7 +2,8 @@
 
 ## Fluxo
 
-O lexer produz tokens, o parser constrói a árvore sintática e o linker resolve imports.
+O lexer produz tokens, o parser constrói a árvore sintática e o linker resolve imports. Nele, o que é de um módulo recebe o
+nome do módulo na frente, e as constantes dos módulos ficam antes dos comandos do programa.
 O checker verifica tipos antes de o compiler gerar bytecode. A VM executa esse bytecode.
 
 ## Pacotes

@@ -3,6 +3,7 @@ import json
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError
 import tempfile
 import threading
 import unittest
@@ -53,6 +54,13 @@ class PackageStorageTests(unittest.TestCase):
             package_add(source, self.project)
         self.assertEqual((self.project / "mini.json").read_bytes(), before)
         verify(self.project)
+
+    def test_publish_accepts_only_declarations(self):
+        base = f"http://127.0.0.1:{self.serve()}"
+        publish(base, self.module("util", "const um = 1\nstruct P { x: int }\nenum E { A }"), "1.0.0", "token")
+        install(base, "util", "1.0.0", self.project, allow_unsigned=True)
+        with self.assertRaises(HTTPError):
+            publish(base, self.module("ruim", "print(1)"), "1.0.0", "token")
 
     def test_install_restores_missing_file_and_detects_changes(self):
         base = f"http://127.0.0.1:{self.serve()}"

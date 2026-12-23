@@ -21,8 +21,8 @@ KEYWORDS = {"let", "const", "fn", "return", "if", "else", "match", "while", "str
             "extern", "from", "as", "json", "Frozen"}
 RESERVED = KEYWORDS | BUILTINS
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
-CAPABILITIES = {"textDocumentSync": 2, "completionProvider": {}, "definitionProvider": True, "renameProvider": True,
-                "referencesProvider": True, "documentFormattingProvider": True}
+CAPABILITIES = {"textDocumentSync": 2, "completionProvider": {"triggerCharacters": ["."]}, "definitionProvider": True,
+                "renameProvider": True, "referencesProvider": True, "documentFormattingProvider": True}
 IGNORED = ("initialized", "shutdown", "$/cancelRequest")
 
 
@@ -66,7 +66,13 @@ def declared_names(source):
     except ValueError:
         return set()
     return {name.value for word, name in zip(tokens, tokens[1:])
-            if word.value in ("let", "const", "fn", "struct", "enum") and name.kind == "NAME"}
+            if word.value in ("let", "const", "fn", "struct", "enum", "import", "as") and name.kind == "NAME"}
+
+
+def imported_modules(source):
+    """Return the module of each name that the imports of a source give, even if it does not parse."""
+    found = re.findall(r"(?:^|;)[ \t]*import[ \t]+(\w+)(?:[ \t]+as[ \t]+(\w+))?", source, re.MULTILINE)
+    return {alias or name: name for name, alias in found}
 
 
 def send(message):
@@ -130,8 +136,14 @@ class Server:
 
     def completion(self, params):
         path, source = self.document(params)
+        line, column = cursor_key(source, params["position"])
+        owner = re.search(r"(\w+)\.\w*$", source.split("\n")[line - 1][:column - 1])
+        if owner:
+            module = imported_modules(source).get(owner[1])
+            names = self.workspace.exports(path, module, self.overlays()) if module else []
+            return [{"label": name} for name in sorted(names)]
         try:
-            names = self.workspace.index(path, source).visible(cursor_key(source, params["position"]))
+            names = self.workspace.index(path, source).visible((line, column))
         except ValueError:
             names = declared_names(source)
         return [{"label": name} for name in sorted(RESERVED.union(names))]
@@ -163,7 +175,7 @@ class Server:
         name, symbol, index = params["newName"], found.symbol, found.index
         if symbol.dynamic or symbol in index.ambiguous or found.doubtful:
             raise ValueError("Símbolo não pode ser renomeado com segurança")
-        if (not NAME.fullmatch(name) or name in RESERVED
+        if (not NAME.fullmatch(name) or name in RESERVED or name in index.modules
                 or any(other.name == name and other is not symbol for other in index.all)):
             raise ValueError("Nome inválido ou já utilizado")
         changes = {}

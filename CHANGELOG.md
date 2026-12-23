@@ -1,5 +1,18 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Módulos podem ter constantes, como `const taxa = 2`, usadas como `modulo.taxa`.
+- `import modulo as apelido` dá outro nome ao módulo no arquivo que o importa.
+- Um módulo não acessa mais as variáveis, funções e tipos do programa que o importa. Antes, uma função
+  de módulo podia ler e alterar por engano uma variável do programa.
+- Atribuir a algo de um módulo, como em `modulo.funcao += 1`, mostra um erro claro em vez de falhar por dentro.
+- Os erros dentro de um módulo citam os nomes como estão escritos nele, e a falta de um `import` é
+  apontada também para funções e constantes.
+- O registro de pacotes aceita módulos com estruturas, enums e constantes.
+- No editor, o que vem depois de `modulo.` é completado com os nomes do módulo, e constantes e apelidos
+  podem ser localizados e renomeados em todos os arquivos.
+
 ## 2.17.1
 
 - O editor localiza a declaração e os usos de funções `extern`.
