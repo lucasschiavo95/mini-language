@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.22.0
 
 - `pow(base, expoente)` calcula potências de `int` e de `float`.
 - `random_int`, `random_float`, `random_item` e `shuffle` sorteiam valores, e `random_seed` repete os mesmos
