@@ -20,17 +20,19 @@ def parameters(node):
     return node.fields if isinstance(node, Struct) else node.params
 
 
-def missing_arguments(call, params):
-    """Return the names of the parameters that a call leaves out."""
-    given = len(call.args) - sum(label is not None for label in call.labels)
-    known = {name for name, _ in params[:given]}.union(call.labels)
+def missing_arguments(count, labels, params):
+    """Return the names of the parameters that a call with this number of arguments leaves out."""
+    given = count - sum(label is not None for label in labels)
+    known = {name for name, _ in params[:given]}.union(labels)
     return [name for name, _ in params if name not in known]
 
 
 def fill(call, target, copy=lambda value: value):
     """Add the missing arguments if all of them have a default and return their names."""
     params, defaults = parameters(target), dict(target.defaults)
-    missing = missing_arguments(call, params)
+    if isinstance(call, CallValue):
+        params = params[1:]  # The value before the dot is not one of the arguments of a method.
+    missing = missing_arguments(len(call.args), call.labels, params)
     # A repeated or unknown name also leaves the wrong number of arguments.
     if len(call.args) + len(missing) != len(params) or not defaults.keys() >= set(missing):
         return []
@@ -52,6 +54,7 @@ class Defaults:
         self.enums = {node.name for node in nodes if isinstance(node, Enum)}
         self.sizes = {}
         self.open = set()
+        self.added = 0
 
     def size(self, target, name):
         """Check a default, complete the structures inside it and return how many nodes it has."""
@@ -97,20 +100,25 @@ class Defaults:
             raise SourceError("valor padrão não pode usar ?", node.token)
 
 
+    def fill(self, call, name):
+        """Complete a call of a function, structure or method. A complete call does not change."""
+        if name in self.targets:
+            target = self.targets[name]
+            self.added += sum(self.size(target, item) for item in fill(call, target, copy_functions))
+            if self.added > MAX_TREE_NODES:
+                raise ValueError("Os valores padrão excedem o limite de nós")
+
+
 def fill_defaults(nodes):
-    """Complete the calls that leave out arguments with defaults. Complete calls do not change."""
+    """Complete the calls that leave out arguments with defaults and return what completes those of methods."""
     defaults = Defaults(nodes)
     for target in defaults.targets.values():
         for name, _ in target.defaults:
             defaults.size(target, name)
-    if not defaults.targets:
-        return
-    pending, added = list(nodes), 0
+    pending = list(nodes) if defaults.targets else []
     while pending:
         node = pending.pop()
         pending.extend(children(node))
-        if isinstance(node, Call) and node.name in defaults.targets and not getattr(node, "calls_value", False):
-            target = defaults.targets[node.name]
-            added += sum(defaults.size(target, name) for name in fill(node, target, copy_functions))
-            if added > MAX_TREE_NODES:
-                raise ValueError("Os valores padrão excedem o limite de nós")
+        if isinstance(node, Call) and not getattr(node, "calls_value", False):
+            defaults.fill(node, node.name)
+    return defaults

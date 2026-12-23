@@ -66,7 +66,7 @@ class ExpressionParser:
             elif self.accept("."):
                 node = self.member(node, token)
             elif self.accept("("):
-                node = self.mark(CallValue(node, self.items(")", self.expression)), token)
+                node = self.call_value(node, token)
             elif self.accept("?"):
                 node = self.mark(Unary("?", node), token)
             else:
@@ -207,7 +207,8 @@ class ExpressionParser:
         node.name_token = name_token
         return node
 
-    def call(self, name, token):
+    def arguments(self):
+        """Parse the arguments of a call and return them, their labels and the tokens of the labels."""
         labels = []
 
         def argument():
@@ -223,6 +224,16 @@ class ExpressionParser:
         args = self.items(")", argument)
         if not any(labels):
             labels = []
-        node = self.mark(Call(name, args, [label and label.value for label in labels]), token)
-        node.label_tokens = labels
+        return args, [label and label.value for label in labels], labels
+
+    def call(self, name, token):
+        args, labels, tokens = self.arguments()
+        node = self.mark(Call(name, args, labels), token)
+        node.label_tokens = tokens
+        return node
+
+    def call_value(self, callee, token):
+        args, labels, tokens = self.arguments()
+        node = self.mark(CallValue(callee, args, labels), token)
+        node.label_tokens = tokens
         return node

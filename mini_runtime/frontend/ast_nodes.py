@@ -52,9 +52,11 @@ class Call:
 
 @dataclass
 class CallValue:
-    """A call of the function that an expression gives, as in handlers[0](1)."""
+    """A call of a method or of the function that an expression gives, as in account.close() or handlers[0](1)."""
     callee: object
     args: list
+    labels: list = field(default_factory=list)
+    function: str | None = None  # The method that the checker found, or "" if it found a function in a field.
 
 
 @dataclass
@@ -245,6 +247,7 @@ class Function:
     body: list
     type_params: list = field(default_factory=list)
     defaults: list = field(default_factory=list)  # Pairs of a parameter and its value.
+    method: bool = False  # Its name is Type.method and its first parameter receives the value before the dot.
 
 
 @dataclass

@@ -69,7 +69,7 @@ class DeclarationChecks:
         self.modules = {node.token.source: node.module for node in nodes if hasattr(node, "module")}
         self.enums = collect(nodes)
         resolve(nodes)
-        fill_defaults(nodes)
+        self.completion = fill_defaults(nodes)
         for node in nodes:
             if isinstance(node, Struct):
                 self.declaration_attempt(self.register_struct, node)

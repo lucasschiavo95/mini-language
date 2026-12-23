@@ -51,6 +51,10 @@ Um `if` ou `match` usado como valor é o mesmo nó do comando. `block_values.py`
 expressão de cada um por `BlockValue`, que deixa o valor na pilha da VM ou o guarda em uma variável em C.
 `closures.py` decide se um nome é variável ou função e encontra as variáveis que cada função anônima guarda.
 O linker e o compilador a chamam antes de qualquer outra etapa.
+Um método é uma função de nome `Tipo.metodo`, que o parser coloca logo depois da estrutura ou do enum. O verificador
+escreve em cada chamada o método que ela usa, e a partir daí ela é uma chamada comum na VM e em C. No modo dinâmico, sem
+verificador, o compilador emite `METHOD` e `CALL_METHOD`, que escolhem o método em execução. As regras comuns ficam em
+`methods.py`.
 `defaults.py` completa as chamadas e os valores de estruturas com os valores padrão antes da verificação e da compilação.
 
 Os tipos e a compatibilidade entre eles ficam em `semantics/type_algebra.py`.

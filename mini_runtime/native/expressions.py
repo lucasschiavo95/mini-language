@@ -299,7 +299,8 @@ class NativeExpressions:
         name = node.name
         args = [self.expr(arg, scope, symbols) for arg in node.args]
         types = [self.kind(arg, scope) for arg in node.args]
-        functions, constructor = self.checker.functions, self.checker.constructor(node, name)
+        functions = self.checker.functions
+        constructor = None if name in functions else self.checker.constructor(node, name)
         if node.labels:
             params = functions[name].params if name in functions else list(constructor[1].items())
             order = argument_order(params, node.labels)

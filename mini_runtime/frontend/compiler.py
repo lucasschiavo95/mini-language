@@ -2,14 +2,15 @@
 from dataclasses import dataclass, field
 
 from mini_runtime.frontend.ast_nodes import (
-    Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, SetField, SetIndex, Struct, Variable,
+    Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, Return, SetField, SetIndex, Struct, Variable,
 )
 from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.defaults import fill_defaults
 from mini_runtime.frontend.enums import check_untyped_cases, collect, constant_variant
 from mini_runtime.frontend.lexer import tokenize
-from mini_runtime.frontend.lowering import branches, joined, store, subject, update
+from mini_runtime.frontend.lowering import at, branches, joined, method_call, store, subject, update
+from mini_runtime.frontend.methods import chosen_at_run_time, default_function, method_names, needs_defaults
 from mini_runtime.frontend.parser import Parser
 from mini_runtime.frontend.source import MAX_SOURCE_BYTES, validate_tree
 from mini_runtime.runtime.operations import OPERATIONS
@@ -39,7 +40,7 @@ class FunctionCode:
 
 
 class Compiler(NodeVisitor):
-    def __init__(self, in_function=False, protected=False, enums=None):
+    def __init__(self, in_function=False, protected=False, enums=None, methods=()):
         self.code = Code()
         self.token = None
         self.in_function = in_function
@@ -47,6 +48,11 @@ class Compiler(NodeVisitor):
         self.loops = []
         self.protected = protected
         self.enums = enums or {}
+        self.methods = methods
+
+    def child(self, in_function=True, protected=False):
+        """Return a compiler for the code of a function or of a part of a try."""
+        return Compiler(in_function, protected, self.enums, self.methods)
 
     def emit(self, *instruction):
         self.code.append(instruction)
@@ -160,10 +166,23 @@ class Compiler(NodeVisitor):
             self.emit("CALL", node.name, len(node.args))
 
     def expression_CallValue(self, node):
-        self.expression(node.callee)
+        if node.function:
+            self.expression(method_call(node))
+            return
+        dynamic = chosen_at_run_time(node, self.methods)
+        if node.labels and not dynamic:
+            raise SourceError("argumentos nomeados exigem função ou estrutura declarada", node.token)
+        if dynamic:
+            self.expression(node.callee.value)
+            self.emit("METHOD", node.callee.name)
+        else:
+            self.expression(node.callee)
         for arg in node.args:
             self.expression(arg)
-        self.emit("CALL_VALUE", len(node.args))
+        if dynamic:
+            self.emit("CALL_METHOD", len(node.args), node.labels)
+        else:
+            self.emit("CALL_VALUE", len(node.args))
 
     def expression_FunctionName(self, node):
         self.emit("FUNCTION", node.name)
@@ -172,7 +191,7 @@ class Compiler(NodeVisitor):
         """Emit a function whose first parameters receive the values that it keeps."""
         for name in node.captures:
             self.emit("LOAD", name)
-        child = Compiler(in_function=True, enums=self.enums)
+        child = self.child()
         child.statements(node.body)
         params = [*((name, None) for name in node.captures), *node.params]
         self.emit("LAMBDA", FunctionCode(params, node.result_type or None, child.code), len(node.captures))
@@ -282,7 +301,7 @@ class Compiler(NodeVisitor):
     def statement_Try(self, node):
         parts = []
         for body in (node.body, node.handler, node.final):
-            child = Compiler(self.in_function, protected=True, enums=self.enums)
+            child = self.child(self.in_function, protected=True)
             child.statements(body)
             parts.append(child.code)
         self.emit("TRY", parts[0], node.name, parts[1], parts[2])
@@ -347,6 +366,7 @@ class Compiler(NodeVisitor):
         self.enums = collect(nodes)
         resolve(nodes)
         fill_defaults(nodes)
+        self.methods, self.gives_defaults = method_names(nodes), needs_defaults(nodes)
         # Types come first, then functions, and only then what the program runs.
         for kinds, declare in (((Struct, Enum), self.declare_type), ((Function, Extern), self.declare_function)):
             for node in nodes:
@@ -375,9 +395,16 @@ class Compiler(NodeVisitor):
         if isinstance(node, Extern):
             self.emit("EXTERN", node.name, node.params, node.result_type, node.library, node.symbol)
             return
-        child = Compiler(in_function=True, enums=self.enums)
-        child.statements(node.body)
-        self.emit("DEF", node.name, FunctionCode(node.params, node.result_type, child.code, node.type_params))
+        self.define(node.name, node.params, node.result_type, node.body, node.type_params)
+        if node.method and self.gives_defaults:
+            kinds = dict(node.params)
+            for name, value in node.defaults:
+                self.define(default_function(node.name, name), [], kinds[name], [at(value.token, Return(value))], node.type_params)
+
+    def define(self, name, params, result_type, body, type_params):
+        child = self.child()
+        child.statements(body)
+        self.emit("DEF", name, FunctionCode(params, result_type, child.code, type_params))
 
 
 def repeated(pairs):

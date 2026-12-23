@@ -1,5 +1,14 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- `struct` e `enum` podem ter métodos, como em `conta.depositar(10)`. O primeiro parâmetro, sem tipo, recebe o
+  valor antes do ponto.
+- O erro de um método que não existe aponta para o nome dele e sugere um parecido, ou a função a usar.
+- O editor completa os campos e métodos depois do ponto.
+- A verificação e a geração de C de chamadas encadeadas, como `a.f(1).f(2).f(3)`, não ficam mais lentas a cada uma.
+- O formato do bytecode é a versão 12. As anteriores continuam sendo lidas.
+
 ## 2.22.0
 
 - `pow(base, expoente)` calcula potências de `int` e de `float`.

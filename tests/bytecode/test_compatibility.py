@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mini_runtime.bytecode.format import load, save
+from mini_runtime.bytecode.format import VERSION, load, save
 from mini_runtime.runtime.vm import execute
 from tests.support import compile_typed, output
 
@@ -23,7 +23,8 @@ class CompatibilityTests(unittest.TestCase):
                  "mini-2.15.0": (9, ["['n1b', 'n2c']", "4", "4"]),
                  "mini-2.17.1": (10, ["42", "[2, 4]", "Linha 1, coluna 47: Índice fora do intervalo",
                                       "  em quinto (linha 4, coluna 13)"]),
-                 "mini-2.19.0": (10, ["Ana  |  2.50", "  fim", "003"])}
+                 "mini-2.19.0": (10, ["Ana  |  2.50", "  fim", "003"]),
+                 "mini-2.22.0": (11, ["6", "[2, 1, 3]", "alto"])}
         for name, (version, expected) in cases.items():
             with self.subTest(name=name):
                 fixture = FIXTURES / f"{name}.mbc"
@@ -31,10 +32,10 @@ class CompatibilityTests(unittest.TestCase):
                 self.assertEqual(output(load(fixture)), expected)
 
     def test_supported_bytecode_versions(self):
-        # Minimal synthetic files in the common subset of versions 1–10.
+        # Minimal synthetic files in the common subset of every version.
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.mbc"
-            for version in range(1, 11):
+            for version in range(1, VERSION + 1):
                 with self.subTest(version=version):
                     path.write_text(json.dumps({
                         "format": "Mini", "version": version,

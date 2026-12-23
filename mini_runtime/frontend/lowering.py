@@ -86,6 +86,12 @@ def store(node):
     return [at(node.token, Assign(ITEM, node.value, declared=True)), at(node.token, change)]
 
 
+def method_call(node):
+    """Return the call of the function behind a method that the checker found."""
+    labels = [None, *node.labels] if node.labels else []
+    return at(node.token, Call(node.function, [node.callee.value, *node.args], labels))
+
+
 def joined(node):
     """Return the expression that builds the text of a $"..." string."""
     pieces = []

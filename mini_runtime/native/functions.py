@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from mini_runtime.frontend.ast_nodes import CallValue, Variable
-from mini_runtime.frontend.lowering import at
+from mini_runtime.frontend.lowering import at, method_call
 from mini_runtime.native.types import box, c_string, ctype, member_field, unbox
 from mini_runtime.semantics.typesystem import list_type, split_type
 
@@ -68,7 +68,9 @@ class NativeFunctions:
         return f"(({ctype(result) if result else 'void'} (*)({types})){function}->code)({', '.join([function, *args])})"
 
     def value_call(self, node, scope, symbols):
-        """Return the C call of the function that a variable or expression holds, or None for other calls."""
+        """Return the C call of a method or of the function that a variable or expression holds, or None for others."""
+        if isinstance(node, CallValue) and node.function:
+            return self.function_call(method_call(node), scope, symbols)
         if isinstance(node, CallValue):
             kind = self.kind(node.callee, scope)
             function = self.expr(node.callee, scope, symbols)

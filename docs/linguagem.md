@@ -208,6 +208,38 @@ print(Tarefa("comprar café"))
 print(Tarefa("enviar relatório", etiquetas: ["trabalho"]))
 ```
 
+### Métodos
+
+Uma função declarada dentro da estrutura é um método, chamado com um ponto depois do valor. O primeiro
+parâmetro recebe o valor que está antes do ponto. O nome dele é livre, e ele não leva tipo.
+
+```mini
+struct Conta {
+    dono: string
+    saldo: int = 0
+
+    fn depositar(conta, valor: int) -> Conta {
+        conta.saldo += valor
+        return conta
+    }
+
+    fn resumo(conta, moeda: string = "R$") -> string {
+        return $"{conta.dono} tem {moeda} {conta.saldo}"
+    }
+}
+let conta = Conta("Ana")
+conta.depositar(10).depositar(5)
+print(conta.resumo())
+print(conta.resumo(moeda: "US$"))
+```
+
+O resto segue as regras das funções: tipos genéricos, argumentos nomeados, valores padrão e chamadas a outros
+métodos. Estruturas diferentes podem ter métodos com o mesmo nome, e o tipo do valor escolhe qual deles é
+chamado. Um método não pode ter o nome de um campo. Ele também não é um valor: onde for preciso uma função,
+escreva `fn(valor) => conta.depositar(valor)`.
+
+Use um método para o que pertence à estrutura, e uma função para o que combina valores de vários tipos.
+
 ## Funções como valores
 
 O nome de uma função, sem parênteses, é um valor. Ele pode ficar em uma variável, lista,
@@ -299,6 +331,24 @@ da variante. Os campos são lidos pelos nomes entre parênteses, na ordem da
 declaração; `_` ignora um campo, e sem parênteses todos são ignorados. Um caso
 pode juntar variantes, como em `Dinheiro, Pix { ... }`. Se faltar uma variante
 e não houver `else`, o programa é recusado.
+
+Um enum também pode ter métodos, com as mesmas regras dos de uma estrutura.
+
+```mini
+enum Forma {
+    Quadrado(lado: float)
+    Circulo(raio: float)
+
+    fn area(forma) -> float {
+        return match forma {
+            Quadrado(lado) { lado * lado }
+            Circulo(raio) { 3.14 * raio * raio }
+        }
+    }
+}
+let formas = [Forma.Quadrado(2.0), Forma.Circulo(1.0)]
+for forma in formas { print(forma.area()) }
+```
 
 Os valores de um enum não mudam depois de criados e podem ser comparados com
 `==`. `enum` continua válido como nome de variável e função.

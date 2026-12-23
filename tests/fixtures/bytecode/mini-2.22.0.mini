@@ -1,0 +1,7 @@
+struct Conta { saldo: int, regra: fn(int) -> int }
+fn dobro(n: int) -> int { return n * 2 }
+let conta = Conta(3, dobro)
+print(conta.regra(conta.saldo))
+let [a, b] = [1, 2]
+print([b, a] + [3])
+print(if conta.saldo > 2 { "alto" } else { "baixo" })

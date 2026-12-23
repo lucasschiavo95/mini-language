@@ -29,6 +29,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         while self.current.kind != "EOF" and self.current.value != "}":
             node = self.statement()
             result.append(node)
+            result.extend(getattr(node, "methods", ()))  # They are functions like the others from here on.
             if (self.current.kind not in ("NEWLINE", "EOF")
                     and self.current.value not in (";", "}")
                     and not isinstance(node, (If, Match, While, For, Function, Struct, Enum, Try))):

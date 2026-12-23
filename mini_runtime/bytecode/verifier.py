@@ -5,7 +5,7 @@ from collections import deque
 STACK = {
     **dict.fromkeys(("PUSH", "LOAD", "FUNCTION", "ITER_NEXT", "ITER_VALUE"), (0, 1)),
     **dict.fromkeys(("DECLARE", "CONST", "STORE", "POP", "PRINT", "ITER_INIT", "ITER_PAIRS", "JUMP_IF_FALSE"), (1, -1)),
-    **dict.fromkeys(("NEG", "NOT", "CHECK_BOOL", "FIELD", "PROPAGATE", "IS_VARIANT", "VARIANT_FIELD"), (1, 0)),
+    **dict.fromkeys(("NEG", "NOT", "CHECK_BOOL", "FIELD", "METHOD", "PROPAGATE", "IS_VARIANT", "VARIANT_FIELD"), (1, 0)),
     **dict.fromkeys(("ADD", "SUB", "MUL", "DIV", "MOD", "IDIV", "EQ", "NE", "LT", "LE", "GT", "GE", "IN",
                      "INDEX"), (2, -1)),
     **dict.fromkeys(("ENTER", "LEAVE", "UNWIND", "ITER_END", "JUMP", "LOOP_DISPATCH", "ESCAPE", "RETURN",
@@ -32,7 +32,7 @@ def stack_effect(op, args):
         return args[1], 1 - args[1]
     if op == "CALL_VARIABLE":
         return args[2], 1 - args[2]
-    if op == "CALL_VALUE":
+    if op in ("CALL_VALUE", "CALL_METHOD"):
         return args[0] + 1, -args[0]
     if op == "LAMBDA":
         return args[1], 1 - args[1]
