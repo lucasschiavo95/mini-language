@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.27.1
 
 - Depois de um ponto, o editor oferece os campos e métodos pelo tipo do que vem antes, como em `notas[0].`, na variável
   de um `for` ou no resultado de uma função, inclusive com tipos de módulos.
