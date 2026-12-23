@@ -1,5 +1,11 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- `let Nota(nome, valor) = nota` cria uma variável para cada campo de uma estrutura, também com `const` e em
+  `for Nota(nome, valor) in notas`.
+- O formato do bytecode é a versão 14. As anteriores continuam sendo lidas.
+
 ## 2.26.0
 
 - `for [a, b] in listas` separa cada elemento em variáveis, e `for i, [a, b] in listas` também dá a posição ou a chave.

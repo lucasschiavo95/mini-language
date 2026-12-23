@@ -81,6 +81,17 @@ def update(node):
     return [*before, at(node.token, change)]
 
 
+def structure_problem(node, structs):
+    """Tell why the names of let Point(x, y) = point do not fit the structure, or None. The fields come by structure."""
+    fields = structs.get(node.structure)
+    if fields is None:
+        return f"{node.structure} não é uma estrutura; para ler os valores de uma variante, use match"
+    if len(fields) != len(node.targets):
+        return (f"{node.structure} tem {len(fields)} campo{'s' * (len(fields) != 1)} ({', '.join(fields)}), "
+                f"mas há {len(node.targets)} nome{'s' * (len(node.targets) != 1)}; use _ para ignorar um campo")
+    return None
+
+
 def store(node):
     """Return the statements that put an unpacked element in an index or field, whose own parts are evaluated first."""
     change = type(node)(node.target, at(node.token, Variable(ITEM)))

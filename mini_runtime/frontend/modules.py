@@ -161,6 +161,7 @@ class Linker:
         node.type_name = self.type_name(node.type_name, names, node.token)
 
     def rewrite_Unpack(self, node, names):
+        node.structure = self.type_name(node.structure, names, node.token)
         node.type_name = self.type_name(node.type_name, names, node.token)
 
     def declare_type_params(self, node, names):

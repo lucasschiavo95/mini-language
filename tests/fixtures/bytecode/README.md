@@ -38,3 +38,6 @@ da versão 2.22.0 publicada. O formato gerado é a versão 11, com listas em var
 
 `mini-2.23.0.mbc` foi gerado de `mini-2.23.0.mini` pelo comando `mini build`
 da versão 2.23.0 publicada. O formato gerado é a versão 12, com métodos em uma estrutura e em um enum.
+
+`mini-2.26.0.mbc` foi gerado de `mini-2.26.0.mini` pelo comando `mini build`
+da versão 2.26.0 publicada. O formato gerado é a versão 13, com uma estrutura e um enum genéricos.

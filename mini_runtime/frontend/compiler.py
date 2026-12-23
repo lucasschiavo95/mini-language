@@ -9,7 +9,7 @@ from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.defaults import fill_defaults
 from mini_runtime.frontend.enums import check_untyped_cases, collect, constant_variant
 from mini_runtime.frontend.lexer import tokenize
-from mini_runtime.frontend.lowering import at, branches, joined, method_call, store, subject, update
+from mini_runtime.frontend.lowering import at, branches, joined, method_call, store, structure_problem, subject, update
 from mini_runtime.frontend.methods import chosen_at_run_time, default_function, method_names, needs_defaults
 from mini_runtime.frontend.parser import Parser
 from mini_runtime.frontend.source import MAX_SOURCE_BYTES, validate_tree
@@ -40,7 +40,7 @@ class FunctionCode:
 
 
 class Compiler(NodeVisitor):
-    def __init__(self, in_function=False, protected=False, enums=None, methods=()):
+    def __init__(self, in_function=False, protected=False, enums=None, methods=(), structs=None):
         self.code = Code()
         self.token = None
         self.in_function = in_function
@@ -49,10 +49,11 @@ class Compiler(NodeVisitor):
         self.protected = protected
         self.enums = enums or {}
         self.methods = methods
+        self.structs = structs or {}  # The fields of each structure.
 
     def child(self, in_function=True, protected=False):
         """Return a compiler for the code of a function or of a part of a try."""
-        return Compiler(in_function, protected, self.enums, self.methods)
+        return Compiler(in_function, protected, self.enums, self.methods, self.structs)
 
     def emit(self, *instruction):
         self.code.append(instruction)
@@ -217,7 +218,9 @@ class Compiler(NodeVisitor):
     def statement_Unpack(self, node):
         """Leave the elements on the stack, with the first on top, for the target of each one."""
         self.expression(node.value)
-        self.emit("UNPACK", len(node.targets))
+        if node.structure and (problem := structure_problem(node, self.structs)):
+            raise SourceError(problem, node.token)
+        self.emit("UNPACK", len(node.targets), *([node.structure] if node.structure else []))
         for target in node.targets:
             if isinstance(target, (SetIndex, SetField)):
                 self.token = target.token
@@ -366,6 +369,7 @@ class Compiler(NodeVisitor):
         self.enums = collect(nodes)
         resolve(nodes)
         fill_defaults(nodes)
+        self.structs = {node.name: dict(node.fields) for node in nodes if isinstance(node, Struct)}
         self.methods, self.gives_defaults = method_names(nodes), needs_defaults(nodes)
         # Types come first, then functions, and only then what the program runs.
         for kinds, declare in (((Struct, Enum), self.declare_type), ((Function, Extern), self.declare_function)):

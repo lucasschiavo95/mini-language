@@ -40,13 +40,18 @@ class NativeStatements:
     def emit_Unpack(self, node, scope, symbols):
         kind = node.type_name or self.kind(node.value, scope)
         value = self.expr(node.value, scope, symbols)
-        item = collection(kind)[1][0]
-        self.line(f'if ({value}->len != {len(node.targets)}) fail("wrong list size");')
+        if node.structure:
+            items = [(item, self.read_field(kind, item, f"{value}->f_{name}")) for name, item in self.checker.fields_of(kind).items()]
+        else:
+            item = collection(kind)[1][0]
+            items = [(item, unbox(item, f"{value}->items[{position}]")) for position in range(len(node.targets))]
+            self.line(f'if ({value}->len != {len(node.targets)}) fail("wrong list size");')
         # A target may change the list, so every element is read first.
-        for position in range(len(node.targets)):
-            symbols[f"{ITEM}{position}"] = self.temp(item, unbox(item, f"{value}->items[{position}]"))
-        with scope.holding(ITEM, item):
-            self.statements(node.targets, scope, symbols)
+        for position, (item, place) in enumerate(items):
+            symbols[f"{ITEM}{position}"] = self.temp(item, place)
+        for target, (item, _) in zip(node.targets, items):
+            with scope.holding(ITEM, item):
+                self.statements([target], scope, symbols)
 
     def emit_SetField(self, node, scope, symbols):
         record = self.expr(node.target.value, scope, symbols)

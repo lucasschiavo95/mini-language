@@ -77,8 +77,12 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
     def assignment(self):
         constant = self.accept("const")
         declared = constant or self.accept("let")
-        if declared and self.accept("["):
-            return self.unpacking(self.bracketed_names(), constant)
+        names, structure = self.pattern() if declared else ([], None)
+        if structure:
+            self.expect("=")
+            return Unpack(self.expression(), self.declared_targets(names, constant=constant), structure=structure)
+        if names:
+            return self.unpacking(names, constant)
         name = self.identifier()
         annotation = self.type_name() if declared and self.accept(":") else None
         self.expect("=")
@@ -98,12 +102,21 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         self.expect("=")
         return Unpack(self.expression(), targets, annotation)
 
-    def bracketed_names(self):
-        """Parse the names of [a, b] after the first bracket."""
-        names = self.items("]", self.identifier)
+    def pattern(self):
+        """Parse the names of [a, b] or of Point(x, y), if one of them comes next, and return them and the structure."""
+        structure = None
+        if (self.current.kind == "NAME" and self.current.value not in KEYWORDS
+                and self.tokens[self.index + 1].value in ("(", ".")):
+            token, structure = self.current, self.type_name()
+            if "[" in structure:
+                raise SourceError("escreva só o nome da estrutura, sem os tipos", token)
+            self.expect("(")
+        elif not self.accept("["):
+            return [], None
+        names = self.items(")" if structure else "]", self.identifier)
         if not names:
-            raise SourceError("esperado ao menos um nome entre colchetes", self.previous)
-        return names
+            raise SourceError(f"esperado ao menos um nome entre {'parênteses' if structure else 'colchetes'}", self.previous)
+        return names, structure
 
     def declared_targets(self, names, annotation=None, constant=False):
         """Return the statements that declare a variable for each element of a list."""
@@ -310,14 +323,15 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return literal(self.factor(), token)
 
     def for_statement(self):
-        names = [] if self.current.value == "[" else [self.identifier()]
-        bracket, parts = self.current, []
-        if not names or self.accept(","):
-            bracket = self.current
-            if self.accept("["):
-                parts = self.bracketed_names()
-            else:
-                names.append(self.identifier())
+        names, start = [], self.current
+        parts, structure = self.pattern()
+        if not parts:
+            names.append(self.identifier())
+            if self.accept(","):
+                start = self.current
+                parts, structure = self.pattern()
+                if not parts:
+                    names.append(self.identifier())
         seen = set()
         for name in [*names, *(name for name in parts if name.value != "_")]:
             if name.value in seen:
@@ -331,8 +345,8 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         if parts:
             # The body starts by taking apart the element, as let [a, b] does.
             variables.append(ELEMENT)
-            element = self.mark(Variable(ELEMENT), bracket)
-            body.insert(0, self.mark(Unpack(element, self.declared_targets(parts)), bracket))
+            element = self.mark(Variable(ELEMENT), start)
+            body.insert(0, self.mark(Unpack(element, self.declared_targets(parts), structure=structure), start))
         node = For(variables[0], iterable, body, variables[1] if len(variables) == 2 else None)
         node.name_tokens = names
         return node

@@ -302,6 +302,15 @@ print(m.Outra(1).ver())
         self.assertEqual(len(self.rename(path, source, 2, 12)[path]), 4)
         self.assertEqual(len(self.rename(path, source, 1, 8)[path]), 5)
 
+    def test_structures_apart(self):
+        source = ("struct Q { n: int }\nstruct P[T] { x: T, q: Q; fn eu(p) -> P[T] { return p } }\nlet P(a, b) = P(Q(1), Q(2))\n"
+                  "for i, P(_, c) in [P(1, Q(3))] { print(c.n) }\nprint(b.n)\n")
+        path = Path(tempfile.gettempdir()).resolve() / "vazio-mini" / "main.mini"
+        self.assertEqual(self.complete(path, source + "b."), ["n"])
+        self.assertEqual(len(self.rename(path, source, 1, 12)[path]), 3)
+        self.assertEqual(len(self.rename(path, source, 2, 8)[path]), 6)
+        self.assertEqual(len(self.rename(path, source, 3, 10)[path]), 2)
+
     def test_uncertain_field_is_not_renamed(self):
         source = "struct P { x: int }\nlet p = nada(1)\nprint(p.x)\n"
         with self.assertRaisesRegex(ValueError, "não pode ser renomeado com segurança"):

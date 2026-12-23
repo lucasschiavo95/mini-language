@@ -225,6 +225,24 @@ print(Tarefa("comprar café"))
 print(Tarefa("enviar relatório", etiquetas: ["trabalho"]))
 ```
 
+O nome da estrutura à esquerda de `=` faz o inverso: cria uma variável para cada campo, na ordem da declaração.
+`_` ignora um campo. Funciona com `let`, com `const` e no `for`.
+
+```mini
+struct Nota { aluno: string, valor: int, extra: bool = false }
+let notas = [Nota("Ana", 9), Nota("Bia", 7, true)]
+
+let Nota(aluno, valor, _) = notas[0]
+print($"{aluno} tirou {valor}")
+
+for i, Nota(nome, _, extra) in notas {
+    print($"{i}: {nome} {extra}")
+}
+```
+
+As variáveis são novas: mudar `valor` não altera o campo. É preciso um nome ou `_` para cada campo, e a estrutura de um
+módulo leva o nome dele, como em `let geometria.Ponto(x, y) = ponto`. Para ler as variantes de um enum, use `match`.
+
 ### Métodos
 
 Uma função declarada dentro da estrutura é um método, chamado com um ponto depois do valor. O primeiro

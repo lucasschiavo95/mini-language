@@ -5,7 +5,7 @@ from mini_runtime.frontend.ast_nodes import Call, CallValue, Lambda, ListLiteral
 from mini_runtime.frontend.block_values import LABELS
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import check_cases
-from mini_runtime.frontend.lowering import ITEM, binding, subject, update
+from mini_runtime.frontend.lowering import ITEM, binding, structure_problem, subject, update
 from mini_runtime.runtime.collections_ops import NOT_A_LIST, wrong_size
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, merge_types, split_type
@@ -69,6 +69,9 @@ class StatementChecks:
         self.require(node.value, actual, scope.types[node.name])
 
     def check_Unpack(self, node, scope, result_type):
+        if node.structure:
+            self.check_fields(node, scope, result_type)
+            return
         kind = self.contextual(node.value, scope, node.type_name)
         if node.type_name:
             self.validate_type(node, node.type_name, self.type_vars)
@@ -81,6 +84,18 @@ class StatementChecks:
             self.error(node.value, wrong_size(len(node.targets), len(node.value.items)))
         with scope.holding(ITEM, args[0]):
             self.statements(node.targets, scope, result_type)
+
+    def check_fields(self, node, scope, result_type):
+        """Check let Point(x, y) = point."""
+        if problem := structure_problem(node, self.structs):
+            hint = "" if node.structure in self.structs else self.suggestion(node, node.structure, self.structs)
+            self.error(node, f"{node.structure} não é uma estrutura{hint}" if hint else problem)
+        kind = self.expression(node.value, scope)
+        if self.declared_type(kind) != node.structure:
+            self.error(node.value, f"esperado {node.structure}, recebido {kind}")
+        for target, field in zip(node.targets, self.fields_of(kind).values()):
+            with scope.holding(ITEM, field):
+                self.statements([target], scope, result_type)
 
     def check_SetIndex(self, node, scope, result_type):
         container = self.expression(node.target.value, scope)
