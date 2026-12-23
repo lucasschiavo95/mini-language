@@ -1,4 +1,4 @@
-# Especificação do Mini 2.13
+# Especificação do Mini 2.14
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -23,6 +23,12 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   avaliado nessa hora. `_` ignora o elemento.
 - `round`, `floor` e `ceil` exigem `float` e retornam `int`. `round` escolhe o par
   mais próximo no meio exato. `round(valor, casas)` retorna `float`.
+- `pow` exige dois `int` ou dois `float`. Com `int`, o expoente não pode ser negativo e `pow(0, 0)` é `1`.
+- `random_int(a, b)` inclui `a` e `b`, com a mesma chance para cada valor. `shuffle` cria uma lista. Depois de
+  `random_seed(n)`, os sorteios seguem o gerador SplitMix64 a partir de `n`, iguais na VM e em C.
+- As funções `regex_...` procuram da esquerda para a direita e, em cada posição, preferem a primeira alternativa
+  e a repetição maior, ou a menor quando seguida de `?`. As ocorrências não se sobrepõem; depois de uma vazia,
+  a busca segue no próximo caractere. O trabalho da busca conta no limite de instruções.
 - `match` avalia o valor uma vez e executa um único caso. Os casos devem ser do
   mesmo tipo do valor, sem repetição, e cobrir todas as possibilidades; `else`
   só pode ser o último. Sem isso, o programa é recusado antes de rodar.

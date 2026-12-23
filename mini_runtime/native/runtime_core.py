@@ -225,5 +225,18 @@ static double mod_f(double a, double b) {
     return (rest < 0) != (b < 0) ? rest + b : rest;
 }
 static double checked_f(double value) { if (!isfinite(value)) fail("non-finite float"); return value; }
+static int64_t power_i(int64_t base, int64_t exponent) {
+    int64_t result = 1;
+    if (exponent < 0) fail("negative exponent");
+    if (base == 0 || base == 1) return exponent ? base : 1;
+    if (base == -1) return exponent % 2 ? -1 : 1;
+    /* Any other base overflows after at most 64 steps. */
+    while (exponent--) result = mul_i(result, base);
+    return result;
+}
+static double power_f(double base, double exponent) {
+    if ((base == 0 && exponent < 0) || (base < 0 && exponent != floor(exponent))) fail("power without a result");
+    return checked_f(pow(base, exponent));
+}
 static double divide(double a, double b) { if (b == 0) fail("division by zero"); return checked_f(a / b); }
 """

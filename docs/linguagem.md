@@ -451,7 +451,30 @@ escolhe o par: `round(2.5)` é `2` e `round(3.5)` é `4`.
 `len`, `keys`, `upper`, `lower`, `trim`, `sqrt`, `abs`, `min` e `max` oferecem
 operações básicas. `json_parse` retorna `Result`, enquanto `json_get`,
 `json_as_string` e `json_as_int` retornam `Option`.
+`pow(base, expoente)` calcula potências de dois `int` ou de dois `float`. Com `int`, o expoente
+começa em 0, e um resultado fora de 64 bits gera erro.
 Veja [automação](automacao.md) para arquivos, processos e integração C.
+
+## Sorteios
+
+| Função | Resultado |
+| --- | --- |
+| `random_int(minimo, maximo)` | `int` entre os dois valores, que também podem sair |
+| `random_float()` | `float` a partir de 0.0 e menor que 1.0 |
+| `random_item(lista)` | Um elemento da lista; uma lista vazia gera erro |
+| `shuffle(lista)` | Nova lista com os mesmos elementos em outra ordem |
+| `random_seed(numero)` | Faz os próximos sorteios se repetirem para o mesmo número |
+
+```mini
+let dado = random_int(1, 6)
+print(dado >= 1 and dado <= 6)
+random_seed(7)
+let primeiro = random_int(1, 100)
+random_seed(7)
+print(primeiro == random_int(1, 100))
+```
+
+Não use esses valores em senhas ou chaves: quem conhece alguns deles pode descobrir os próximos.
 
 ## Texto para automação
 
@@ -469,6 +492,41 @@ if is_ok(partes) {
 ```
 
 Essas funções também são suportadas pelo backend C.
+
+## Expressões regulares
+
+| Função | Resultado |
+| --- | --- |
+| `regex_test(texto, expressao)` | Se a expressão ocorre em alguma parte do texto |
+| `regex_find(texto, expressao)` | `Option[list[string]]` com a primeira ocorrência e o texto de cada grupo |
+| `regex_find_all(texto, expressao)` | Lista com o texto de todas as ocorrências |
+| `regex_replace(texto, expressao, novo)` | Texto com as ocorrências trocadas; `$1` é o primeiro grupo, `$0` a ocorrência e `$$` um `$` |
+
+Em uma string, cada barra invertida é escrita duas vezes: `"\\d"` é a expressão `\d`.
+
+```mini
+let contato = "Ana: (21) 99999-1234"
+print(regex_test(contato, "^\\w+:"))
+match regex_find(contato, "\\((\\d+)\\) ([\\d-]+)") {
+    Some(partes) { print($"DDD {partes[1]}, número {partes[2]}") }
+    Nothing { print("sem telefone") }
+}
+print(regex_replace("2026-12-23", "(\\d+)-(\\d+)-(\\d+)", "$3/$2/$1"))
+```
+
+| Expressão | Significado |
+| --- | --- |
+| `.` | Qualquer caractere, menos a quebra de linha |
+| `[abc]`, `[a-z]`, `[^0-9]` | Um dos caracteres, um intervalo ou qualquer outro |
+| `\d`, `\w`, `\s` | Algarismo de 0 a 9; letra, número ou `_`; espaço. `\D`, `\W` e `\S` são o contrário |
+| `*`, `+`, `?`, `{2}`, `{2,5}`, `{2,}` | Repetições; com `?` depois, a menor possível |
+| `^`, `$`, `\b`, `\B` | Começo e fim do texto; limite de palavra e o contrário |
+| `(...)`, `(?:...)`, `a\|b` | Grupo guardado, grupo sem guardar e alternativas |
+| `\.` | O próprio caractere, no caso de símbolos como `.` e `(` |
+
+O tempo da busca cresce com o texto e com a expressão, sem os casos que travam outros motores, e conta no
+limite de instruções. Por isso não há referências a grupos (`\1`) nem `(?=...)`. Uma expressão inválida
+escrita no código é apontada antes de o programa rodar. Essas funções exigem a VM.
 
 ## Result e propagação
 
@@ -496,5 +554,6 @@ como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
 A exceção são as que chegaram depois da versão 2.9: `as_float`, `ceil`, `fail`, `filter`,
-`find`, `floor`, `insert`, `map`, `max`, `min`, `reduce`, `remove`, `replace`, `reverse`, `round`,
-`slice`, `sort`, `sort_by` e `values`. Se o programa declarar uma delas, vale a dele.
+`find`, `floor`, `insert`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
+`random_seed`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `replace`,
+`reverse`, `round`, `shuffle`, `slice`, `sort`, `sort_by` e `values`. Se o programa declarar uma delas, vale a dele.

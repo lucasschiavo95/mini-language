@@ -17,7 +17,7 @@ def unescape(token, text, multiline):
     try:
         return json.loads(f'"{text}"', strict=not multiline)
     except ValueError:
-        raise SourceError("escape inválido", invalid_escape(token)) from None
+        raise SourceError("escape inválido; para uma barra invertida, escreva \\\\", invalid_escape(token)) from None
 
 
 def invalid_escape(token):
