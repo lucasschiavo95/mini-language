@@ -1,0 +1,28 @@
+# Formatos em $"..." e textos de várias linhas.
+struct Item {
+    nome: string
+    quantidade: int
+    preco: float
+}
+
+fn linha(item: Item) -> string {
+    let total = as_float(item.quantidade) * item.preco
+    return $"{item.nome:10}{item.quantidade:4}{item.preco:9.2}{total:10.2}"
+}
+
+let itens = [Item("Café", 2, 18.9), Item("Açúcar", 10, 4.5), Item("Pão", 1, 0.75)]
+let total = 0.0
+
+print($"{"Produto":10}{"Qtd":>4}{"Preço":>9}{"Total":>10}")
+for item in itens {
+    print(linha(item))
+    total += as_float(item.quantidade) * item.preco
+}
+
+let pedido = 42
+print($"""
+
+    Pedido {pedido:06}
+      Total: R$ {replace($"{total:.2}", ".", ",")}
+    Obrigado e "volte sempre"!
+    """)

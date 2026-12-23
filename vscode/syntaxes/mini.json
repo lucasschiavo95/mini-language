@@ -2,6 +2,13 @@
   "scopeName": "source.mini",
   "patterns": [
     { "name": "comment.line.number-sign.mini", "match": "#.*$" },
+    { "name": "string.interpolated.multiline.mini", "begin": "\\$\"\"\"", "end": "\"\"\"",
+      "patterns": [
+        { "name": "constant.character.escape.mini", "match": "\\\\.|\\{\\{|\\}\\}" },
+        { "name": "meta.embedded.mini", "begin": "\\{", "end": "\\}", "patterns": [{ "include": "$self" }] }
+      ] },
+    { "name": "string.quoted.multiline.mini", "begin": "\"\"\"", "end": "\"\"\"",
+      "patterns": [{ "name": "constant.character.escape.mini", "match": "\\\\." }] },
     { "name": "string.interpolated.mini", "begin": "\\$\"", "end": "\"",
       "patterns": [
         { "name": "constant.character.escape.mini", "match": "\\\\.|\\{\\{|\\}\\}" },

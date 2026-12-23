@@ -30,6 +30,10 @@ CASES = {
                   "fn i() -> int { c[0] += 1; return 1 }; fn up(q: P) { if q.x > 5 { return }; q.x += 5 }; "
                   'up(p); up(p); p.ys[i()] *= -3; print(p); print(c); let d = {"a": 1.5}; d["a"] /= 2.0; print(d); '
                   'p.ys = []; print(len(p.ys)); let s = "a"; s += "b"; print(s)',
+    "formats": 'let n = -3; let s = "ação"; let x = 1234.565; print($"{x:.2}|{x:12.1}|{x:<9.0}|{0.0 - x:012.3}|{n:4}|{n:04}|{n:<4}|{n:^5}|"); '
+               'print($"{s:6}|{s:>6}|{s:^7}|{s:2}|{n < 0:^6}|{-0.001:.2}|{1.0e300:.0}|{0.5:.0}|{x:1}")',
+    "multiline": 'fn f(a: string) -> string { return $"""\n      <{a:>3}>\n\n        "{{}}"\t\\u00e9 \\"""\n      """ }\nprint(f("x")); print("""\n """); '
+                 'print(len("""\n a\n b\n """))',
     "interpolation": 'let n = -3; let s = "é"; print($"{n} {s} {2.0} {n < 0} {{}}"); print($"{n}"); print($"")',
     "membership": 'print("é" in "café"); print([1] in [[2], [1]]); print("b" not in {"a": 1}); print(1 in []); '
                   'print("a" < "b"); print("é" > "z"); print(-1 in [1, -1]); print(1 in freeze({1: "a"}))',

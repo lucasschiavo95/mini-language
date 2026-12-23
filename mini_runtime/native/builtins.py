@@ -4,6 +4,7 @@ Each entry receives the result type, the argument types and the C names of the
 arguments.
 """
 from mini_runtime.native.types import box, c_string, member_field, unbox
+from mini_runtime.semantics.builtin_catalog import FORMAT
 from mini_runtime.semantics.typesystem import split_type
 
 VARIANT_TAGS = {"Nothing": 0, "Some": 1, "Ok": 2, "Err": 3}
@@ -29,6 +30,13 @@ def to_string(kind, types, args):
     value = args[0]
     return ok("string", {"int": f"integer_text({value})", "float": f"float_text({value})",
                          "bool": f'({value} ? "true" : "false")', "string": value}[types[0]])
+
+
+def format_text(kind, types, args):
+    value, align, width, places = args
+    text = {"int": f"integer_text({value})", "string": value, "bool": f'({value} ? "true" : "false")',
+            "float": f"places_text({value}, {places})"}[types[0]]
+    return f"format_text({text}, {align}, {width}, {'true' if types[0] in ('int', 'float') else 'false'})"
 
 
 def to_int(kind, types, args):
@@ -108,6 +116,7 @@ BUILTIN_CALLS = {
     "unwrap_err": lambda kind, types, args: unbox(kind, f"variant_value({args[0]}, 3)"),
     "value_or": value_or,
     "to_string": to_string,
+    FORMAT: format_text,
     "to_int": to_int,
     "to_float": to_float,
     "get": get,

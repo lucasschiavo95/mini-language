@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.10 specification."""
+"""Executable examples for the Mini 2.11 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.10"
+SPEC_VERSION = "2.11"
 CASES = [
     ("let xs = [\n  1,\n  2,\n]\nprint(max(\n  xs[0]\n  + 5,\n  xs[1],\n))", ["6"], None),
     ("let d = {\n  1: 2,\nprint(d)", None, "'{' foi aberto na linha 1"),
@@ -28,6 +28,10 @@ CASES = [
     ('struct P { x: int }; let p = P(1); let q = p; q.x += 2; print(p.x)', ["3"], None),
     ('let n = 2; print($"{n} {{}}")', ["2 {}"], None),
     ('print($"{[1]}")', None, "recebido list"),
+    ('print($"{2.5:.2}|{-7:05}|{"a":3}|{1:3}|{"é":^3}")', ["2.50|-0007|a  |  1| é "], None),
+    ('print($"{1:.2}")', None, "casas decimais exigem float"),
+    ('let t = """\n    a\n\n      "b"\n    """\nprint(t)', ["a", "", '  "b"'], None),
+    ('let t = """\n  a\n b\n  """', None, "mesma indentação"),
     ('print("b" in {"a": 1}); print("a" < "b")', ["false", "true"], None),
     ("fn f() { return }; f(); print(f())", None, "não retorna valor"),
     ("enum E { A(n: int); B }; let e = E.A(2); match e { A(n) { print(n) } B { print(0) } }", ["2"], None),

@@ -44,6 +44,13 @@ class ReplTests(unittest.TestCase):
             interact(typed=True)
         self.assertEqual(output.getvalue().splitlines()[1:], ["2", "(1"])
 
+    def test_entry_continues_while_a_text_is_open(self):
+        output = io.StringIO()
+        lines = ['let a = """', "  x (", '  """', "a", 'print($"""', "  {1:3}", '  """)', ":quit"]
+        with patch("builtins.input", side_effect=lines), contextlib.redirect_stdout(output):
+            interact(typed=True)
+        self.assertEqual(output.getvalue().splitlines()[1:], ["x (", "  1"])
+
     def test_expressions_show_their_value(self):
         output = io.StringIO()
         lines = ["let xs = [1]", "xs", "append(xs, 2)", "len(xs) + 40", '"a" + "b"',

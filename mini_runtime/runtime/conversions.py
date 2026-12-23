@@ -3,9 +3,10 @@ import math
 import re
 
 from mini_runtime.runtime.numeric import check_number
-from mini_runtime.semantics.type_algebra import Variant
+from mini_runtime.semantics.type_algebra import PRIMITIVE_NAMES, Variant
 
 INTEGER = re.compile(r"[+-]?[0-9]+")
+MAX_WIDTH, MAX_PLACES = 1000, 15  # The largest format of a value in a $"..." string.
 NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
 
@@ -39,6 +40,34 @@ def to_float(value):
     if not math.isfinite(result):
         raise ValueError("número não finito")
     return result
+
+
+def format_problem(kind, align, places):
+    """Explain why a type does not take a format, or return None."""
+    if places is not None and kind != "float":
+        return f"casas decimais exigem float, recebido {kind}" + ("; use as_float(valor)" if kind == "int" else "")
+    if align == "0" and kind not in ("int", "float"):
+        return f"zeros à esquerda exigem int ou float, recebido {kind}"
+    return None
+
+
+def format_value(value, align, width, places):
+    """Return the text of a value of a $"..." string with a format. Without places, places is -1."""
+    if type(value) not in (int, float, bool, str) or align not in ("", "<", ">", "^", "0") or not (
+            type(width) is type(places) is int and 0 <= width <= MAX_WIDTH and -1 <= places <= MAX_PLACES):
+        raise ValueError("formato inválido")
+    problem = format_problem(PRIMITIVE_NAMES[type(value)], align, None if places == -1 else places)
+    if problem:
+        raise ValueError(problem)
+    text = to_string(value) if places == -1 else f"{value:.{places}f}"
+    if places != -1 and not text.strip("-0."):
+        text = text.removeprefix("-")  # A value that rounds to zero has no sign.
+    if align == "0":
+        sign = "-" if text.startswith("-") else ""
+        return sign + text.removeprefix("-").rjust(width - len(sign), "0")
+    missing = max(0, width - len(text))
+    before = {"<": 0, ">": missing, "^": missing // 2}.get(align, missing if type(value) in (int, float) else 0)
+    return " " * before + text + " " * (missing - before)
 
 
 CONVERSIONS = {"to_string": to_string, "to_int": to_int, "to_float": to_float}

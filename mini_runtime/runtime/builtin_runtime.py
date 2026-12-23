@@ -4,14 +4,14 @@ import math
 from pathlib import Path
 from urllib.parse import urlparse
 
-from mini_runtime.runtime.conversions import convert
+from mini_runtime.runtime.conversions import convert, format_value
 from mini_runtime.runtime.errors import ProgramFailure
 from mini_runtime.runtime.frozen import Frozen, freeze, thaw
 from mini_runtime.runtime.io_runtime import fetch, read_text_limited, write_text_scoped
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.runtime.policy.capabilities import check_builtin
 from mini_runtime.runtime.stdlib import call as call_script
-from mini_runtime.semantics.builtin_catalog import AUTOMATION, SCRIPT_NAMES, check_arity
+from mini_runtime.semantics.builtin_catalog import AUTOMATION, FORMAT, SCRIPT_NAMES, check_arity
 from mini_runtime.semantics.type_algebra import JsonValue, Variant
 
 HANDLERS = {}
@@ -99,6 +99,11 @@ def thaw_value(name, args, context):
 @handler("to_int", "to_float", "to_string")
 def conversion(name, args, context):
     return convert(name, args[0], (context or {}).get("_budget"))
+
+
+@handler(FORMAT)
+def format_text(name, args, context):
+    return format_value(*args)
 
 
 @handler("parse_int", "parse_float")

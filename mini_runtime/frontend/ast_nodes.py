@@ -116,6 +116,15 @@ class Interpolation:
 
 
 @dataclass
+class Formatted:
+    """A value of a $"..." string with a format: the alignment (<, >, ^, 0 or none), the width and the decimal places."""
+    value: object
+    align: str
+    width: int
+    places: int | None
+
+
+@dataclass
 class SetField:
     target: Member
     value: object

@@ -21,6 +21,8 @@ AUTOMATION_SIGNATURES = {
     "run_process": (["list[string]"], "Result[string, string]"),
 }
 
+# It gives the text of a value with a format. No program can write its name.
+FORMAT = "(format)"
 # Built-ins with a type rule or a runtime check of their own.
 CORE_ARITIES = {
     **dict.fromkeys(("len", "sqrt", "abs", "Some", "Ok", "Err", "is_some", "is_ok",
@@ -29,6 +31,7 @@ CORE_ARITIES = {
                      "assert", "json_parse", "json_stringify", "json_as_string",
                      "json_as_int", "http_get", "to_int", "to_float", "to_string", "freeze", "thaw", "fail"), 1),
     "Nothing": 0,
+    FORMAT: 4,
     **dict.fromkeys(("value_or", "write_text", "get", "json_get", "min", "max"), 2),
 }
 
@@ -37,7 +40,7 @@ TASK_ACTIONS = {"join_task", "cancel_task"}
 TASK_STARTERS = {"spawn", "parallel_map"}
 # How many arguments the built-ins that call a function receive. The function is the last one.
 FUNCTIONAL = {"map": 2, "filter": 2, "sort_by": 2, "reduce": 3}
-BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS, *FUNCTIONAL}
+BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS, *FUNCTIONAL} - {FORMAT}
 # Added after programs could already use these names. A declaration in the program replaces them.
 REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replace",
                         "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float", *FUNCTIONAL}

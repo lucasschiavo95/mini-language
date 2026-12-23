@@ -41,6 +41,10 @@ def excerpt(line, start):
     return before + text + after, start - first + len(before)
 
 
+def first_line(text):
+    return text.partition("\n")[0].rstrip("\r")
+
+
 def render(error, source=None):
     token = getattr(error, "token", None)
     text = source_text(token, source)
@@ -51,7 +55,7 @@ def render(error, source=None):
         return str(error)
     line = lines[token.line - 1].rstrip("\r")
     line, start = excerpt(line, max(0, token.col - 1))
-    width = max(1, sum(width_of(c) for c in line[start:start + len(token.value)]))
+    width = max(1, sum(width_of(c) for c in line[start:start + len(first_line(token.value))]))
     padding = "".join("\t" if c == "\t" else " " * width_of(c) for c in line[:start])
     return f"{error}\n  {line}\n  {padding}{'^' * width}"
 
@@ -77,7 +81,7 @@ def lsp_range(source, token):
     lines = source.split("\n")
     line = max(0, token.line - 1)
     prefix = lines[line][:max(0, token.col - 1)] if line < len(lines) else ""
-    text = "" if token.kind in ("EOF", "NEWLINE") else token.value
+    text = "" if token.kind in ("EOF", "NEWLINE") else first_line(token.value)
     start = units(prefix)
     return {"start": {"line": line, "character": start},
             "end": {"line": line, "character": start + max(1, units(text))}}
