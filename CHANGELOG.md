@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.24.0
 
 - `struct` e `enum` podem ser genéricos, como em `struct Pilha[T] { itens: list[T] = [] }`, usado como `Pilha[int]`.
 - O erro de um tipo incompleto mostra como escrevê-lo, como em `let xs: list[int]`.
