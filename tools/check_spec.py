@@ -1,12 +1,15 @@
-"""Executable examples for the Mini 2.8 specification."""
+"""Executable examples for the Mini 2.9 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.8"
+SPEC_VERSION = "2.9"
 CASES = [
+    ("let xs = [\n  1,\n  2,\n]\nprint(max(\n  xs[0]\n  + 5,\n  xs[1],\n))", ["6"], None),
+    ("let d = {\n  1: 2,\nprint(d)", None, "'{' foi aberto na linha 1"),
+    ("let x = 1\n+ 1", None, "esperado valor"),
     ("fn f(x: int) -> int { return x }; let g: fn(int) -> int = f; print(g(1)); print(map([1, 2], fn(x) => x + g(1)))",
      ["1", "[2, 3]"], None),
     ("fn f(n: int) -> fn(int) -> int { return fn(x) => x + n }; print(f(1)(2))", ["3"], None),

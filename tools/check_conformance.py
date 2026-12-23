@@ -93,6 +93,8 @@ CASES = {
                        'let t: dict[string, fn(int, int) -> int] = {"+": fn(a, b) => a + b, "max": max}; for k, f in t { print(f(3, 4)) }; '
                        'let all: list[fn() -> int] = []; for i in range(3) { append(all, fn() => i * i) }; print(map(all, fn(f) => f())); '
                        'let n = 0; let c = fn(x: int) { n += x }; c(2); c(3); print(n); let o: Option[fn(int) -> int] = Some(d); print(unwrap(o)(1))',
+    "line_breaks": 'struct P {\n x: int\n f: fn(\n int,\n ) -> int\n}\nlet ps = [\n P(\n 1,\n fn(n) {\n let m = n\n return m\n },\n ),\n]\n'
+                   'print(\n ps[\n 0\n ]\n .f(\n 2,\n )\n + 1,\n)\nlet d = {\n "a": 1,\n "b": 2,\n}\nprint(d)\n',
     "functional": 'let xs = [5, 3, 8, 1]; print(filter(xs, fn(x) => x > 2)); print(sort_by(xs, fn(x) => -x)); '
                   'print(sort_by(["bb", "a", "ab"], fn(s) => len(s))); print(sort_by(["b", "é", "a"], fn(s) => s)); '
                   'print(sort_by([1, 2, 3], fn(x) => 1.0 / as_float(x))); print(reduce(xs, "", fn(s, x) => $"{s}{x}")); '

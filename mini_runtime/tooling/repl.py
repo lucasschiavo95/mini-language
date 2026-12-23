@@ -85,7 +85,7 @@ def read_entry():
     """Read a line and its continuation while a bracket is open."""
     source = input("Mini> ")
     while not source.strip().startswith(":"):
-        values = [token.value for token in tokenize(source)]
+        values = [token.value for token in tokenize(source) if token.kind == "OP"]
         if sum(value in ("{", "(", "[") for value in values) <= sum(value in ("}", ")", "]") for value in values):
             break
         source += "\n" + input("... ")

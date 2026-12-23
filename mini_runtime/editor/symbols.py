@@ -47,7 +47,8 @@ class Scope:
 
 class Symbols:
     def __init__(self, source):
-        self.tokens = tokenize(source)
+        # Without line breaks, which may come between the names and symbols of an expression.
+        self.tokens = [token for token in tokenize(source) if token.kind != "NEWLINE"]
         self.indices = {key(t): i for i, t in enumerate(self.tokens)}
         self.root = Scope()
         self.all = []
@@ -302,10 +303,7 @@ class Symbols:
     def visit_Try(self, node, scope):
         self.block(node.body, scope)
         if node.name:
-            i = self.indices[key(node.handler.start)] - 1
-            while self.tokens[i].kind == "NEWLINE":
-                i -= 1
-            self.block(node.handler, scope, self.tokens[i])
+            self.block(node.handler, scope, self.tokens[self.indices[key(node.handler.start)] - 1])
         if node.final:
             self.block(node.final, scope)
 

@@ -37,6 +37,13 @@ class ReplTests(unittest.TestCase):
             interact(typed=True)
         self.assertEqual(output.getvalue().splitlines()[1:], ["11", "3", "15", "[11]", "fn", "9"])
 
+    def test_entry_continues_while_a_bracket_is_open(self):
+        output = io.StringIO()
+        lines = ["let xs = [", "1,", "2,", "]", "max(", "xs[0], xs[1]", ")", 'print($"({xs[0]}")', ":quit"]
+        with patch("builtins.input", side_effect=lines), contextlib.redirect_stdout(output):
+            interact(typed=True)
+        self.assertEqual(output.getvalue().splitlines()[1:], ["2", "(1"])
+
     def test_expressions_show_their_value(self):
         output = io.StringIO()
         lines = ["let xs = [1]", "xs", "append(xs, 2)", "len(xs) + 40", '"a" + "b"',
