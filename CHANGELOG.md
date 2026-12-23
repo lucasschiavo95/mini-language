@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.19.0
 
 - Os valores em `$"..."` aceitam um formato, como `{preco:.2}` para duas casas decimais, `{nome:10}` e
   `{valor:>8}` para largura e alinhamento e `{n:05}` para completar com zeros.
