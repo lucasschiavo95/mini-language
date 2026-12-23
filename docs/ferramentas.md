@@ -68,6 +68,8 @@ O fluxo `.github/workflows/macos.yml` testa o macOS com as mesmas versões em
 uma única máquina, em pushes para `main` que alteram o código. A espera por
 máquinas macOS pode ser longa, por isso ele não bloqueia o merge nem a release.
 Verifique o resultado dele e corrija falhas em uma versão PATCH.
+Quando o GitHub cancela o teste por falta de máquina, `macos-retry.yml` tenta de
+novo, até seis tentativas no total. Uma falha de verdade não é repetida.
 O job Linux também constrói e testa o contêiner. O fluxo de segurança
 executa verificações agendadas. Docker é necessário para testar o
 isolamento do contêiner localmente.
