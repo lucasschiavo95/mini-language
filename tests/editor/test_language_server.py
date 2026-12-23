@@ -187,6 +187,11 @@ print(value)
                         self.check_renamed(folder, files, changes)
                         self.assertEqual(len({str(edit) for edit in edits}), len(edits))
 
+    def test_extern_function_is_found(self):
+        symbols = Symbols('extern fn soma(a: int, b: int) -> int from "x" as "y"\nprint(soma(1, 2))\n')
+        self.assertEqual([(token.line, token.col) for token in symbols.at((2, 8)).uses], [(1, 11), (2, 7)])
+        self.assertIsNone(symbols.at((1, 8)))
+
     def test_names_inside_function_values(self):
         source = ("struct P { age: int, f: fn(int) -> int }\nfn d(x: int) -> int { return x }\nfn new(n: int) -> P { return P(n, d) }\n"
                   "let g: fn(int) -> P = new\nlet base = 1\nlet ps = sort_by(map([1], g), fn(q) => q.age + base)\n"

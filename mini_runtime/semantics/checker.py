@@ -1,8 +1,8 @@
 """Static type checker."""
 from mini_runtime.frontend.ast_nodes import Call, DictLiteral, FunctionName, Lambda, ListLiteral, NodeVisitor
-from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import suggestion
+from mini_runtime.semantics.checker_calls import CallChecks
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
 from mini_runtime.semantics.checker_expressions import ExpressionChecks
 from mini_runtime.semantics.checker_functions import FunctionChecks
@@ -14,7 +14,7 @@ from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, split_ty
 VARIANT_TYPES = {"Some": 0, "Ok": 0, "Err": -1}
 
 
-class Checker(NodeVisitor, ExpressionChecks, FunctionChecks, StatementChecks, DeclarationChecks):
+class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, StatementChecks, DeclarationChecks):
     def __init__(self):
         self.functions = {}
         self.structs = {}
@@ -72,14 +72,6 @@ class Checker(NodeVisitor, ExpressionChecks, FunctionChecks, StatementChecks, De
                 self.error(node, f"{label} exige tipos iguais: {result} e {actual}")
             result = merged
         return result
-
-    def ordered(self, node, params):
-        if not node.labels:
-            return node.args
-        try:
-            return [node.args[i] for i in argument_order(params, node.labels)]
-        except ValueError as error:
-            self.error(node, str(error))
 
     def contextual(self, node, scope, expected):
         """Check functions and collection literals against an explicit annotation."""

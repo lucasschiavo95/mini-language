@@ -1,11 +1,10 @@
 """Static checks for functions used as values."""
-from mini_runtime.frontend.ast_nodes import Call, CallValue, ExpressionStatement, FunctionName, Member, Return, Variable
+from mini_runtime.frontend.ast_nodes import Call, CallValue, ExpressionStatement, FunctionName, Return
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.enums import suggestion
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import UNKNOWN
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, FUNCTIONAL, bind_type, compatible, element_type, generic, is_list, list_type, merge_types, split_type, substitute,
+    FUNCTIONAL, bind_type, compatible, element_type, generic, is_list, list_type, merge_types, split_type, substitute,
 )
 
 SORT_KEYS = ("int", "float", "string")
@@ -14,14 +13,6 @@ FUNCTIONAL_ARGUMENTS = {"reduce": "lista, valor inicial e função"}
 
 def is_function(kind):
     return bool(kind) and split_type(kind)[0] == "fn"
-
-
-def dotted(node):
-    """Return the text of an expression like value.field, or None for any other."""
-    if isinstance(node, Variable):
-        return node.name
-    owner = dotted(node.value) if isinstance(node, Member) else None
-    return owner and f"{owner}.{node.name}"
 
 
 class FunctionChecks:
@@ -132,56 +123,6 @@ class FunctionChecks:
             return actual
         self.require(value, actual, wanted)
         return wanted
-
-    def called_variable(self, node, scope):
-        """Return the type of the function in the variable that a call names, or None if it names something else.
-
-        A variable that holds no function does not hide a function with the same name.
-        """
-        name = getattr(node, "variable", None)
-        if name is None:
-            return None
-        kind = scope.lookup(name)
-        if is_function(kind):
-            if node.labels:
-                self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
-            return kind
-        if not node.calls_value and (node.name in self.functions or node.name in BUILTINS or self.constructor(node, node.name)):
-            return None
-        self.error(node, f"variável não declarada: {name}{self.recursion_hint(name)}" if kind is None else f"{name} não é uma função, é {kind}")
-
-    def recursion_hint(self, name):
-        """Explain why an anonymous function cannot call the variable that will hold it."""
-        return f"; para chamar a si mesma, declare a função com fn {name}(...)" if name == self.declaring else ""
-
-    def value_call_type(self, node, kind, scope):
-        """Check the arguments of a call by the type of the function."""
-        *params, result = split_type(kind)[1]
-        if len(node.args) != len(params):
-            self.error(node, f"a função espera {len(params)} argumento{'s' * (len(params) != 1)}, recebido {len(node.args)}")
-        for arg, expected in zip(node.args, params):
-            self.require(arg, self.contextual(arg, scope, expected), expected)
-        return result or None
-
-    def type_of_CallValue(self, node, scope):
-        result = self.call_type(node, scope)
-        if result is None:
-            self.error(node, "a função não retorna valor")
-        return result
-
-    def callee_type(self, node, scope):
-        callee = node.callee
-        if isinstance(callee, Member):
-            owner, text = self.expression(callee.value, scope), dotted(callee.value)
-            fields = self.structs.get(owner, {})
-            if text and callee.name not in fields:
-                known = callee.name in self.functions or callee.name in BUILTINS
-                hint = f"; escreva {callee.name}({text}, ...)" if known else suggestion(callee.name, fields)
-                self.error(node, f"função não definida: {text}.{callee.name}{hint}")
-        kind = self.expression(callee, scope)
-        if not is_function(kind):
-            self.error(node, f"a chamada exige uma função, recebido {kind}")
-        return kind
 
     def functional_type(self, node, scope):
         """Return the type of a built-in that calls a function for each element of a list."""

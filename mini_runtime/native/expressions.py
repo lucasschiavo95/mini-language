@@ -8,7 +8,7 @@ from mini_runtime.frontend.lowering import joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, member_field, unbox
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
-from mini_runtime.semantics.typesystem import FUNCTIONAL, merge_types, split_type
+from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, merge_types, split_type
 
 SCALARS = ("int", "float", "bool")
 INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i", "//": "idiv_i"}
@@ -120,9 +120,7 @@ class NativeExpressions:
     def expr_Index(self, node, kind, scope, symbols):
         value = self.expr(node.value, scope, symbols)
         index = self.expr(node.index, scope, symbols)
-        base, types = split_type(self.kind(node.value, scope))
-        if base == "Frozen":
-            base, types = split_type(types[0])
+        base, types = collection(self.kind(node.value, scope))
         if base == "string":
             return self.temp(kind, f"text_at({value}, {index})")
         if base == "dict":
@@ -207,9 +205,7 @@ class NativeExpressions:
         return result
 
     def membership(self, item_kind, container_kind, item, container):
-        base, types = split_type(container_kind)
-        if base == "Frozen":
-            base, types = split_type(types[0])
+        base, types = collection(container_kind)
         if base == "string":
             return self.temp("bool", f"(strstr({container}, {item}) != NULL)")
         if types[0] == "?":
@@ -220,7 +216,7 @@ class NativeExpressions:
 
     def position(self, kind, item_kind, container, item):
         """Emit a search in a list and return the C name of the position of the element, or -1."""
-        common = merge_types(item_kind, kind) if split_type(item_kind)[0] != "Frozen" else kind
+        common = merge_types(item_kind, kind)
         found, index = self.temp("int", "-1"), self.unique("idx")
         with self.braces(f"for (size_t {index} = 0; {found} < 0 && {index} < {container}->len; ++{index}) {{"):
             element = self.temp(kind, unbox(kind, f"{container}->items[{index}]"))

@@ -4,7 +4,7 @@ from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import check_cases
 from mini_runtime.frontend.lowering import binding, subject, update
 from mini_runtime.semantics.checker_scope import Scope
-from mini_runtime.semantics.typesystem import ENDING_BUILTINS, frozen_element, split_type
+from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, split_type
 
 # The result type of a function that only runs its statements. Outside functions it is None.
 NO_VALUE = ""
@@ -135,28 +135,20 @@ class StatementChecks:
         self.loop(node, inner, result_type)
 
     def item_type(self, node, iterable):
-        base, args = split_type(iterable)
-        frozen = base == "Frozen"
-        if frozen:
-            base, args = split_type(args[0])
+        base, args = collection(iterable)
         if iterable == "string":
             return "string"
         if base not in ("list", "dict"):
             self.error(node, "for exige lista, dicionário ou string")
         if args[0] == "?":
             self.error(node, "declare o tipo da coleção antes de iterar")
-        return frozen_element(args[0]) if frozen else args[0]
+        return args[0]
 
     def pair_types(self, node, iterable):
         """Return the types of the two names of a loop."""
         item = self.item_type(node, iterable)
-        base, args = split_type(iterable)
-        frozen = base == "Frozen"
-        if frozen:
-            base, args = split_type(args[0])
-        if base != "dict":
-            return "int", item
-        return item, frozen_element(args[1]) if frozen else args[1]
+        base, args = collection(iterable)
+        return (item, args[1]) if base == "dict" else ("int", item)
 
     def loop(self, node, scope, result_type):
         self.loop_depth += 1

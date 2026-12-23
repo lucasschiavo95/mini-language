@@ -264,3 +264,11 @@ class Import:
 @dataclass
 class Return:
     value: object
+
+
+def dotted(node):
+    """Return the text of an expression like module.Type or value.field, or None for any other."""
+    if isinstance(node, Variable):
+        return node.name
+    owner = dotted(node.value) if isinstance(node, Member) else None
+    return owner and f"{owner}.{node.name}"

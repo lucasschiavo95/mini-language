@@ -1,0 +1,203 @@
+"""Static checks for calls of functions, constructors, built-ins and function values."""
+from mini_runtime.frontend.ast_nodes import CallValue, Function, FunctionName, Lambda, Literal, Member, dotted
+from mini_runtime.frontend.callargs import argument_order
+from mini_runtime.frontend.defaults import missing_arguments
+from mini_runtime.frontend.enums import suggestion
+from mini_runtime.semantics.builtin_signatures import builtin_type
+from mini_runtime.semantics.checker_functions import is_function
+from mini_runtime.semantics.typesystem import (
+    BUILTINS, FUNCTIONAL, bind_type, complete_bindings, element_type, generic, is_list, list_type, split_type, substitute,
+    type_variables,
+)
+
+
+class CallChecks:
+    def type_of_Call(self, node, scope):
+        result = self.call_type(node, scope)
+        if result is None:
+            self.error(node, f"{node.name} não retorna valor")
+        return result
+
+    def type_of_CallValue(self, node, scope):
+        result = self.call_type(node, scope)
+        if result is None:
+            self.error(node, "a função não retorna valor")
+        return result
+
+    def call_type(self, node, scope):
+        """Return the type of a call, or None if the function returns no value."""
+        kind = self.callee_type(node, scope) if isinstance(node, CallValue) else self.called_variable(node, scope)
+        if kind:
+            return self.value_call_type(node, kind, scope)
+        constructor = self.constructor(node, node.name)
+        builtin = node.name in BUILTINS and node.name not in self.functions and not constructor
+        if node.labels and builtin:
+            self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
+        if node.name == "spawn":
+            return self.spawn_type(node, scope)
+        if node.name == "parallel_map":
+            return self.parallel_map_type(node, scope)
+        if constructor:
+            return self.record_type(node, scope, *constructor)
+        if builtin and node.name in FUNCTIONAL:
+            return self.functional_type(node, scope)
+        if builtin:
+            types = self.argument_types(node, scope)
+            try:
+                return builtin_type(node.name, types)
+            except ValueError as error:
+                self.error(node, str(error))
+        return self.function_type(node, scope)
+
+    def callee_type(self, node, scope):
+        callee = node.callee
+        if isinstance(callee, Member):
+            owner, text = self.expression(callee.value, scope), dotted(callee.value)
+            fields = self.structs.get(owner, {})
+            if text and callee.name not in fields:
+                known = callee.name in self.functions or callee.name in BUILTINS
+                hint = f"; escreva {callee.name}({text}, ...)" if known else suggestion(callee.name, fields)
+                self.error(node, f"função não definida: {text}.{callee.name}{hint}")
+        kind = self.expression(callee, scope)
+        if not is_function(kind):
+            self.error(node, f"a chamada exige uma função, recebido {kind}")
+        return kind
+
+    def called_variable(self, node, scope):
+        """Return the type of the function in the variable that a call names, or None if it names something else.
+
+        A variable that holds no function does not hide a function with the same name.
+        """
+        name = getattr(node, "variable", None)
+        if name is None:
+            return None
+        kind = scope.lookup(name)
+        if is_function(kind):
+            if node.labels:
+                self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
+            return kind
+        if not node.calls_value and (node.name in self.functions or node.name in BUILTINS or self.constructor(node, node.name)):
+            return None
+        self.error(node, f"variável não declarada: {name}{self.recursion_hint(name)}" if kind is None else f"{name} não é uma função, é {kind}")
+
+    def recursion_hint(self, name):
+        """Explain why an anonymous function cannot call the variable that will hold it."""
+        return f"; para chamar a si mesma, declare a função com fn {name}(...)" if name == self.declaring else ""
+
+    def value_call_type(self, node, kind, scope):
+        """Check the arguments of a call by the type of the function."""
+        *params, result = split_type(kind)[1]
+        if len(node.args) != len(params):
+            self.error(node, f"a função espera {len(params)} argumento{'s' * (len(params) != 1)}, recebido {len(node.args)}")
+        for arg, expected in zip(node.args, params):
+            self.require(arg, self.contextual(arg, scope, expected), expected)
+        return result or None
+
+    def constructor(self, node, name):
+        """Return the type and the fields that a name builds, or None if it is not a structure or variant."""
+        if name in self.structs:
+            return name, self.structs[name]
+        enum, _, variant = name.rpartition(".")
+        if enum not in self.enums:
+            return None
+        if variant not in self.enums[enum]:
+            self.error(node, f"{enum} não tem a variante {variant}{suggestion(variant, self.enums[enum])}")
+        return enum, self.enums[enum][variant]
+
+    def field_types(self, name):
+        """Return the types that a structure or any variant of an enum can hold."""
+        groups = self.enums[name].values() if name in self.enums else [self.structs.get(name, {})]
+        return [kind for fields in groups for kind in fields.values()]
+
+    def record_type(self, node, scope, kind, fields):
+        owner = (node.name.rpartition(".")[2],) if kind in self.enums else ()
+        if owner:
+            self.used(kind, owner, node.name_token)
+        for label in filter(None, node.label_tokens if node.labels else ()):
+            self.used(kind, (*owner, label.value), label)
+        if len(node.args) != len(fields):
+            self.wrong_count(node, list(fields.items()), f"{node.name} espera {len(fields)} campos")
+        for arg, expected in zip(self.ordered(node, list(fields.items())), fields.values()):
+            self.require(arg, self.contextual(arg, scope, expected), expected)
+        return kind
+
+    def function_type(self, node, scope):
+        fn = self.functions.get(node.name)
+        if fn is None:
+            if node.name in self.enums:
+                self.error(node, f"{node.name} é um enum, escreva {node.name}.{next(iter(self.enums[node.name]))}")
+            candidates = {*self.functions, *self.structs, *BUILTINS}
+            owner, _, method = node.name.rpartition(".")
+            hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else (
+                self.recursion_hint(node.name) or suggestion(node.name, candidates))
+            self.error(node, f"função não definida: {node.name}{hint}")
+        if len(node.args) != len(fn.params):
+            self.wrong_count(node, fn.params, f"quantidade incorreta de argumentos em {node.name}")
+        bindings, unknown = {}, dict.fromkeys(fn.type_params, "?")
+        # The other arguments tell the types that an anonymous function leaves out.
+        pairs = sorted(zip(self.ordered(node, fn.params), fn.params), key=lambda pair: isinstance(pair[0], (FunctionName, Lambda)))
+        for arg, (_, expected) in pairs:
+            # An annotation with undetermined type parameters says nothing about a literal.
+            known = (isinstance(arg, (FunctionName, Lambda))
+                     or all("?" not in bindings.get(name, "?") for name in type_variables(expected, fn.type_params)))
+            actual = self.contextual(arg, scope, substitute(expected, {**unknown, **bindings}) if known else None)
+            if not bind_type(actual, expected, fn.type_params, bindings):
+                self.error(arg, f"esperado {substitute(expected, bindings)}, recebido {actual}")
+        return substitute(fn.result_type, complete_bindings(fn.type_params, bindings))
+
+    def ordered(self, node, params):
+        if not node.labels:
+            return node.args
+        try:
+            return [node.args[i] for i in argument_order(params, node.labels)]
+        except ValueError as error:
+            self.error(node, str(error))
+
+    def wrong_count(self, node, params, message):
+        """Report a wrong number of arguments and the ones that are missing."""
+        unknown = next((label for label in node.labels if label and label not in dict(params)), None)
+        if unknown:
+            self.error(node, f"Argumento desconhecido: {unknown}")
+        optional = self.defaults.get(node.name, ())
+        missing = [name for name in missing_arguments(node, params) if name not in optional]
+        self.error(node, message + (f"; falta {' e '.join(missing)}" if missing else ""))
+
+    def argument_types(self, node, scope):
+        """Return the types of the arguments of a built-in."""
+        types = []
+        for arg in node.args:
+            element = element_type(types[0]) if node.name in ("append", "insert") and types and is_list(types[0]) else None
+            types.append(self.function_literal(arg, scope, element) if isinstance(arg, (FunctionName, Lambda))
+                         else self.expression(arg, scope))
+        if node.name == "find" and types:
+            self.refuse_functions(node, types[-1])
+        return types
+
+    def task_function(self, node, argument):
+        """Return the one-parameter function named by the first argument."""
+        if len(node.args) != 2 or not isinstance(node.args[0], Literal) or type(node.args[0].value) is not str:
+            self.error(node, f"{node.name} exige uma função declarada no programa e {argument}")
+        fn = self.functions.get(node.args[0].value)
+        if not isinstance(fn, Function) or len(fn.params) != 1:
+            self.error(node, f"{node.name} exige função Mini com um parâmetro")
+        if not fn.result_type:
+            self.error(node, f"{node.name} exige função que retorne um valor")
+        return fn
+
+    def task_result(self, node, fn, actual, problem):
+        bindings = {}
+        if not bind_type(actual, fn.params[0][1], fn.type_params, bindings):
+            self.error(node, problem)
+        return substitute(fn.result_type, complete_bindings(fn.type_params, bindings))
+
+    def spawn_type(self, node, scope):
+        fn = self.task_function(node, "argumento")
+        actual = self.contextual(node.args[1], scope, None if fn.type_params else fn.params[0][1])
+        return generic("Task", self.task_result(node, fn, actual, "argumento incompatível com a função"))
+
+    def parallel_map_type(self, node, scope):
+        fn = self.task_function(node, "lista")
+        sequence = self.contextual(node.args[1], scope, None if fn.type_params else list_type(fn.params[0][1]))
+        if not is_list(sequence):
+            self.error(node, "parallel_map exige lista")
+        return list_type(self.task_result(node, fn, element_type(sequence), "tipo da lista incompatível com a função"))
