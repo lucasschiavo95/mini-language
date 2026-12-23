@@ -1,0 +1,108 @@
+"""Read tokens for the parser, with the names, lists and brackets that every part of the grammar uses."""
+from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.lexer import Token
+
+# "try", "catch" and "finally" are only reserved where a statement starts,
+# "match" only where a value to match follows it and "enum" only before a name.
+KEYWORDS = frozenset((
+    "let", "const", "if", "else", "while", "print", "true", "false", "fn", "return", "and", "or", "not",
+    "import", "struct", "extern", "from", "as", "for", "in", "break", "continue",
+))
+
+
+class TokenCursor:
+    def __init__(self, tokens: list[Token]):
+        self.tokens = tokens
+        self.index = 0
+        self.depth = 0
+        self.previous = None
+        self.opening = None  # The innermost open bracket.
+        self.type_names = []  # The tokens of each type written in the source: its name, or a module and its name.
+        self.joined = False  # Whether line breaks are ignored, as inside parentheses, lists and dictionaries.
+
+    @property
+    def current(self):
+        return self.tokens[self.index]
+
+    def advance(self):
+        token = self.current
+        self.index += 1
+        self.previous = token
+        if self.joined:
+            self.skip_breaks()
+        return token
+
+    def skip_breaks(self):
+        while self.current.kind == "NEWLINE":
+            self.index += 1
+
+    def following(self):
+        """Return the token after the current one."""
+        index = self.index + 1
+        while self.joined and self.tokens[index].kind == "NEWLINE":
+            index += 1
+        return self.tokens[index]
+
+    def open(self, joined=True):
+        """Enter the bracket that was just read and return the state that close restores."""
+        outer = self.opening, self.joined
+        self.opening, self.joined = self.previous, joined
+        if joined:
+            self.skip_breaks()
+        return outer
+
+    def close(self, closing, outer):
+        if self.current.value != closing:
+            self.expected(repr(closing))
+        # A line break after the bracket counts again if it does outside it.
+        self.opening, self.joined = outer
+        self.advance()
+
+    def expected(self, what):
+        """Report what is missing and the bracket still open in another line, which may be the cause."""
+        opening, hint = self.opening, ""
+        if opening and opening.line != self.current.line and (self.joined or self.current.kind == "EOF"):
+            hint = f"; {opening.value!r} foi aberto na linha {opening.line}"
+        self.error(f"esperado {what}{hint}")
+
+    def error(self, message):
+        token = self.current
+        raise SourceError(message, token)
+
+    def mark(self, node, token):
+        node.token = token
+        return node
+
+    def accept(self, value):
+        if self.current.value == value and self.current.kind != "EOF":
+            self.advance()
+            return True
+        return False
+
+    def expect(self, value):
+        if not self.accept(value):
+            self.expected(repr(value))
+
+    def identifier(self):
+        """Read a name and return its token."""
+        if self.current.kind != "NAME" or self.current.value in KEYWORDS:
+            self.expected("identificador")
+        return self.advance()
+
+    def name(self):
+        return self.identifier().value
+
+    def items(self, closing, parse_item, required=False):
+        """Parse items separated by commas, with an optional last one, up to the closing symbol."""
+        outer = self.open()
+        result = []
+        while self.current.value != closing or required and not result:
+            result.append(parse_item())
+            if not self.accept(",") and self.current.value != closing:
+                self.expected(f"',' ou {closing!r}")
+        self.close(closing, outer)
+        return result
+
+    def separators(self):
+        while self.current.kind == "NEWLINE" or self.current.value == ";":
+            self.advance()

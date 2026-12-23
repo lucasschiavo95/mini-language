@@ -3,7 +3,7 @@ from mini_runtime.frontend.ast_nodes import Break, Call, CallValue
 from mini_runtime.frontend.lowering import branches, subject, update
 from mini_runtime.native.types import box, ctype, member_field, unbox
 from mini_runtime.semantics.checker import Scope
-from mini_runtime.semantics.typesystem import frozen_element, split_type
+from mini_runtime.semantics.typesystem import collection, split_type
 
 PRINTERS = {
     "int": 'printf("%" PRId64 "\\n", {0});',
@@ -167,11 +167,8 @@ class NativeStatements:
     def collection_loop(self, node, scope, symbols):
         iterable = self.kind(node.iterable, scope)
         source = self.expr(node.iterable, scope, symbols)
-        base, types = split_type(iterable)
-        frozen = base == "Frozen"
-        if frozen:
-            base, types = split_type(types[0])
-        kind = "string" if base == "string" else frozen_element(types[0]) if frozen else types[0]
+        base, types = collection(iterable)
+        kind = "string" if base == "string" else types[0]
         first, second = self.checker.pair_types(node, iterable) if node.value_name else (kind, None)
         copy = {"string": "text_chars", "dict": "dict_keys", "list": "list_copy"}[base]
         items = self.temp(f"list[{kind}]", f"{copy}({source})")

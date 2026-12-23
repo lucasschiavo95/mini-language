@@ -1,5 +1,9 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- O editor localiza a declaração e os usos de funções `extern`.
+
 ## 2.17.0
 
 - Listas, dicionários, chamadas, parâmetros, tipos e expressões entre parênteses podem ocupar várias

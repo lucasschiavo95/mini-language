@@ -350,12 +350,16 @@ class Compiler(NodeVisitor):
         return self.code
 
 
-def parse_source(source, source_name=None):
+def parse_source(source, source_name=None, type_names=None):
+    """Return the nodes of a program and add the tokens of the types that it mentions to a list, if given."""
     if len(source.encode("utf-8")) > MAX_SOURCE_BYTES:
         raise ValueError("Código fonte excede o limite de 2 MB")
     try:
-        nodes = Parser(tokenize(source, source_name)).parse()
+        parser = Parser(tokenize(source, source_name))
+        nodes = parser.parse()
         validate_tree(nodes)
+        if type_names is not None:
+            type_names.extend(parser.type_names)
         return nodes
     except RecursionError:
         raise ValueError("Código fonte excede a profundidade máxima") from None

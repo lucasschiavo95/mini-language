@@ -139,6 +139,15 @@ def frozen_element(name):
     return generic("Frozen", name) if split_type(name)[0] in ("list", "dict") else name
 
 
+def collection(name):
+    """Return the outer type of a collection and the types of what is read from it, still frozen if it is."""
+    base, args = split_type(name)
+    if base != "Frozen":
+        return base, args
+    base, args = split_type(args[0])
+    return base, tuple(map(frozen_element, args))
+
+
 def compatible(actual, expected):
     if actual == expected or actual == "?" or expected == "?":
         return True

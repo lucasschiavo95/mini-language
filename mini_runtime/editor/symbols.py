@@ -4,7 +4,6 @@ from dataclasses import dataclass, fields, is_dataclass
 from mini_runtime.frontend.ast_nodes import Call, CallValue, Enum, Extern, Function, Literal, Member, Struct, Variable
 from mini_runtime.frontend.closures import member_of
 from mini_runtime.frontend.compiler import parse_source
-from mini_runtime.frontend.lexer import tokenize
 from mini_runtime.semantics.type_algebra import split_type
 
 
@@ -47,9 +46,6 @@ class Scope:
 
 class Symbols:
     def __init__(self, source):
-        # Without line breaks, which may come between the names and symbols of an expression.
-        self.tokens = [token for token in tokenize(source) if token.kind != "NEWLINE"]
-        self.indices = {key(t): i for i, t in enumerate(self.tokens)}
         self.root = Scope()
         self.all = []
         self.references = {}
@@ -59,7 +55,8 @@ class Symbols:
         self.qualified = []  # Names of other modules: (module, name), the token of the name and the call, if any.
         self.doubts = []  # Tokens of fields and variants whose type is unknown here.
         self.members = {}
-        nodes = parse_source(source)
+        type_names = []
+        nodes = parse_source(source, type_names=type_names)
         self.declare(nodes)
         for node in nodes:
             if isinstance(node, Struct):
@@ -74,24 +71,18 @@ class Symbols:
             if isinstance(node, Function):
                 self.function(node, self.root)
         self.labels()
-        self.type_references()
+        self.type_references(type_names)
 
     def declare(self, nodes):
         for node in nodes:
             if isinstance(node, Struct):
-                self.define(self.after(node.token), "struct", self.root)
+                self.define(node.name_token, "struct", self.root)
             elif isinstance(node, Enum):
-                self.define(self.after(node.token), "enum", self.root).type_name = node.name
+                self.define(node.name_token, "enum", self.root).type_name = node.name
             elif isinstance(node, (Function, Extern)):
-                symbol = self.define(self.after(node.token), "function", self.root)
+                symbol = self.define(node.name_token, "function", self.root)
                 symbol.type_name = node.result_type
                 symbol.dynamic = symbol.dynamic or isinstance(node, Extern)
-
-    def find(self, start, text):
-        """Return the index of the next token with this text."""
-        while self.tokens[start].value != text and self.tokens[start].kind != "EOF":
-            start += 1
-        return start
 
     def struct_fields(self, node):
         owner = self.root.lookup(node.name)
@@ -105,22 +96,12 @@ class Symbols:
         """Define the variants of an enum and their fields."""
         members = self.members[self.root.lookup(node.name)] = {}
         scope = Scope()
-        i = self.find(self.indices[key(node.token)] + 2, "{") + 1
-        for name, parts in node.variants:
-            i = self.find(i, name)
-            members[name] = self.define(self.tokens[i], "variant", scope)
+        for (token, *field_tokens), (name, _) in zip(node.variant_tokens, node.variants):
+            members[name] = self.define(token, "variant", scope)
             members[name].type_name = node.name
-            i += 1
-            params, inner = self.parameters.setdefault(members[name], {}), Scope()
-            for field, _ in parts:
-                # A name in a type is never followed by a colon.
-                i = self.find(i, field)
-                while self.tokens[i + 1].value != ":":
-                    i = self.find(i + 1, field)
-                params[field] = self.define(self.tokens[i], "field", inner)
-                i += 1
-            if parts:
-                i = self.find(i, ")")
+            inner = Scope()
+            self.parameters.setdefault(members[name], {}).update(
+                {field.value: self.define(field, "field", inner) for field in field_tokens})
 
     def labels(self):
         for callee, call in self.named_calls:
@@ -129,38 +110,14 @@ class Symbols:
                 if token and token.value in params:
                     self.refer(params[token.value], token)
 
-    def type_references(self):
-        def visit_type(i):
-            if i >= len(self.tokens) or self.tokens[i].kind != "NAME":
-                return i
-            token = self.tokens[i]
-            if token.value == "fn" and self.tokens[i + 1].value == "(":
-                return visit_function(i + 2)
+    def type_references(self, names):
+        for token, *member in names:
+            if member:
+                self.qualified.append(((token.value, member[0].value), member[0], None))
+                continue
             symbol = self.root.lookup(token.value)
             if symbol and symbol.kind in ("struct", "enum"):
                 self.refer(symbol, token)
-            i += 1
-            if i + 1 < len(self.tokens) and self.tokens[i].value == "." and self.tokens[i + 1].kind == "NAME":
-                self.qualified.append(((token.value, self.tokens[i + 1].value), self.tokens[i + 1], None))
-                i += 2
-            if i < len(self.tokens) and self.tokens[i].value == "[":
-                i = visit_type(i + 1)
-                while i < len(self.tokens) and self.tokens[i].value == ",":
-                    i = visit_type(i + 1)
-            return i + 1 if i < len(self.tokens) and self.tokens[i].value == "]" else i
-
-        def visit_function(i):
-            """Visit the types of the parameters and of the result of a function type."""
-            i = visit_type(i)
-            while self.tokens[i].value == ",":
-                i = visit_type(i + 1)
-            i += self.tokens[i].value == ")"
-            following = [token.value for token in self.tokens[i:i + 2]]
-            return visit_type(i + 2) if following == ["-", ">"] else i
-
-        for i, token in enumerate(self.tokens[:-1]):
-            if token.value == ":" or (token.value == ">" and i and self.tokens[i - 1].value == "-"):
-                visit_type(i + 1)
 
     def type_of(self, node, scope):
         if isinstance(node, Variable):
@@ -185,9 +142,6 @@ class Symbols:
         """Return the type of the result of a function type."""
         base, args = split_type(kind or "")
         return args[-1] if base == "fn" else None
-
-    def after(self, token):
-        return self.tokens[self.indices[key(token)] + 1]
 
     def define(self, token, kind, scope):
         if token.value in scope.names:
@@ -256,7 +210,7 @@ class Symbols:
     def visit_Assign(self, node, scope):
         self.visit(node.value, scope)
         if node.declared:
-            symbol = self.define(self.after(node.token), "variable", scope)
+            symbol = self.define(node.name_token, "variable", scope)
             symbol.type_name = node.type_name or self.type_of(node.value, scope)
         else:
             self.use(node.token, scope)
@@ -271,13 +225,13 @@ class Symbols:
             self.use(node.token, scope)
             symbol = self.members[enum].get(variant)
             if symbol:
-                self.refer(symbol, self.tokens[self.indices[key(node.token)] + 2])
+                self.refer(symbol, node.part_tokens[1])
                 self.named_calls.append((symbol, node))
         elif variant and enum and enum.kind in ("variable", "parameter"):
             self.visit(member_of(node), scope)
         elif variant:
             module, name, *rest = node.name.split(".")
-            self.qualified.append(((module, name), self.tokens[self.indices[key(node.token)] + 2], None if rest else node))
+            self.qualified.append(((module, name), node.part_tokens[1], None if rest else node))
         else:
             self.use(node.token, scope)
             if node.labels:
@@ -303,7 +257,7 @@ class Symbols:
     def visit_Try(self, node, scope):
         self.block(node.body, scope)
         if node.name:
-            self.block(node.handler, scope, self.tokens[self.indices[key(node.handler.start)] - 1])
+            self.block(node.handler, scope, node.name_token)
         if node.final:
             self.block(node.final, scope)
 
@@ -322,9 +276,7 @@ class Symbols:
                     self.refer(members[option.value], option.token)
                 else:
                     self.doubts.append(option.token)
-            # The names follow the tag and a bracket, with commas between them.
-            start = self.indices[key(case.token)] + 2
-            names = [self.tokens[start + 2 * i] for i, name in enumerate(case.names) if case.tag != "enum" or name != "_"]
+            names = [token for token in case.name_tokens if case.tag != "enum" or token.value != "_"]
             self.block(case.body, scope, *names)
 
     def case_variants(self, node, scope):
@@ -346,12 +298,10 @@ class Symbols:
 
     def visit_For(self, node, scope):
         self.visit(node.iterable, scope)
-        first = self.after(node.token)
-        names = [first, self.tokens[self.indices[key(first)] + 2]] if node.value_name else [first]
-        self.block(node.body, scope, *names)
+        self.block(node.body, scope, *node.name_tokens)
 
     def visit_Function(self, node, scope):
-        self.define(self.after(node.token), "function", scope)
+        self.define(node.name_token, "function", scope)
         self.function(node, scope)
 
     def visit_Extern(self, node, scope):
@@ -363,10 +313,10 @@ class Symbols:
         self.visit(node.defaults, scope)
 
     def at(self, position):
-        for token in self.tokens:
-            if token.kind == "NAME" and token.line == position[0] and token.col <= position[1] < token.col + len(token.value):
-                return self.references.get(key(token))
-        return None
+        """Return the symbol named at a line and column, or None."""
+        line, column = position
+        return next((symbol for (start, col), symbol in self.references.items()
+                     if start == line and col <= column < col + len(symbol.name)), None)
 
     def visible(self, position):
         scope = self.root

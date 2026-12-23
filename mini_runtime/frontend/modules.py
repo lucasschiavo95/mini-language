@@ -3,7 +3,9 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from hashlib import sha256
 from pathlib import Path
 
-from mini_runtime.frontend.ast_nodes import Assign, Call, Enum, Extern, Function, FunctionName, Import, Lambda, Literal, Member, Struct, Variable
+from mini_runtime.frontend.ast_nodes import (
+    Assign, Call, Enum, Extern, Function, FunctionName, Import, Lambda, Literal, Member, Struct, Variable, dotted,
+)
 from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import SourceError
@@ -17,14 +19,6 @@ def project_root(directory):
     """Return the nearest directory with a manifest, or the directory itself."""
     directory = Path(directory).resolve()
     return next((path for path in (directory, *directory.parents) if (path / "mini.json").is_file()), directory)
-
-
-def dotted(node):
-    """Return the text of an expression like module.Type, or None for any other."""
-    if isinstance(node, Variable):
-        return node.name
-    owner = dotted(node.value) if isinstance(node, Member) else None
-    return owner and f"{owner}.{node.name}"
 
 
 def names_variable(node):

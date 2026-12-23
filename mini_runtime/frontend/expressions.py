@@ -170,11 +170,9 @@ class ExpressionParser:
         return key, self.expression()
 
     def name_or_call(self, token):
-        parts = [self.current]
-        self.name()
+        parts = [self.identifier()]
         while self.accept("."):
-            parts.append(self.current)
-            self.name()
+            parts.append(self.identifier())
         if self.accept("("):
             node = self.call(".".join(part.value for part in parts), token)
             node.name_token, node.part_tokens = parts[-1], parts
@@ -186,8 +184,8 @@ class ExpressionParser:
         return node
 
     def member(self, value, token):
-        name_token = self.current
-        node = self.mark(Member(value, self.name()), token)
+        name_token = self.identifier()
+        node = self.mark(Member(value, name_token.value), token)
         node.name_token = name_token
         return node
 
