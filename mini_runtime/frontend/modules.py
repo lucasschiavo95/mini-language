@@ -113,7 +113,7 @@ class Linker:
         self.origins = {}  # The file and the name of each declaration of a module.
         self.prefixes = set()
         self.missing = []
-        self.type_params = ()  # Those of the function being rewritten.
+        self.type_params = ()  # Those of the function or type being rewritten.
         self.methods = set()  # Internal names, which no call can use.
 
     def rewrite(self, value, names):
@@ -163,10 +163,13 @@ class Linker:
     def rewrite_Unpack(self, node, names):
         node.type_name = self.type_name(node.type_name, names, node.token)
 
-    def rewrite_Function(self, node, names):
+    def declare_type_params(self, node, names):
         if any(name in names.types for name in node.type_params):
             raise SourceError("parâmetro de tipo duplicado ou reservado", node.token)
         self.type_params = node.type_params
+
+    def rewrite_Function(self, node, names):
+        self.declare_type_params(node, names)
         self.rewrite_Lambda(node, names)
 
     def rewrite_Lambda(self, node, names):
@@ -174,9 +177,11 @@ class Linker:
         node.result_type = self.type_name(node.result_type, names, node.token)
 
     def rewrite_Struct(self, node, names):
+        self.declare_type_params(node, names)
         node.fields = self.typed(node.fields, names, node.token)
 
     def rewrite_Enum(self, node, names):
+        self.declare_type_params(node, names)
         node.variants = [(name, self.typed(parts, names, node.token)) for name, parts in node.variants]
 
     def rewrite_Variable(self, node, names):

@@ -8,7 +8,7 @@ from mini_runtime.frontend.ast_nodes import (
 from mini_runtime.frontend.closures import member_call
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.methods import owner, short_name
-from mini_runtime.semantics.type_algebra import collection, list_type, split_type
+from mini_runtime.semantics.type_algebra import collection, list_type, split_type, substitute
 
 
 def key(token):
@@ -64,6 +64,7 @@ class Symbols:
         self.aliases = {}  # The symbols of the names given with as.
         self.doubts = []  # Tokens of fields and variants whose type is unknown here.
         self.members = {}
+        self.type_params = {}  # Those of each generic structure and enum.
         type_names = []
         nodes = parse_source(source, type_names=type_names)
         self.declare(nodes)
@@ -95,9 +96,10 @@ class Symbols:
                 elif node.alias:
                     self.refer(self.aliases[node.alias], node.alias_token)
             elif isinstance(node, Struct):
-                self.define(node.name_token, "struct", self.root)
+                self.type_params[self.define(node.name_token, "struct", self.root)] = node.type_params
             elif isinstance(node, Enum):
-                self.define(node.name_token, "enum", self.root).type_name = node.name
+                symbol = self.define(node.name_token, "enum", self.root)
+                symbol.type_name, self.type_params[symbol] = node.name, node.type_params
             elif isinstance(node, Extern) or isinstance(node, Function) and not node.method:
                 symbol = self.define(node.name_token, "function", self.root)
                 symbol.type_name = node.result_type
@@ -166,10 +168,8 @@ class Symbols:
         if isinstance(node, CallValue):
             if not isinstance(node.callee, Member):
                 return self.result_of(self.type_of(node.callee, scope))
-            symbol = self.member_symbol(node.callee, scope)
-            if symbol is None or symbol.kind == "method":
-                return symbol and symbol.type_name
-            return self.result_of(symbol.type_name)
+            symbol, kind = self.member(node.callee, scope)
+            return kind if symbol is None or symbol.kind == "method" else self.result_of(kind)
         if isinstance(node, Call):
             head, *names = node.name.split(".")
             symbol = scope.lookup(head)
@@ -180,13 +180,23 @@ class Symbols:
             symbol = self.root.lookup(head)
             return node.name if symbol and symbol.kind == "struct" else symbol.type_name if symbol else None
         if isinstance(node, Member):
-            symbol = self.member_symbol(node, scope)
-            return symbol.type_name if symbol and symbol.kind != "method" else None
+            symbol, kind = self.member(node, scope)
+            return kind if symbol and symbol.kind != "method" else None
         return None
 
-    def member_symbol(self, node, scope):
-        """Return the symbol of the name after a dot, if this file alone tells the type of the value before it."""
-        return self.members.get(self.root.lookup(self.type_of(node.value, scope)), {}).get(node.name)
+    def declared(self, kind):
+        """Return the symbol of the structure or enum of a type."""
+        return self.root.lookup(split_type(kind or "")[0])
+
+    def member(self, node, scope):
+        """Return the symbol and the type of the name after a dot, if this file alone tells the type of what comes before."""
+        kind = self.type_of(node.value, scope)
+        owner = self.declared(kind)
+        symbol = self.members.get(owner, {}).get(node.name)
+        if symbol is None:
+            return None, None
+        arguments = dict(zip(self.type_params.get(owner, ()), split_type(kind)[1]))
+        return symbol, substitute(symbol.type_name, arguments)
 
     def starts_at_value(self, symbol, names):
         """Tell whether a dotted call starts at a variable or at a variant, as in Color.Red.name()."""
@@ -312,7 +322,7 @@ class Symbols:
 
     def visit_CallValue(self, node, scope):
         self.children(node, scope)
-        symbol = self.member_symbol(node.callee, scope) if isinstance(node.callee, Member) else None
+        symbol = self.member(node.callee, scope)[0] if isinstance(node.callee, Member) else None
         if symbol:
             self.named_calls.append((symbol, node))
         else:
@@ -320,7 +330,7 @@ class Symbols:
 
     def visit_Member(self, node, scope):
         self.visit(node.value, scope)
-        symbol = self.member_symbol(node, scope)
+        symbol = self.member(node, scope)[0]
         if symbol:
             self.refer(symbol, node.name_token)
             return
@@ -357,9 +367,9 @@ class Symbols:
         """Return the variants of the enum that a match selects from, if this file alone tells it."""
         if node.family != "enum":
             return {}
-        return self.members.get(self.root.lookup(self.type_of(node.value, scope)), {})
+        return self.members.get(self.declared(self.type_of(node.value, scope)), {})
 
-    def member(self, kind, names):
+    def named(self, kind, names):
         """Return the symbol of a field or variant, or of a field of a variant."""
         symbol = self.root.lookup(kind)
         for name in names:

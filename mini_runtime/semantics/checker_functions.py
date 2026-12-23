@@ -163,4 +163,4 @@ class FunctionChecks:
                 self.error(node, "funções não podem ser comparadas")
             if current not in seen:
                 seen.add(current)
-                pending.extend(args or self.field_types(current))
+                pending.extend(self.held_types(current))

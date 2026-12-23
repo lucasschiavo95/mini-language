@@ -16,8 +16,8 @@ from mini_runtime.semantics.typesystem import (
 
 
 class CallChecks:
-    def type_of_Call(self, node, scope):
-        result = self.call_type(node, scope)
+    def type_of_Call(self, node, scope, expected=None):
+        result = self.call_type(node, scope, expected)
         if result is None:
             self.error(node, f"{node.name} não retorna valor")
         return result
@@ -28,8 +28,11 @@ class CallChecks:
             self.error(node, f"{node.function or 'a função'} não retorna valor")
         return result
 
-    def call_type(self, node, scope):
-        """Return the type of a call, or None if the function returns no value."""
+    def call_type(self, node, scope, expected=None):
+        """Return the type of a call, or None if the function returns no value.
+
+        The expected type tells what the fields of a generic structure or variant leave out.
+        """
         if isinstance(node, CallValue):
             return self.callee_type(node, scope)
         kind = self.called_variable(node, scope)
@@ -44,7 +47,7 @@ class CallChecks:
         if node.name == "parallel_map":
             return self.parallel_map_type(node, scope)
         if constructor:
-            return self.record_type(node, scope, *constructor)
+            return self.record_type(node, scope, *constructor, expected)
         if builtin and node.name in FUNCTIONAL:
             return self.functional_type(node, scope)
         if builtin:
@@ -61,15 +64,15 @@ class CallChecks:
         """Return the type of a call of a method or of the function that an expression gives."""
         callee = node.callee
         if isinstance(callee, Member) and not constant_variant(callee, self.enums):
-            owner = self.expression(callee.value, scope)
-            if owner in self.structs or owner in self.enums:
-                method = self.functions.get(f"{owner}.{callee.name}")
-                if method:
-                    return self.method_type(node, owner, method, scope)
+            receiver = self.expression(callee.value, scope)
+            owner = self.declared_type(receiver)
+            method = self.functions.get(f"{owner}.{callee.name}")
+            if method:
+                return self.method_type(node, owner, receiver, method, scope)
             if callee.name not in self.structs.get(owner, ()):
-                self.unknown_method(node, owner)
+                self.unknown_method(node, owner or receiver)
             node.function = ""
-            kind = self.field_type(callee, owner)
+            kind = self.field_type(callee, receiver)
         else:
             kind = self.expression(callee, scope)
         if node.labels:
@@ -78,14 +81,16 @@ class CallChecks:
             self.error(node, f"a chamada exige uma função, recebido {kind}")
         return self.value_call_type(node, kind, scope)
 
-    def method_type(self, node, owner, method, scope):
+    def method_type(self, node, owner, receiver, method, scope):
         name = node.callee.name
         self.used(owner, (name,), node.callee.name_token)
         for label in filter(None, node.label_tokens if node.labels else ()):
             self.used(owner, (name, label.value), label)
         node.function = method.name
         self.completion.fill(node, method.name)
-        return self.declared_call_type(node, method, method.params[1:], scope)
+        bindings = {}
+        bind_type(receiver, method.params[0][1], method.type_params, bindings)
+        return self.declared_call_type(node, method, method.params[1:], scope, bindings)
 
     def unknown_method(self, node, owner):
         name = node.callee.name
@@ -137,12 +142,7 @@ class CallChecks:
             self.error(node, f"{enum} não tem a variante {variant}{suggestion(variant, self.enums[enum])}")
         return enum, self.enums[enum][variant]
 
-    def field_types(self, name):
-        """Return the types that a structure or any variant of an enum can hold."""
-        groups = self.enums[name].values() if name in self.enums else [self.structs.get(name, {})]
-        return [kind for fields in groups for kind in fields.values()]
-
-    def record_type(self, node, scope, kind, fields):
+    def record_type(self, node, scope, kind, fields, expected_type):
         owner = (node.name.rpartition(".")[2],) if kind in self.enums else ()
         if owner:
             self.used(kind, owner, node.name_token)
@@ -150,6 +150,13 @@ class CallChecks:
             self.used(kind, (*owner, label.value), label)
         if len(node.args) != len(fields):
             self.wrong_count(node, list(fields.items()), f"{node.name} espera {len(fields)} campos")
+        if kind in self.type_params:
+            wanted = self.type_arguments(expected_type) if self.declared_type(expected_type or "") == kind else {}
+            bindings = {name: known for name, known in wanted.items() if "?" not in known}
+            self.bind_arguments(node, list(fields.items()), self.type_params[kind], bindings, scope)
+            result = self.with_arguments(kind, bindings)
+            self.refuse_keys(node, result)
+            return result
         for arg, expected in zip(self.ordered(node, list(fields.items())), fields.values()):
             self.require(arg, self.contextual(arg, scope, expected), expected)
         return kind
@@ -166,21 +173,30 @@ class CallChecks:
             self.error(node, f"função não definida: {node.name}{hint}")
         return self.declared_call_type(node, fn, fn.params, scope)
 
-    def declared_call_type(self, node, fn, params, scope):
+    def declared_call_type(self, node, fn, params, scope, bindings=None):
         """Check the arguments that a function or method declares and return the type of its result."""
+        bindings = bindings or {}
         if len(node.args) != len(params):
             self.wrong_count(node, params, f"quantidade incorreta de argumentos em {fn.name}")
-        bindings, unknown = {}, dict.fromkeys(fn.type_params, "?")
+        self.bind_arguments(node, params, fn.type_params, bindings, scope)
+        result = substitute(fn.result_type, complete_bindings(fn.type_params, bindings))
+        if fn.type_params and result:
+            self.refuse_keys(node, result)
+        return result
+
+    def bind_arguments(self, node, params, type_params, bindings, scope):
+        """Check the arguments of a call and learn from them the types that the type parameters stand for."""
+        unknown = dict.fromkeys(type_params, "?")
         # The other arguments tell the types that an anonymous function leaves out.
         pairs = sorted(zip(self.ordered(node, params), params), key=lambda pair: isinstance(pair[0], (FunctionName, Lambda)))
         for arg, (_, expected) in pairs:
             # An annotation with undetermined type parameters says nothing about a literal.
             known = (isinstance(arg, (FunctionName, Lambda))
-                     or all("?" not in bindings.get(name, "?") for name in type_variables(expected, fn.type_params)))
+                     or all("?" not in bindings.get(name, "?") for name in type_variables(expected, type_params)))
             actual = self.contextual(arg, scope, substitute(expected, {**unknown, **bindings}) if known else None)
-            if not bind_type(actual, expected, fn.type_params, bindings):
+            if not bind_type(actual, expected, type_params, bindings):
+                self.require(arg, actual, substitute(expected, bindings))
                 self.error(arg, f"esperado {substitute(expected, bindings)}, recebido {actual}")
-        return substitute(fn.result_type, complete_bindings(fn.type_params, bindings))
 
     def ordered(self, node, params):
         if not node.labels:

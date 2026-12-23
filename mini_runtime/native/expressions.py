@@ -1,7 +1,7 @@
 """Expression and display emission for the C backend."""
 import math
 
-from mini_runtime.frontend.ast_nodes import Binary, DictLiteral, ListLiteral, Literal, Variable
+from mini_runtime.frontend.ast_nodes import Binary, Literal, Variable
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, joined
@@ -45,13 +45,27 @@ class NativeExpressions:
             self.display_variant(base, args, value)
         elif base == "fn":
             self.line(f"fputs({value}->label, stdout);")
-        elif kind in self.checker.structs or kind in self.checker.enums:
+        elif kind == "?":
+            self.line('fail("unknown type");')
+        elif self.checker.declared_type(kind):
             # A function for each type lets a value hold others of the same type.
             self.line(f"{self.printers.setdefault(kind, f'show_{len(self.printers)}')}({value});")
         else:
             raise ValueError(f"Impressão nativa de {kind} neste contexto não suportada")
 
-    def display_fields(self, name, fields, place, bare=False):
+    def is_generic(self, kind):
+        """Tell whether every use of a type shares one C structure, whose fields can hold values of any type."""
+        return split_type(kind)[0] in self.checker.type_params
+
+    def read_field(self, owner, kind, place):
+        """Return the C expression of a field of a structure or variant, given the types of both."""
+        return unbox(kind, place) if self.is_generic(owner) else place
+
+    def field_value(self, owner, kind, value):
+        """Return a value as the fields of a structure or variant keep it."""
+        return box(kind, value) if self.is_generic(owner) else value
+
+    def display_fields(self, owner, name, fields, place, bare=False):
         """Print the name and the fields of a structure or variant, whose brackets may be left out if empty."""
         if bare and not fields:
             self.line(f'fputs("{name}", stdout);')
@@ -59,7 +73,7 @@ class NativeExpressions:
         self.line(f'fputs("{name}(", stdout);')
         for i, (field, kind) in enumerate(fields.items()):
             self.line(f'fputs("{", " if i else ""}{field}=", stdout);')
-            self.display(kind, f"{place}f_{field}")
+            self.display(kind, self.read_field(owner, kind, f"{place}f_{field}"))
         self.line("putchar(')');")
 
     def display_collection(self, base, args, value):
@@ -92,11 +106,9 @@ class NativeExpressions:
                 self.line("putchar(')');")
         self.line('else fail("invalid variant");')
 
-    def expr(self, node, scope, symbols, expected=None):
+    def expr(self, node, scope, symbols):
         """Emit an expression and return the C name that holds its value."""
         kind = self.kind(node, scope)
-        if expected and isinstance(node, (ListLiteral, DictLiteral)) and not node.items:
-            kind = expected
         ctype(kind)  # Reject unsupported types before emitting anything.
         return self.visit_node("expr_", node, kind, scope, symbols)
 
@@ -120,7 +132,7 @@ class NativeExpressions:
     def expr_If(self, node, kind, scope, symbols):
         """Emit the statement with a variable that receives the value of the block that runs."""
         result = self.temp(kind, "0")
-        self.visit_node("emit_", node, scope, {**symbols, BLOCK_VALUE: (result, kind)})
+        self.visit_node("emit_", node, scope, {**symbols, BLOCK_VALUE: result})
         self.root_pointer(result, kind)
         return result
 
@@ -145,7 +157,7 @@ class NativeExpressions:
 
     def variant_tag(self, node, scope):
         """Return the position and the fields of the variant that a case selects."""
-        variants = self.checker.enums[self.kind(node.value, scope)]
+        variants = self.checker.enums[self.checker.declared_type(self.kind(node.value, scope))]
         return list(variants).index(node.variant), list(variants[node.variant])
 
     def expr_IsVariant(self, node, kind, scope, symbols):
@@ -154,13 +166,15 @@ class NativeExpressions:
 
     def expr_VariantField(self, node, kind, scope, symbols):
         tag, fields = self.variant_tag(node, scope)
-        return self.temp(kind, f"{self.expr(node.value, scope, symbols)}->as.v_{tag}.f_{fields[node.position]}")
+        place = f"{self.expr(node.value, scope, symbols)}->as.v_{tag}.f_{fields[node.position]}"
+        return self.temp(kind, self.read_field(self.kind(node.value, scope), kind, place))
 
     def expr_Member(self, node, kind, scope, symbols):
         constructor = constant_variant(node, self.checker.enums)
         if constructor:
             return self.temp(kind, f"{self.constructor_symbol(constructor)}()")
-        return self.temp(kind, f"{self.expr(node.value, scope, symbols)}->f_{node.name}")
+        place = f"{self.expr(node.value, scope, symbols)}->f_{node.name}"
+        return self.temp(kind, self.read_field(self.kind(node.value, scope), kind, place))
 
     def expr_Literal(self, node, kind, scope, symbols):
         value = node.value
@@ -307,8 +321,9 @@ class NativeExpressions:
             args, types = [args[i] for i in order], [types[i] for i in order]
         if constructor:
             symbol = self.constructor_symbol(name)
+            args = [self.field_value(constructor[0], item, value) for item, value in zip(types, args)]
         else:
-            symbol = self.specialize(name, types) if functions[name].type_params else self.functions[name]
+            symbol = self.specialize(name, types, getattr(node, "full_type", None)) if functions[name].type_params else self.functions[name]
         return f"{symbol}({', '.join(args)})"
 
     def error_info(self, kind, code, message):

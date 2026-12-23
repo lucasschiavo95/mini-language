@@ -265,12 +265,14 @@ class Struct:
     name: str
     fields: list
     defaults: list = field(default_factory=list)  # Pairs of a field and its value.
+    type_params: list = field(default_factory=list)
 
 
 @dataclass
 class Enum:
     name: str
     variants: list  # Pairs of a name and its fields, which are pairs like those of a structure.
+    type_params: list = field(default_factory=list)
 
 
 @dataclass

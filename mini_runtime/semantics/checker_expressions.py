@@ -1,5 +1,5 @@
 """Static checks for expressions."""
-from mini_runtime.frontend.ast_nodes import Formatted
+from mini_runtime.frontend.ast_nodes import Formatted, Variable
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant, suggestion
 from mini_runtime.frontend.lowering import ITEM
@@ -15,7 +15,7 @@ NUMBERS = ("int", "float")
 class ExpressionChecks:
     def expression(self, node, scope):
         """Return the type of an expression or report why it is invalid."""
-        return self.visit_node("type_of_", node, scope)
+        return getattr(node, "full_type", None) or self.visit_node("type_of_", node, scope)
 
     def type_of_Literal(self, node, scope):
         try:
@@ -52,7 +52,7 @@ class ExpressionChecks:
         return "bool"
 
     def type_of_VariantField(self, node, scope):
-        fields = self.enums[self.expression(node.value, scope)][node.variant]
+        fields = self.variants_of(self.expression(node.value, scope))[node.variant]
         return list(fields.values())[node.position]
 
     def type_of_Member(self, node, scope):
@@ -62,23 +62,27 @@ class ExpressionChecks:
             self.used(kind, (node.name,), node.name_token)
             if fields:
                 self.error(node, f"{node.name} tem campos; escreva {name}({', '.join(fields)})")
-            return kind
+            return self.with_arguments(kind, {})
         value = self.expression(node.value, scope)
-        if f"{value}.{node.name}" in self.functions and (value in self.structs or value in self.enums):
-            self.error(node, f"{node.name} é um método de {value}; para chamá-lo, escreva {node.name}(...)")
-        if value in self.enums:
-            self.error(node, f"{value} é um enum; use match para ler os campos de cada variante")
+        owner = self.declared_type(value)
+        if owner and f"{owner}.{node.name}" in self.functions:
+            self.error(node, f"{node.name} é um método de {owner}; para chamá-lo, escreva {node.name}(...)")
+        if owner in self.enums:
+            self.error(node, f"{owner} é um enum; use match para ler os campos de cada variante")
         return self.field_type(node, value)
 
     def field_type(self, node, value):
         """Return the type of a field, given that of the structure that has it."""
-        fields = self.structs.get(value)
+        fields = self.fields_of(value)
         if fields is None or node.name not in fields:
             self.error(node, f"campo {node.name} não existe em {value}" + suggestion(node.name, fields or ()))
-        self.used(value, (node.name,), node.name_token)
+        self.used(self.declared_type(value), (node.name,), node.name_token)
         return fields[node.name]
 
     def type_of_Index(self, node, scope):
+        name = getattr(node.value, "name", None)
+        if name in self.type_params and isinstance(node.value, Variable):
+            self.error(node, f"os tipos de {name} vêm dos valores ou da variável, como em let nome: {name}[...] = {name}(...)")
         value = self.expression(node.value, scope)
         index = self.expression(node.index, scope)
         base, args = collection(value)

@@ -378,14 +378,15 @@ class Compiler(NodeVisitor):
         return self.code
 
     def declare_type(self, node, names):
+        type_params = [node.type_params] if node.type_params else []
         if isinstance(node, Enum):
             if node.name in names:
                 raise ValueError(f"Enum duplicado ou reservado: {node.name}")
-            self.emit("ENUM", node.name, node.variants)
+            self.emit("ENUM", node.name, node.variants, *type_params)
             return
         if node.name in names or repeated(node.fields):
             raise ValueError(f"Estrutura ou campo duplicado: {node.name}")
-        self.emit("STRUCT", node.name, node.fields)
+        self.emit("STRUCT", node.name, node.fields, *type_params)
 
     def declare_function(self, node, names):
         if node.name in names:

@@ -60,7 +60,8 @@ class StatementChecks:
         if node.type_name:
             self.validate_type(node, node.type_name, self.type_vars)
         elif "?" in actual:
-            self.error(node, "declare o tipo da coleção ou variante incompleta")
+            known = actual.replace("?", "int")
+            self.error(node, f"declare o tipo da coleção ou variante incompleta, como em let {node.name}: {known}")
         scope.types[node.name] = node.type_name or actual
         if node.constant:
             scope.constants.add(node.name)
@@ -149,12 +150,12 @@ class StatementChecks:
         kind = self.expression(node.value, scope)
         base, args = split_type(kind)
         if node.family == "enum":
-            if kind not in self.enums:
+            if base not in self.enums:
                 self.error(node.value, f"os casos são de um enum, recebido {kind}")
-            check_cases(node, kind, self.enums[kind])
+            check_cases(node, base, self.enums[base])
             for case in node.cases:
                 for option in case.values:
-                    self.used(kind, (option.value,), option.token)
+                    self.used(base, (option.value,), option.token)
         elif node.family and base != node.family:
             self.error(node.value, f"os casos exigem {node.family}, recebido {kind}")
         outer = Scope(scope)

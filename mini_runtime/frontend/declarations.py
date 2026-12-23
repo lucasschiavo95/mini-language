@@ -56,7 +56,11 @@ class DeclarationParser:
         elif defaults:
             raise SourceError(f"{token.value} precisa de um valor padrão, como o {label} anterior", token)
 
-    def members(self, owner, parse_item, label, used):
+    def type_parameters(self):
+        """Parse the optional names between brackets that stand for types."""
+        return self.items("]", self.name, required=True) if self.accept("[") else []
+
+    def members(self, owner, type_params, parse_item, label, used):
         """Parse the body of a type and return its items, separated by line breaks, commas or semicolons, and its methods.
 
         The items add their names to those used, which no method can repeat.
@@ -67,7 +71,7 @@ class DeclarationParser:
         self.separators()
         while not self.accept("}"):
             if self.accept("fn"):
-                methods.append(self.method(owner))
+                methods.append(self.method(owner, type_params))
                 self.accept(",")
             else:
                 result.append(parse_item())
@@ -81,7 +85,7 @@ class DeclarationParser:
             used.add(name)
         return result, methods
 
-    def method(self, owner):
+    def method(self, owner, type_params):
         """Parse a method as a function whose first parameter has the type that it belongs to."""
         token = self.tokens[self.index - 1]
         node = self.mark(self.function_statement(), token)
@@ -92,13 +96,17 @@ class DeclarationParser:
         if kind or receiver in dict(node.defaults):
             raise SourceError(f"{receiver} recebe o valor antes do ponto; escreva só o nome, sem tipo nem valor padrão",
                               node.param_tokens[0])
-        node.params[0] = receiver, owner
+        repeated = next((name for name in node.type_params if name in type_params), None)
+        if repeated:
+            raise SourceError(f"{owner} já tem o tipo {repeated}; o método pode usá-lo sem declarar", node.name_token)
+        node.params[0] = receiver, generic(owner, *type_params) if type_params else owner
+        node.type_params = [*type_params, *node.type_params]
         node.name, node.method = f"{owner}.{node.name}", True
         return node
 
     def function_statement(self):
         name = self.identifier()
-        type_params = self.items("]", self.name, required=True) if self.accept("[") else []
+        type_params = self.type_parameters()
         self.expect("(")
         params, defaults, tokens = self.parameters()
         result_type = self.result_type()
@@ -130,7 +138,7 @@ class DeclarationParser:
         return node
 
     def struct_statement(self):
-        name, tokens, defaults, used = self.identifier(), [], [], set()
+        name, type_params, tokens, defaults, used = self.identifier(), self.type_parameters(), [], [], set()
 
         def field():
             tokens.append(self.current)
@@ -139,13 +147,13 @@ class DeclarationParser:
             used.add(pair[0])
             return pair
 
-        items, methods = self.members(name.value, field, "campos", used)
-        node = Struct(name.value, items, defaults)
+        items, methods = self.members(name.value, type_params, field, "campos", used)
+        node = Struct(name.value, items, defaults, type_params)
         node.name_token, node.field_tokens, node.methods = name, tokens, methods
         return node
 
     def enum_statement(self):
-        name, tokens, used = self.identifier(), [], set()
+        name, type_params, tokens, used = self.identifier(), self.type_parameters(), [], set()
 
         def field():
             tokens[-1].append(self.current)
@@ -156,10 +164,10 @@ class DeclarationParser:
             used.add(self.current.value)
             return self.name(), self.items(")", field) if self.accept("(") else []
 
-        variants, methods = self.members(name.value, variant, "variantes", used)
+        variants, methods = self.members(name.value, type_params, variant, "variantes", used)
         if not variants:
             self.error("enum exige ao menos uma variante")
-        node = Enum(name.value, variants)
+        node = Enum(name.value, variants, type_params)
         node.name_token, node.methods = name, methods
         node.variant_tokens = tokens  # For each variant, its name and those of its fields.
         return node

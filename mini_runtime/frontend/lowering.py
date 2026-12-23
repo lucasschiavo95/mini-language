@@ -89,7 +89,10 @@ def store(node):
 def method_call(node):
     """Return the call of the function behind a method that the checker found."""
     labels = [None, *node.labels] if node.labels else []
-    return at(node.token, Call(node.function, [node.callee.value, *node.args], labels))
+    call = at(node.token, Call(node.function, [node.callee.value, *node.args], labels))
+    if hasattr(node, "full_type"):
+        call.full_type = node.full_type
+    return call
 
 
 def joined(node):

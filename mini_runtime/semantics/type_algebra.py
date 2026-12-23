@@ -21,6 +21,26 @@ class Record:
     values: dict
     field_types: dict | None = None
     variant: str | None = None  # Only the values of an enum have one.
+    bindings: dict | None = field(default=None, compare=False)  # The type parameters, with "?" for unknown ones.
+
+    @property
+    def kind(self):
+        return generic(self.type_name, *self.bindings.values()) if self.bindings else self.type_name
+
+    def types(self, annotation=None):
+        """Return the types of the fields, which an annotation can tell better than the value itself."""
+        if not self.bindings:
+            return self.field_types or {}
+        bindings = self.bindings
+        base, args = split_type(annotation) if annotation else ("", ())
+        if base == self.type_name and len(args) == len(bindings):
+            bindings = {name: merge_types(known, arg) or known for (name, known), arg in zip(bindings.items(), args)}
+        return {name: substitute(kind, bindings) for name, kind in self.field_types.items()}
+
+    def settle(self, annotation):
+        """Learn from an annotation the types that the fields could not tell when the value was created."""
+        for name, known in zip(self.bindings, split_type(annotation)[1]):
+            self.bindings[name] = merge_types(self.bindings[name], known) or self.bindings[name]
 
     def __str__(self):
         fields = ", ".join(f"{key}={value}" for key, value in self.values.items())
@@ -184,7 +204,7 @@ def value_type(value):
     if isinstance(value, JsonValue):
         return "json"
     if isinstance(value, Record):
-        return value.type_name
+        return value.kind
     if isinstance(value, FunctionValue):
         return value.type_name
     if isinstance(value, Variant):
@@ -239,8 +259,28 @@ def matches(value, annotation, bindings=None):
     if isinstance(value, JsonValue):
         return annotation == "json"
     if isinstance(value, Record):
-        return value.type_name == annotation
+        return value.kind == annotation or bool(value.bindings) and record_matches(value, annotation)
     return value_type(value) == annotation
+
+
+def record_matches(value, annotation):
+    """Check a value of a generic type. What its type does not tell yet depends on its fields, which can be deep."""
+    pending = [(value, annotation)]
+    while pending:
+        value, annotation = pending.pop()
+        base, args = split_type(annotation)
+        if isinstance(value, Record) and value.bindings:
+            if not compatible(value.kind, annotation):
+                return False
+            if "?" in value.kind and value.kind != annotation:
+                pending.extend(zip(value.values.values(), value.types(annotation).values()))
+        elif type(value) is list and base == "list" and args and args[0] not in PRIMITIVES:
+            pending.extend((item, args[0]) for item in value)
+        elif isinstance(value, Variant) and value.tag == "Some" and base == "Option" and args:
+            pending.append((value.value, args[0]))
+        elif not matches(value, annotation):
+            return False
+    return True
 
 
 def substitute(name, bindings):

@@ -4,9 +4,9 @@ from mini_runtime.semantics.typesystem import split_type
 
 
 class EqualityHelpers:
-    def __init__(self, structs, ctype, unbox, enums=None):
-        self.structs = structs
-        self.enums = enums or {}
+    def __init__(self, checker, read_field, ctype, unbox):
+        self.checker = checker
+        self.read_field = read_field
         self.ctype = ctype
         self.unbox = unbox
         self.names = {}
@@ -22,7 +22,7 @@ class EqualityHelpers:
         if base == "fn":
             raise ValueError("funções não podem ser comparadas")
         if kind == "?":
-            raise ValueError("Comparação nativa exige tipos completos")
+            return "true"  # No value has an unknown type.
         name = self.names.setdefault(kind, f"mini_equal_{len(self.names)}")
         return f"{name}({left}, {right}, {trail})"
 
@@ -60,16 +60,17 @@ class EqualityHelpers:
                                                  self.unbox(inner, "b->value"), "&pair")
                         lines.append(f"    if (a->tag == {tag}) return {condition};")
                 lines.append('    fail("invalid variant");')
-            elif kind in self.structs:
-                for field, field_type in self.structs[kind].items():
-                    condition = self.compare(field_type, f"a->f_{field}", f"b->f_{field}", "&pair")
+            elif base in self.checker.structs:
+                for field, field_type in self.checker.fields_of(kind).items():
+                    left, right = (self.read_field(kind, field_type, f"{side}->f_{field}") for side in "ab")
+                    condition = self.compare(field_type, left, right, "&pair")
                     lines.append(f"    if (!{condition}) return false;")
-            elif kind in self.enums:
+            elif base in self.checker.enums:
                 lines.append("    if (a->tag != b->tag) return false;")
-                for tag, fields in enumerate(self.enums[kind].values()):
+                for tag, fields in enumerate(self.checker.variants_of(kind).values()):
                     for field, field_type in fields.items():
-                        place = f"as.v_{tag}.f_{field}"
-                        condition = self.compare(field_type, f"a->{place}", f"b->{place}", "&pair")
+                        left, right = (self.read_field(kind, field_type, f"{side}->as.v_{tag}.f_{field}") for side in "ab")
+                        condition = self.compare(field_type, left, right, "&pair")
                         lines.append(f"    if (a->tag == {tag} && !{condition}) return false;")
             else:
                 raise ValueError(f"Comparação nativa não suportada para {kind}")
