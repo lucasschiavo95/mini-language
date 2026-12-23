@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.23.0
 
 - `struct` e `enum` podem ter métodos, como em `conta.depositar(10)`. O primeiro parâmetro, sem tipo, recebe o
   valor antes do ponto.
