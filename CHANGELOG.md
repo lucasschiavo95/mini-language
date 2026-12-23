@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.25.0
 
 - O valor padrão de um parâmetro ou campo pode usar constantes, inclusive de módulos, como em
   `fn buscar(limite: int = LIMITE)`. A constante precisa ter número, texto, `bool`, função ou variante.
