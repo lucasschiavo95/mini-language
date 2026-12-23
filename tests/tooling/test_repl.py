@@ -37,6 +37,14 @@ class ReplTests(unittest.TestCase):
             interact(typed=True)
         self.assertEqual(output.getvalue().splitlines()[1:], ["11", "3", "15", "[11]", "fn", "9"])
 
+    def test_defaults_use_constants_of_earlier_entries(self):
+        lines = ["const N = 5", "fn f(a: int = N * 2) -> int { return a }", "f()", "struct P { x: int = N }", "P()", ":quit"]
+        for typed in (True, False):
+            output = io.StringIO()
+            with patch("builtins.input", side_effect=lines), contextlib.redirect_stdout(output):
+                interact(typed=typed)
+            self.assertEqual(output.getvalue().splitlines()[1:], ["10", "P(x=5)"])
+
     def test_methods_show_only_what_they_return(self):
         lines = ["struct P { x: int; fn soma(p, n: int = 1) -> int { p.x += n; return p.x }; fn zera(p) { p.x = 0 } }", "let p = P(3)",
                  "p.soma()", "p.soma(n: 4)", "p.zera()", "p", ":quit"]

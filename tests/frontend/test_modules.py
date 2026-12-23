@@ -119,7 +119,7 @@ for n in u.nomes { print(n) }
             "import base\nprint(base.taxa(1))": "base.taxa não é uma função, é int",
             "import base\nprint(base.g(a: 1))": "argumentos nomeados exigem",
             "import base\nlet t: string = base.taxa": "esperado string, recebido int",
-            "import base\nfn f(x: int = base.taxa) { }": "valor padrão não pode usar variáveis: base.taxa",
+            "import base\nfn f(x: list[int] = base.p) { }": "constante base.p, que tem uma lista",
             "import base as b\nprint(base.taxa)": "para usar base.taxa, escreva import base",
         })
         for source, message in {

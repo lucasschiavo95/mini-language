@@ -59,7 +59,7 @@ print(f()); print(f()); for i in range(2) { print(f([5, 5])) }
     def test_declaration_errors(self):
         cases = {
             "fn f(a: int = 1, b: int) { }": "b precisa de um valor padrão",
-            "let x = 1; fn f(a: int = x) { }": "não pode usar variáveis: x",
+            "let x = 1; fn f(a: int = x) { }": "não pode usar variáveis: x; declare x com const",
             "fn f(a: int, b: int = a) { }": "não pode usar variáveis: a",
             "fn g() -> int { return 1 }; fn f(a: int = g()) { }": "não pode chamar funções: g",
             "fn f(a: int = len([1])) { }": "não pode chamar funções: len",
@@ -72,6 +72,65 @@ print(f()); print(f()); for i in range(2) { print(f([5, 5])) }
             'fn f(xs: list[int] = ["x"]) { }': "esperado int, recebido string",
             "fn f(a: int = 1.5) { }": "esperado int, recebido float",
         })
+
+    def test_constants(self):
+        source = """
+enum Cor { Azul, Rgb(r: int) }
+fn dobro(x: int) -> int { return x * 2 }
+struct Tela { largura: int = MAX; cor: Cor = TOM; fn area(t, altura: int = MIN) -> int { let MIN = 1; return t.largura * altura + MIN } }
+fn f(a: int = MIN, nome: string = NOME, op: fn(int) -> int = OP, xs: list[int] = [MIN, MAX], vazio: Option[int] = SEM) {
+    append(xs, op(a)); print(nome); print(xs); print(vazio)
+}
+const MIN = 2
+const MAX = MIN * 5
+const NOME = $"até {MAX}"
+const TOM = Cor.Rgb(MAX)
+const OP = dobro
+const SEM: Option[int] = Nothing()
+fn g() { let MIN = 99; f(); f(); print(Tela()); print(Tela(3).area()) }
+g()
+"""
+        expected = [*["até 10", "[2, 10, 4]", "Nothing"] * 2, "Tela(largura=10, cor=Rgb(r=10))", "7"]
+        self.assert_output(source, expected)
+        self.assertEqual(output(Compiler().program(parse_source(source))), expected)
+
+    def test_constants_of_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "base.mini").write_text("const N = 3", encoding="utf-8")
+            Path(directory, "m.mini").write_text(
+                "import base\nconst N = base.N + 1\nstruct P { x: int = N, y: int = base.N }\nfn f(n: int = N) -> int { return n }",
+                encoding="utf-8")
+            self.assert_output("import m\nconst N = 100\nfn g(a: int = m.N, b: int = N) -> int { return a + b }\n"
+                               "print(m.f()); print(m.P()); print(g())", ["4", "P(x=4, y=3)", "104"], directory)
+
+    def test_constant_errors(self):
+        cases = {
+            "const X = [1]; fn f(a: list[int] = X) { }": "Linha 1, coluna 36: .*constante X, que tem uma lista",
+            "struct P { x: int }; const X = Some(P(1)); fn f(a: Option[P] = X) { }": "constante X, que tem uma lista",
+            "const X = len([1]); const Y = X; fn f(a: int = Y) { }": "constante X, que chama ou cria uma função",
+            "const X = fn(x: int) => x; struct P { f: fn(int) -> int = X }": "constante X, que chama ou cria uma função",
+            "let n = 1; const X = n; fn f(a: int = X) { }": "constante X, que usa a variável n",
+            "const X = if true { let t = 1; t } else { 2 }; fn f(a: int = X) { }": "constante X, que usa a variável t",
+            "const X = Y; const Y = X; fn f(a: int = X) { }": "constante X, que depende dela mesma",
+            "const a = 1; fn f(a: int, b: int = a) { }": "não pode usar parâmetros: a",
+            "if true { const X = 1 }; fn f(a: int = X) { }": "não pode usar variáveis: X",
+            "const X = 1; fn f(a: int = X()) { }": "não pode chamar funções: X",
+        }
+        self.assert_refused(cases)
+        self.assert_refused(cases, action=lambda nodes: Compiler().program(nodes))
+        self.assert_refused({
+            'const X = "a"; fn f(a: int = X) { }': "Linha 1, coluna 30: esperado int, recebido string",
+            "const X: Option[int] = Nothing(); fn f(a: Option[string] = X) { }": r"esperado Option\[string\], recebido Option\[int\]",
+            "enum E[T] { A(o: Option[T]) }; const X: E[int] = E.A(Nothing()); fn f(a: E[string] = X) { }":
+                r"esperado E\[string\], recebido E\[int\]",
+        })
+
+    def test_large_constants_are_limited(self):
+        doubled = 'const S0 = "a"; ' + "; ".join(f"const S{i} = S{i - 1} + S{i - 1}" for i in range(1, 60))
+        self.assert_refused({doubled + "; fn f(a: string = S59) { }": "limite de nós"})
+        chain = [f"const S{i} = S{i - 1} + 1" for i in range(1, 2000)] + ["const S0 = 1"]
+        for order in (chain, chain[::-1]):
+            self.assert_refused({"; ".join(order) + "; fn f(a: int = S1999) { }": "profundidade máxima"})
 
     def test_missing_type_is_the_only_problem(self):
         errors = diagnose(parse_source('fn f(a = "x") { }'))
@@ -159,6 +218,10 @@ print(f()); print(f()); print([Conta("x").saldo])
         symbols = Symbols("struct P { x: int }\nfn f(a: P = P(x: 1), b: int = 2) -> int { return b }\nf(b: 3)\n")
         self.assertEqual([(t.line, t.col) for t in symbols.at((1, 8)).uses], [(1, 8), (2, 13), (2, 9)])
         self.assertEqual([(t.line, t.col) for t in symbols.at((3, 3)).uses], [(2, 22), (2, 50), (3, 3)])
+
+    def test_constants_in_defaults_can_be_found(self):
+        symbols = Symbols("const N = 1\nfn f(a: int = N + 1) -> int { let N = 2; return a + N }\nstruct P { x: int = N }\n")
+        self.assertEqual(sorted((t.line, t.col) for t in symbols.at((1, 7)).uses), [(1, 7), (2, 15), (3, 21)])
 
     def test_failing_default_points_to_it(self):
         with self.assertRaisesRegex(ValueError, "Linha 1, coluna 15"):

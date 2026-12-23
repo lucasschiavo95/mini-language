@@ -1,12 +1,15 @@
-"""Executable examples for the Mini 2.16 specification."""
+"""Executable examples for the Mini 2.17 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.16"
+SPEC_VERSION = "2.17"
 CASES = [
+    ("fn f(n: int = B) -> int { return n }; const A = 2; const B = A * 3; fn g() -> int { let B = 1; return f() + B }; print(g())", ["7"], None),
+    ("const X = [1]; fn f(n: list[int] = X) { }", None, "constante X, que tem uma lista"),
+    ("const a = 1; fn f(a: int, b: int = a) { }", None, "não pode usar parâmetros: a"),
     ('struct P[T] { xs: list[T] = []; fn mais(p, x: T) -> P[T] { append(p.xs, x); return p } }; let p: P[int] = P(); print(p.mais(1)); '
      'print(P(["a"]))', ["P(xs=[1])", "P(xs=['a'])"], None),
     ("struct P[T] { x: T }; let p = P(1); p.x = 1.5", None, "esperado int, recebido float"),

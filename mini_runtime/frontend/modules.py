@@ -202,7 +202,7 @@ class Linker:
             return at(node.token, FunctionName(names.functions[name]))
         internal = names.constants.get(name) or names.types.get(name) or names.internal(name)
         result = at(node.token, Variable(internal))
-        result.bound = name in names.constants
+        result.bound = result.top_level = name in names.constants
         return result
 
     def rewrite_Call(self, node, names):

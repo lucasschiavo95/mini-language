@@ -125,7 +125,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
                 self.require(key, self.expression(key, scope), args[0])
                 self.require(value, self.contextual(value, scope, args[1]), args[1])
             return self.completed(node, expected, expected)
-        if isinstance(node, Call) and base in self.type_params:
+        if isinstance(node, Call) and base in self.type_params and not hasattr(node, "full_type"):
             return self.completed(node, self.type_of_Call(node, scope, expected), expected)
         return self.completed(node, self.expression(node, scope), expected)
 

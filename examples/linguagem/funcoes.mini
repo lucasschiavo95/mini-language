@@ -2,7 +2,10 @@ fn soma(a: int, b: int) -> int {
     return a + b
 }
 
-fn saudar(nome: string = "mundo", pontuacao: string = "!") {
+const VISITANTE = "mundo"
+
+# O valor padrão pode usar uma constante.
+fn saudar(nome: string = VISITANTE, pontuacao: string = "!") {
     print($"Olá, {nome}{pontuacao}")
 }
 
