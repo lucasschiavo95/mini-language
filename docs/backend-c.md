@@ -11,11 +11,12 @@ Use um compilador C instalado para gerar um executável.
 
 O backend aceita valores escalares, strings UTF-8, listas tipadas,
 dicionários, estruturas, enums, funções genéricas especializadas, Option, Result,
-argumentos nomeados e parte das funções externas primitivas.
+argumentos nomeados, funções como valores e parte das funções externas primitivas.
 Comparações de coleções e estruturas tipadas e as funções de texto
 `starts_with`, `ends_with`, `split_text`, `join_text`, `replace` e `trim` são suportadas,
 assim como `sort`, `slice`, `insert`, `remove`, `reverse`, `find`, `values`, `min`, `max`,
-`round`, `floor`, `ceil`, `as_float` e `fail`.
+`round`, `floor`, `ceil`, `as_float`, `map`, `filter`, `sort_by`, `reduce` e `fail`.
+Uma função genérica que compara valores é recusada quando recebe funções.
 O operador `?`, `result_context` e `error_info` também são suportados. Parte da
 automação da VM ainda exige a VM, assim como concorrência e algumas
 operações de biblioteca.

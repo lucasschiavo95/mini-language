@@ -35,6 +35,8 @@ def ctype(name):
         return "MiniDict *"
     if base in ("Option", "Result"):
         return "MiniVariant *"
+    if base == "fn":
+        return "MiniFunction *"
     if not args and base.replace(".", "_").isidentifier() and base not in types and base not in ("json",):
         return f"type{c_name(base)} *"
     if name not in types:

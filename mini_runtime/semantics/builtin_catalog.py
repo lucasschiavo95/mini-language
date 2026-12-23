@@ -1,5 +1,5 @@
 """Names, arities and fixed signatures of the built-in functions."""
-from mini_runtime.runtime.stdlib import NAMES as SCRIPT_NAMES
+from mini_runtime.runtime.stdlib import NAMES as SCRIPT_NAMES, SIGNATURES as SCRIPT_SIGNATURES
 from mini_runtime.semantics.type_algebra import check_signature
 
 AUTOMATION_SIGNATURES = {
@@ -35,13 +35,28 @@ CORE_ARITIES = {
 AUTOMATION = set(AUTOMATION_SIGNATURES)
 TASK_ACTIONS = {"join_task", "cancel_task"}
 TASK_STARTERS = {"spawn", "parallel_map"}
-BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS}
+# How many arguments the built-ins that call a function receive. The function is the last one.
+FUNCTIONAL = {"map": 2, "filter": 2, "sort_by": 2, "reduce": 3}
+BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS, *FUNCTIONAL}
 # Added after programs could already use these names. A declaration in the program replaces them.
 REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replace",
-                        "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float"}
+                        "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float", *FUNCTIONAL}
 RESERVED_BUILTINS = BUILTINS - REPLACEABLE_BUILTINS
 # Calls that never come back to the next statement.
 ENDING_BUILTINS = {"fail", "exit"}
+
+
+# Arguments of the built-ins without a table when they are used as values.
+OTHER_ARITIES = {"range": 1, "sort": 1, "reverse": 1, "values": 1, "round": 1, "append": 2, "remove": 2, "find": 2}
+
+
+def value_arity(name):
+    """Return how many arguments a built-in receives when used as a value, or None if it cannot be one."""
+    if name == "Nothing":
+        return None  # Whoever writes it alone wants the variant, and the error says how.
+    if name in SCRIPT_SIGNATURES or name in AUTOMATION_SIGNATURES:
+        return len((SCRIPT_SIGNATURES.get(name) or AUTOMATION_SIGNATURES[name])[0])
+    return CORE_ARITIES.get(name, OTHER_ARITIES.get(name))
 
 
 def check_arity(name, count):

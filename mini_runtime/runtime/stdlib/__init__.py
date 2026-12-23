@@ -4,14 +4,14 @@ from mini_runtime.semantics.type_algebra import check_signature
 
 _MODULES = {name: module for module in (collections, data, dates, logging, numbers, text) for name in module.NAMES}
 NAMES = set(_MODULES)
+SIGNATURES = {name: rule for module in _MODULES.values() for name, rule in getattr(module, "SIGNATURES", {}).items()}
 
 
 def typecheck(name, types):
     """Use the module's own rule, or its table of fixed signatures."""
-    module = _MODULES[name]
-    if name in getattr(module, "SIGNATURES", ()):
-        return check_signature(name, types, module.SIGNATURES)
-    return module.typecheck(name, types)
+    if name in SIGNATURES:
+        return check_signature(name, types, SIGNATURES)
+    return _MODULES[name].typecheck(name, types)
 
 
 def call(name, values, budget=None):

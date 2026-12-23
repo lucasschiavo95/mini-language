@@ -33,6 +33,8 @@ def optimize_nested(code):
     for op, *args in code:
         if op == "DEF":
             args[1] = replace(args[1], code=optimize_code(args[1].code))
+        elif op == "LAMBDA":
+            args[0] = replace(args[0], code=optimize_code(args[0].code))
         elif op == "TRY":
             args[0], args[2], args[3] = (optimize_code(args[i]) for i in (0, 2, 3))
         result.append((op, *args))

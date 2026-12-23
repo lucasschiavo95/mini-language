@@ -8,7 +8,7 @@ from mini_runtime.frontend.lowering import joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, member_field, unbox
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
-from mini_runtime.semantics.typesystem import merge_types, split_type
+from mini_runtime.semantics.typesystem import FUNCTIONAL, merge_types, split_type
 
 SCALARS = ("int", "float", "bool")
 INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i", "//": "idiv_i"}
@@ -43,6 +43,8 @@ class NativeExpressions:
             self.line("putchar(')');")
         elif base in ("Option", "Result"):
             self.display_variant(base, args, value)
+        elif base == "fn":
+            self.line(f"fputs({value}->label, stdout);")
         elif kind in self.checker.structs or kind in self.checker.enums:
             # A function for each type lets a value hold others of the same type.
             self.line(f"{self.printers.setdefault(kind, f'show_{len(self.printers)}')}({value});")
@@ -254,7 +256,9 @@ class NativeExpressions:
         return f"({left} {op} {right})"
 
     def expr_Call(self, node, kind, scope, symbols):
-        name = node.name
+        name, call = node.name, self.value_call(node, scope, symbols)
+        if call:
+            return self.temp(kind, call)
         if name in self.checker.functions or self.checker.constructor(node, name):
             return self.temp(kind, self.function_call(node, scope, symbols))
         args = [self.expr(arg, scope, symbols) for arg in node.args]
@@ -264,6 +268,8 @@ class NativeExpressions:
         if name in ("freeze", "thaw"):
             return self.temp(kind, self.clones.copy(
                 types[0] if name == "freeze" else split_type(types[0])[1][0], args[0]))
+        if name in FUNCTIONAL:
+            return self.functional_call(name, kind, types, args)
         if name == "find":
             return self.find(kind, types, args)
         if name in ("append", "insert"):

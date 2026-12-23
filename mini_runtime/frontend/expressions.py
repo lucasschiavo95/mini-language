@@ -2,7 +2,8 @@
 import json
 
 from mini_runtime.frontend.ast_nodes import (
-    Binary, Call, DictLiteral, Index, Interpolation, ListLiteral, Literal, Member, Slice, Unary, Variable,
+    Binary, Block, Call, CallValue, DictLiteral, Index, Interpolation, Lambda, ListLiteral, Literal, Member, Return, Slice,
+    Unary, Variable,
 )
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
@@ -63,6 +64,8 @@ class ExpressionParser:
                 self.expect("]")
             elif self.accept("."):
                 node = self.member(node, token)
+            elif self.accept("("):
+                node = self.mark(CallValue(node, self.items(")", self.expression)), token)
             elif self.accept("?"):
                 node = self.mark(Unary("?", node), token)
             else:
@@ -129,9 +132,34 @@ class ExpressionParser:
             return self.mark(DictLiteral(self.items("}", self.dictionary_entry)), token)
         if self.accept("["):
             return self.mark(ListLiteral(self.items("]", self.expression)), token)
+        if token.value == "fn":
+            return self.mark(self.anonymous_function(), token)
         if token.kind == "NAME":
             return self.name_or_call(token)
         self.error("esperado valor, variável, lista ou '('")
+
+    def anonymous_function(self):
+        """Parse fn(...) followed by a block or by => and the expression to return."""
+        self.advance()
+        self.expect("(")
+        params, defaults, tokens = self.parameters()
+        if defaults:
+            raise SourceError("função anônima não aceita valor padrão", tokens[-1])
+        result_type = self.result_type()
+        start = self.current
+        arrow = self.accept("=>")
+        if arrow:
+            token = self.current
+            # print is a statement, so the function returns no value.
+            result = self.statement() if token.value == "print" else self.mark(Return(self.expression()), token)
+            body = Block([result], start, self.tokens[self.index - 1])
+        elif start.value == "{":
+            body = self.block()
+        else:
+            self.error("esperado => ou '{' depois dos parâmetros")
+        node = Lambda(params, result_type, body, arrow=arrow)
+        node.param_tokens = tokens
+        return node
 
     def dictionary_entry(self):
         key = self.expression()
@@ -146,7 +174,7 @@ class ExpressionParser:
             self.name()
         if self.accept("("):
             node = self.call(".".join(part.value for part in parts), token)
-            node.name_token = parts[-1]
+            node.name_token, node.part_tokens = parts[-1], parts
             return node
         node = self.mark(Variable(token.value), token)
         for part in parts[1:]:

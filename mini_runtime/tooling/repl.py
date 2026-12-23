@@ -3,7 +3,9 @@ from copy import deepcopy
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 
-from mini_runtime.frontend.ast_nodes import Call, Enum, ExpressionStatement, Extern, Function, Import, Print, Return, Struct
+from mini_runtime.frontend.ast_nodes import (
+    Call, CallValue, Enum, ExpressionStatement, Extern, Function, Import, Lambda, Print, Return, Struct,
+)
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.diagnostics import describe
 from mini_runtime.frontend.lexer import tokenize
@@ -23,7 +25,7 @@ def returns_value(node):
         return any(map(returns_value, node))
     if isinstance(node, Return):
         return node.value is not None
-    return is_dataclass(node) and any(returns_value(getattr(node, field.name)) for field in fields(node))
+    return is_dataclass(node) and not isinstance(node, Lambda) and any(returns_value(getattr(node, field.name)) for field in fields(node))
 
 
 def show_result(nodes):
@@ -31,7 +33,9 @@ def show_result(nodes):
     last = nodes[-1] if nodes else None
     if not isinstance(last, ExpressionStatement):
         return
-    if isinstance(last.value, Call):
+    if isinstance(last.value, (Call, CallValue)) and not getattr(last, "gives_value", True):
+        return
+    if isinstance(last.value, Call) and not getattr(last.value, "calls_value", False):
         function = next((node for node in nodes if isinstance(node, Function) and node.name == last.value.name), None)
         if not returns_value(function) if function else last.value.name in ACTIONS:
             return
@@ -58,10 +62,10 @@ class Session:
         earlier = [node for number, entry in enumerate(self.entries, 1)
                    for node in parse_source(entry, source_name=f"<entrada {number}>")]
         nodes = link(earlier + current, Path.cwd())
-        if count:
-            show_result(nodes)
         if self.typed:
             check(nodes)
+        if count:
+            show_result(nodes)
         program = [node for node in nodes if isinstance(node, DECLARATIONS)]
         if count:
             program += [node for node in nodes if not isinstance(node, DECLARATIONS)][-count:]

@@ -1,0 +1,207 @@
+"""Tell variables from functions and find the variables that each anonymous function keeps."""
+from dataclasses import dataclass, field, fields, is_dataclass
+
+from mini_runtime.frontend.ast_nodes import (
+    Assign, Call, CallValue, Enum, Function, FunctionName, Lambda, Literal, Member, Return, Struct, Variable,
+)
+from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.lowering import at
+from mini_runtime.semantics.builtin_catalog import TASK_STARTERS, value_arity
+
+
+def member_of(node):
+    """Return the expression that gives the function called in value.field(...)."""
+    head, *names = node.name.split(".")
+    result = at(node.token, Variable(head))
+    result.bound = True
+    for name, token in zip(names, node.part_tokens[1:]):
+        result = at(node.token, Member(result, name))
+        result.name_token = token
+    return result
+
+
+@dataclass(eq=False)
+class Binding:
+    """A variable of the program."""
+    local: bool = True
+    function: bool = False  # Its declaration already shows that it holds a function.
+    changed: bool = False
+
+
+@dataclass
+class Frame:
+    """The scopes of a function. An anonymous one also sees those around it."""
+    scopes: list = field(default_factory=lambda: [{}])
+    node: Lambda | None = None
+    parent: object = None
+    captures: dict = field(default_factory=dict)
+
+
+def holds_function(node):
+    if isinstance(node, Assign):
+        return isinstance(node.value, (Lambda, FunctionName)) or (node.type_name or "").startswith("fn(")
+    return (node or "").startswith("fn(")
+
+
+def builtin_function(name, token):
+    """Return a function that only calls a built-in, so that the built-in can be used as a value."""
+    names = [f"({index})" for index in range(value_arity(name))]
+    call = at(token, Call(name, [at(token, Variable(item)) for item in names]))
+    node = at(token, Lambda([(item, None) for item in names], None, [at(token, Return(call))], arrow=True))
+    node.builtin, node.param_tokens = name, [token] * len(names)
+    return node
+
+
+class Resolver:
+    def __init__(self, nodes, modules=()):
+        self.modules = set(modules)
+        self.functions = {node.name for node in nodes if isinstance(node, Function)}
+        self.types = {node.name for node in nodes if isinstance(node, (Struct, Enum))}
+        self.globals = {}
+        for node in nodes:
+            if isinstance(node, Assign):
+                binding = self.globals.setdefault(node.name, Binding(local=False))
+                binding.function = binding.function or holds_function(node)
+        self.kept = []
+
+    def lookup(self, name, frame):
+        """Return the variable with this name, which the anonymous functions between it and its use keep."""
+        for scope in reversed(frame.scopes):
+            if name in scope:
+                return scope[name]
+        if frame.parent is None:
+            return self.globals.get(name)
+        binding = self.lookup(name, frame.parent)
+        if binding and binding.local and name not in frame.captures:
+            frame.captures[name] = binding
+            self.kept.append((frame.node, name, binding))
+        return binding
+
+    def run(self, nodes):
+        main = Frame([self.globals])
+        nodes[:] = [self.visit(node, main) for node in nodes]
+        for node, name, binding in self.kept:
+            if binding.changed:
+                raise SourceError(f"a função guarda o valor de {name}, que muda em outro ponto; "
+                                  f"copie o valor antes, como em const copia = {name}", node.token)
+        for node in nodes:
+            node.resolved = True
+
+    def visit(self, node, frame):
+        """Return the node that takes the place of this one."""
+        if isinstance(node, list):
+            node[:] = [self.visit(item, frame) for item in node]
+        elif isinstance(node, tuple):
+            return tuple(self.visit(item, frame) for item in node)
+        if not is_dataclass(node):
+            return node
+        return getattr(self, f"visit_{type(node).__name__}", self.children)(node, frame)
+
+    def children(self, node, frame):
+        for item in fields(node):
+            setattr(node, item.name, self.visit(getattr(node, item.name), frame))
+        return node
+
+    def block(self, body, frame, *names):
+        """Visit statements in a scope of their own, which may declare names first."""
+        frame.scopes.append({name: Binding() for name in names if name})
+        self.visit(body, frame)
+        frame.scopes.pop()
+
+    def visit_Variable(self, node, frame):
+        name = node.name
+        node.bound = self.lookup(name, frame) is not None
+        if node.bound or name in self.modules or name in self.types:
+            return node
+        if name in self.functions:
+            return at(node.token, FunctionName(name))
+        return node if value_arity(name) is None else builtin_function(name, node.token)
+
+    def visit_Call(self, node, frame):
+        self.visit(node.args, frame)
+        head, *members = node.name.split(".")
+        binding = None if members and head in self.modules else self.lookup(head, frame)
+        if binding and members:
+            return self.member_call(node)
+        if binding:
+            node.variable = head
+            node.calls_value = binding.function
+        elif node.name in TASK_STARTERS and node.args and isinstance(node.args[0], FunctionName):
+            node.args[0] = at(node.args[0].token, Literal(node.args[0].name))
+        return node
+
+    def member_call(self, node):
+        """Turn a call like value.field(...) into the call of the function that the field holds."""
+        if node.labels:
+            raise SourceError("argumentos nomeados exigem função ou estrutura declarada", node.token)
+        callee = member_of(node)
+        return at(node.token, CallValue(callee, node.args))
+
+    def visit_Assign(self, node, frame):
+        node.value = self.visit(node.value, frame)
+        binding = None if node.declared else self.lookup(node.name, frame)
+        if binding:
+            binding.changed = True
+        elif frame.scopes[-1] is not self.globals:
+            frame.scopes[-1][node.name] = Binding(function=holds_function(node))
+        return node
+
+    def visit_Update(self, node, frame):
+        if not isinstance(node.target, Variable):
+            return self.children(node, frame)
+        node.value = self.visit(node.value, frame)
+        binding = self.lookup(node.target.name, frame)
+        if binding:
+            binding.changed = True
+        return node
+
+    def visit_If(self, node, frame):
+        node.condition = self.visit(node.condition, frame)
+        self.block(node.body, frame)
+        self.block(node.otherwise, frame)
+        return node
+
+    def visit_While(self, node, frame):
+        node.condition = self.visit(node.condition, frame)
+        self.block(node.body, frame)
+        return node
+
+    def visit_For(self, node, frame):
+        node.iterable = self.visit(node.iterable, frame)
+        self.block(node.body, frame, node.name, node.value_name)
+        return node
+
+    def visit_Match(self, node, frame):
+        node.value = self.visit(node.value, frame)
+        for case in node.cases:
+            self.block(case.body, frame, *case.names)
+        return node
+
+    def visit_Try(self, node, frame):
+        self.block(node.body, frame)
+        self.block(node.handler, frame, node.name)
+        self.block(node.final, frame)
+        return node
+
+    def visit_Function(self, node, frame):
+        self.visit(node.defaults, frame)
+        self.body(node, Frame())
+        return node
+
+    def visit_Lambda(self, node, frame):
+        inner = Frame(node=node, parent=frame)
+        if len({name for name, _ in node.params}) != len(node.params):
+            raise SourceError("parâmetro duplicado", node.token)
+        self.body(node, inner)
+        node.captures = list(inner.captures)
+        return node
+
+    def body(self, node, frame):
+        frame.scopes[0].update({name: Binding(function=holds_function(kind)) for name, kind in node.params})
+        self.visit(node.body, frame)
+
+
+def resolve(nodes, modules=()):
+    """Mark the calls and names of a file that refer to variables. A second run changes nothing."""
+    if not all(getattr(node, "resolved", False) for node in nodes):
+        Resolver(nodes, modules).run(nodes)

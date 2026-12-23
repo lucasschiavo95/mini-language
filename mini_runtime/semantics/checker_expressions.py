@@ -1,11 +1,11 @@
 """Static checks for expressions and function calls."""
-from mini_runtime.frontend.ast_nodes import Function, Literal
+from mini_runtime.frontend.ast_nodes import CallValue, Function, FunctionName, Lambda, Literal
 from mini_runtime.frontend.defaults import missing_arguments
 from mini_runtime.frontend.enums import constant_variant, suggestion
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, PRIMITIVES, bind_type, compatible, complete_bindings, element_type, frozen_element, generic, is_list,
+    BUILTINS, FUNCTIONAL, PRIMITIVES, bind_type, compatible, complete_bindings, element_type, frozen_element, generic, is_list,
     list_type, split_type, substitute, type_variables, value_type,
 )
 
@@ -122,6 +122,7 @@ class ExpressionChecks:
         if node.op in ("==", "!="):
             if not numeric and not (compatible(left, right) or compatible(right, left)):
                 self.error(node, f"não é possível comparar {left} e {right}")
+            self.refuse_functions(node, left)
             return "bool"
         if left == right == "string" and node.op in ("+", "<", "<=", ">", ">="):
             return "string" if node.op == "+" else "bool"
@@ -144,6 +145,7 @@ class ExpressionChecks:
         expected = "string" if container == "string" else frozen_element(args[0]) if frozen else args[0]
         if not (compatible(item, expected) or compatible(expected, item)):
             self.error(node, f"{container} não contém {item}")
+        self.refuse_functions(node, item)
 
     def type_of_Interpolation(self, node, scope):
         for part in node.parts:
@@ -160,6 +162,9 @@ class ExpressionChecks:
 
     def call_type(self, node, scope):
         """Return the type of a call, or None if the function returns no value."""
+        kind = self.callee_type(node, scope) if isinstance(node, CallValue) else self.called_variable(node, scope)
+        if kind:
+            return self.value_call_type(node, kind, scope)
         constructor = self.constructor(node, node.name)
         builtin = node.name in BUILTINS and node.name not in self.functions and not constructor
         if node.labels and builtin:
@@ -170,13 +175,26 @@ class ExpressionChecks:
             return self.parallel_map_type(node, scope)
         if constructor:
             return self.record_type(node, scope, *constructor)
+        if builtin and node.name in FUNCTIONAL:
+            return self.functional_type(node, scope)
         if builtin:
-            types = [self.expression(arg, scope) for arg in node.args]
+            types = self.argument_types(node, scope)
             try:
                 return builtin_type(node.name, types)
             except ValueError as error:
                 self.error(node, str(error))
         return self.function_type(node, scope)
+
+    def argument_types(self, node, scope):
+        """Return the types of the arguments of a built-in."""
+        types = []
+        for arg in node.args:
+            element = element_type(types[0]) if node.name in ("append", "insert") and types and is_list(types[0]) else None
+            types.append(self.function_literal(arg, scope, element) if isinstance(arg, (FunctionName, Lambda))
+                         else self.expression(arg, scope))
+        if node.name == "find" and types:
+            self.refuse_functions(node, types[-1])
+        return types
 
     def constructor(self, node, name):
         """Return the type and the fields that a name builds, or None if it is not a structure or variant."""
@@ -222,15 +240,19 @@ class ExpressionChecks:
                 self.error(node, f"{node.name} é um enum, escreva {node.name}.{next(iter(self.enums[node.name]))}")
             candidates = {*self.functions, *self.structs, *BUILTINS}
             owner, _, method = node.name.rpartition(".")
-            hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else suggestion(node.name, candidates)
+            hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else (
+                self.recursion_hint(node.name) or suggestion(node.name, candidates))
             self.error(node, f"função não definida: {node.name}{hint}")
         if len(node.args) != len(fn.params):
             self.wrong_count(node, fn.params, f"quantidade incorreta de argumentos em {node.name}")
-        bindings = {}
-        for arg, (_, expected) in zip(self.ordered(node, fn.params), fn.params):
+        bindings, unknown = {}, dict.fromkeys(fn.type_params, "?")
+        # The other arguments tell the types that an anonymous function leaves out.
+        pairs = sorted(zip(self.ordered(node, fn.params), fn.params), key=lambda pair: isinstance(pair[0], (FunctionName, Lambda)))
+        for arg, (_, expected) in pairs:
             # An annotation with undetermined type parameters says nothing about a literal.
-            known = all("?" not in bindings.get(name, "?") for name in type_variables(expected, fn.type_params))
-            actual = self.contextual(arg, scope, substitute(expected, bindings) if known else None)
+            known = (isinstance(arg, (FunctionName, Lambda))
+                     or all("?" not in bindings.get(name, "?") for name in type_variables(expected, fn.type_params)))
+            actual = self.contextual(arg, scope, substitute(expected, {**unknown, **bindings}) if known else None)
             if not bind_type(actual, expected, fn.type_params, bindings):
                 self.error(arg, f"esperado {substitute(expected, bindings)}, recebido {actual}")
         return substitute(fn.result_type, complete_bindings(fn.type_params, bindings))
@@ -238,7 +260,7 @@ class ExpressionChecks:
     def task_function(self, node, argument):
         """Return the one-parameter function named by the first argument."""
         if len(node.args) != 2 or not isinstance(node.args[0], Literal) or type(node.args[0].value) is not str:
-            self.error(node, f"{node.name} exige nome literal de função e {argument}")
+            self.error(node, f"{node.name} exige uma função declarada no programa e {argument}")
         fn = self.functions.get(node.args[0].value)
         if not isinstance(fn, Function) or len(fn.params) != 1:
             self.error(node, f"{node.name} exige função Mini com um parâmetro")
@@ -254,12 +276,12 @@ class ExpressionChecks:
 
     def spawn_type(self, node, scope):
         fn = self.task_function(node, "argumento")
-        actual = self.expression(node.args[1], scope)
+        actual = self.contextual(node.args[1], scope, None if fn.type_params else fn.params[0][1])
         return generic("Task", self.task_result(node, fn, actual, "argumento incompatível com a função"))
 
     def parallel_map_type(self, node, scope):
         fn = self.task_function(node, "lista")
-        sequence = self.expression(node.args[1], scope)
+        sequence = self.contextual(node.args[1], scope, None if fn.type_params else list_type(fn.params[0][1]))
         if not is_list(sequence):
             self.error(node, "parallel_map exige lista")
         return list_type(self.task_result(node, fn, element_type(sequence), "tipo da lista incompatível com a função"))

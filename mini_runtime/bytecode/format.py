@@ -7,12 +7,13 @@ from pathlib import Path
 from mini_runtime.bytecode.verifier import jump_targets, verify
 from mini_runtime.frontend.compiler import Code, FunctionCode
 from mini_runtime.frontend.lexer import Token
-from mini_runtime.semantics.typesystem import TYPE_ARITIES, split_type
+from mini_runtime.semantics.typesystem import TYPE_ARITIES, generic, split_type
 
 
 # 5 added MOD; 6 added IN, SET_FIELD and RETURN_NOTHING; 7 added ENUM, IS_VARIANT and VARIANT_FIELD;
-# 8 added types with the name of a module, like module.Type; 9 adds IDIV, SLICE, ITER_PAIRS and ITER_VALUE.
-VERSION = 9
+# 8 added types with the name of a module, like module.Type; 9 adds IDIV, SLICE, ITER_PAIRS and ITER_VALUE;
+# 10 adds function types, FUNCTION, LAMBDA, CALL_VARIABLE and CALL_VALUE.
+VERSION = 10
 MAX_BYTES = 16_000_000
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)?")
 C_TYPES = ("int", "float", "bool", "string")
@@ -44,6 +45,8 @@ def valid_type(name):
     if not isinstance(name, str):
         return False
     base, args = split_type(name)
+    if base == "fn":
+        return bool(args) and generic(base, *args) == name and all(valid_type(a) for a in (*args[:-1], args[-1] or None))
     if args:
         return TYPE_ARITIES.get(base) == len(args) and all(valid_type(a) for a in args)
     return TYPE_NAME.fullmatch(base) is not None
@@ -88,6 +91,10 @@ OPERANDS = {
     "SET_INDEX": ((optional_text,), "Destino inválido"),
     "CALL": ((text, count), "Chamada inválida"),
     "CALL_NAMED": ((text, count, labels), "Chamada inválida"),
+    "CALL_VARIABLE": ((text, text, count), "Chamada inválida"),
+    "CALL_VALUE": ((count,), "Chamada inválida"),
+    "FUNCTION": ((text,), "Função inválida"),
+    "LAMBDA": ((lambda value: isinstance(value, dict), count), "Função inválida"),
     "STRUCT": ((text, pairs(valid_type)), "Estrutura inválida"),
     "ENUM": ((text, variants), "Enum inválido"),
     "IS_VARIANT": ((text,), "Variante inválida"),
@@ -98,14 +105,19 @@ OPERANDS = {
 }
 
 
+def encode_function(function):
+    return {"params": function.params, "result": function.result_type,
+            "types": function.type_params, "code": encode(function.code)}
+
+
 def encode(code):
     instructions = []
     for instruction in code:
         op, *args = instruction
         if op == "DEF":
-            name, function = args
-            args = [name, {"params": function.params, "result": function.result_type,
-                           "types": function.type_params, "code": encode(function.code)}]
+            args = [args[0], encode_function(args[1])]
+        elif op == "LAMBDA":
+            args = [encode_function(args[0]), args[1]]
         elif op == "TRY":
             body, name, handler, final = args
             args = [encode(body), name, encode(handler), encode(final)]
@@ -153,6 +165,10 @@ def decode(data):
             args = [decode(args[0]), args[1], decode(args[2]), decode(args[3])]
         elif op == "DEF":
             args[1] = decode_function(args[1])
+        elif op == "LAMBDA":
+            args[0] = decode_function(args[0])
+            if args[1] > len(args[0].params):
+                raise ValueError(message)
         code.append((op, *args))
     code.locations.extend(map(decode_location, locations))
     return code

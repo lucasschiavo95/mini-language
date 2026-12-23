@@ -25,6 +25,9 @@ STATEMENTS = ("import m", "return 1", "break", "continue", "struct Q { a: list }
               "struct S { a: int = 1; b: list[int] = [] }", "print(S())", "let s = S(b: [1])",
               "for k, v in d { }", "for i, x in xs { print(x) }", "print(xs[1:])", "xs[:2]", "x //= 2", "insert(xs, 0, 1)", "find(xs, 1)",
               "xs[f(1)] += 1", "p.x = 1", "return", 'print($"a {1} {{ {n}")', "fn p(a: int) { return }", "q %= 2",
+              "let h = fn(x: int) => x", "let h: fn(int) -> int = f", "print(map(xs, fn(x) => x))", "print(sort_by(xs, f))",
+              "fn g(f: fn(int) -> int) -> int { return f(1) }", "h(1)", "xs[0](1)", "p.x(1)", "let h = fn() { x += 1 }",
+              "print(reduce(xs, 0, fn(a, b) => a + b))", "spawn(f, 1)", "print(filter(xs, fn(x) => x > 1))",
               "remove(xs, 0)", "print(1 in [1])", 'fail("x")')
 
 

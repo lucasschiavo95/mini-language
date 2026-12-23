@@ -1,6 +1,7 @@
 """Type names, runtime values and the rules that relate them."""
 import json
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 from mini_runtime.runtime.frozen import Frozen, thaw
@@ -47,28 +48,69 @@ class Variant:
     __repr__ = __str__
 
 
+@dataclass(frozen=True, eq=False, repr=False)
+class FunctionValue:
+    """A function with the values that it keeps, which it receives before the arguments."""
+    name: str | None
+    code: object
+    type_name: str
+    captures: tuple = ()
+    bindings: dict = field(default_factory=dict)
+
+    def __str__(self):
+        return f"fn {self.name.rpartition('.')[2]}" if self.name else "fn"
+
+    __repr__ = __str__
+    __hash__ = None
+
+    def __eq__(self, other):
+        raise ValueError("funções não podem ser comparadas")
+
+    def __deepcopy__(self, memo):
+        return FunctionValue(self.name, self.code, self.type_name, deepcopy(self.captures, memo), self.bindings)
+
+
 def generic(name, *args):
+    """Write a type with its arguments. The last one of a function is its result, or an empty text without one."""
+    if name == "fn":
+        return f"fn({', '.join(args[:-1])})" + (f" -> {args[-1]}" if args[-1] else "")
     return f"{name}[{', '.join(args)}]"
 
 
 @lru_cache(maxsize=4096)
 def split_type(name):
-    """Return the outer type name and a tuple with its arguments."""
+    """Return the outer type name and a tuple with its arguments, which for a function end with its result."""
+    if name.startswith("fn("):
+        end = closing(name, 2)
+        params = split_arguments(name[3:end]) if end > 3 else ()
+        return "fn", (*params, name[end + 1:].removeprefix(" -> "))
     if "[" not in name or not name.endswith("]"):
         return name, ()
     base, rest = name.split("[", 1)
+    return base, split_arguments(rest[:-1])
+
+
+def closing(text, start):
+    """Return the position of the bracket that closes the one at a position."""
+    depth = 0
+    for i in range(start, len(text)):
+        depth += (text[i] in "([") - (text[i] in ")]")
+        if not depth:
+            return i
+    return len(text)
+
+
+def split_arguments(text):
     parts, start, depth = [], 0, 0
-    text = rest[:-1]
     for i, char in enumerate(text):
-        if char == "[":
+        if char in "[(":
             depth += 1
-        elif char == "]":
+        elif char in "])":
             depth -= 1
         elif char == "," and depth == 0:
             parts.append(text[start:i].strip())
             start = i + 1
-    parts.append(text[start:].strip())
-    return base, tuple(parts)
+    return (*parts, text[start:].strip())
 
 
 def list_type(inner):
@@ -133,6 +175,8 @@ def value_type(value):
         return "json"
     if isinstance(value, Record):
         return value.type_name
+    if isinstance(value, FunctionValue):
+        return value.type_name
     if isinstance(value, Variant):
         inner = value_type(value.value) if value.tag != "Nothing" else "?"
         if value.tag in ("Some", "Nothing"):
@@ -167,6 +211,8 @@ def matches(value, annotation, bindings=None):
         return isinstance(value, Frozen) and matches(thaw(value), args[0], bindings)
     if annotation in bindings:
         return compatible(value_type(value), bindings[annotation])
+    if base == "fn":
+        return isinstance(value, FunctionValue) and compatible(value.type_name, substitute(annotation, bindings))
     if base == "Task" and len(args) == 1:
         return isinstance(value, Task) and compatible(value.result_type, args[0])
     if base == "list" and len(args) == 1:
@@ -221,6 +267,8 @@ def bind_type(actual, expected, variables, bindings):
         return True
     a, aa = split_type(actual)
     e, ee = split_type(expected)
+    if a == e == "fn" and (not aa[-1]) != (not ee[-1]):
+        return aa[-1] == "?" or ee[-1] == "?"
     if a == e and aa and len(aa) == len(ee):
         return all(bind_type(x, y, variables, bindings) for x, y in zip(aa, ee))
     return compatible(actual, expected)

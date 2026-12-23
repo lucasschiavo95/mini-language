@@ -1,5 +1,6 @@
 """Register and validate top-level declarations."""
 from mini_runtime.frontend.ast_nodes import Enum, Extern, Function, Struct
+from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.defaults import fill_defaults, parameters
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import collect
@@ -69,6 +70,7 @@ class DeclarationChecks:
 
     def check(self, nodes):
         self.enums = collect(nodes)
+        resolve(nodes)
         fill_defaults(nodes)
         for node in nodes:
             if isinstance(node, Struct):

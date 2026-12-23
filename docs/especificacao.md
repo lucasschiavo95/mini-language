@@ -1,4 +1,4 @@
-# Especificação do Mini 2.7
+# Especificação do Mini 2.8
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -33,6 +33,15 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Strings são ordenadas pelos pontos de código Unicode.
 - Em `$"..."`, cada expressão deve ter tipo primitivo e vira texto como em `to_string`.
 - Uma função sem tipo de retorno não produz valor e não pode ser usada em expressões.
+- O tipo de uma função é `fn(tipos) -> tipo`, ou `fn(tipos)` sem retorno. Dois tipos de função
+  são compatíveis se têm os mesmos parâmetros e o mesmo resultado. Funções não podem ser comparadas.
+- Uma função anônima guarda o valor das variáveis locais em volta dela quando é criada. Essas
+  variáveis não podem ser reatribuídas em nenhum ponto. Variáveis globais são lidas a cada chamada.
+- Os tipos que faltam nos parâmetros de uma função anônima vêm do tipo esperado naquele ponto. Sem
+  ele, o programa é recusado. O do resultado vem do tipo esperado ou dos `return`, que devem concordar.
+- Uma variável que guarda uma função tem precedência sobre uma função declarada com o mesmo nome.
+- `map`, `filter`, `sort_by` e `reduce` percorrem uma cópia da lista, do início ao fim. `sort_by`
+  chama a função uma vez por elemento e mantém a ordem dos empates.
 - `fail` encerra a execução com a mensagem recebida, que `catch` recebe sem posição.
 - `const` impede reatribuição do vínculo. `freeze` cria uma cópia imutável
   profunda de listas e dicionários de valores primitivos. `thaw` cria uma cópia
@@ -66,7 +75,8 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
     tipos_genericos = "[" nome { "," nome } "]" ;
     parametros   = parametro { "," parametro } ;
     parametro    = nome ":" tipo [ "=" expressao ] ;
-    tipo         = nome [ "." nome ] [ "[" tipo { "," tipo } "]" ] ;
+    tipo         = nome [ "." nome ] [ "[" tipo { "," tipo } "]" ]
+                   | "fn" "(" [ tipo { "," tipo } ] ")" [ "->" tipo ] ;
     bloco        = "{" { separador | comando } "}" ;
     comando      = declaracao | ("let" | "const") nome [ ":" tipo ] "=" expressao
                  | destino atribuicao expressao | "print" "(" expressao ")"
@@ -85,7 +95,10 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
                    | ( "Some" | "Ok" | "Err" ) "(" nome ")"
                    | nome "(" [ nome { "," nome } ] ")" | nome { "," nome } ;
     constante    = [ "-" ] inteiro | string | "true" | "false" ;
-    chamada      = nome_qualificado "(" [ argumentos ] ")" ;
+    chamada      = nome_qualificado "(" [ argumentos ] ")"
+                   | expressao "(" [ expressao { "," expressao } ] ")" ;
+    anonima      = "fn" "(" [ nome [ ":" tipo ] { "," nome [ ":" tipo ] } ] ")" [ "->" tipo ]
+                   ( bloco | "=>" ( expressao | "print" "(" expressao ")" ) ) ;
     argumentos   = argumento { "," argumento } ;
     argumento    = [ nome ":" ] expressao ;
     separador    = quebra_de_linha | ";" ;
@@ -94,7 +107,7 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
 Os campos de uma estrutura e as variantes de um enum também podem ser separados
 por vírgula.
 
-Expressões incluem literais, nomes, chamadas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
+Expressões incluem literais, nomes, chamadas, funções anônimas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
 
 O operador postfixo `?` tem a mesma precedência de acesso por índice e
 campo. Ele extrai um `Ok` ou retorna um `Err` da função atual.
@@ -110,7 +123,7 @@ Anotações explícitas também são verificadas em execução.
 
 Argumentos são avaliados da esquerda para a direita. Argumentos nomeados
 vêm após os posicionais. Os valores padrão que faltam são avaliados depois deles,
-a cada chamada, e não podem usar variáveis, funções nem `?`. `and` e `or` usam curto-circuito.
+a cada chamada, e não podem usar variáveis, chamadas de função, funções anônimas nem `?`. `and` e `or` usam curto-circuito.
 Laços percorrem uma cópia dos elementos de listas e strings ou das chaves
 de dicionários. Com dois nomes, o primeiro recebe a chave ou a posição, a partir
 de zero, e o segundo recebe o valor. `break` e `continue` afetam o laço mais próximo.
@@ -123,7 +136,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 9 e grava na versão 9.
+O runtime lê bytecode nas versões 1 a 10 e grava na versão 10.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

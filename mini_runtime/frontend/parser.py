@@ -7,6 +7,7 @@ from mini_runtime.frontend.ast_nodes import (
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
 from mini_runtime.frontend.matching import VARIANTS, literal, validate_cases
+from mini_runtime.semantics.type_algebra import generic
 
 
 # "try", "catch" and "finally" are only reserved where a statement starts,
@@ -65,6 +66,9 @@ class Parser(ExpressionParser):
         if self.current.kind != "NAME":
             self.error("esperado nome de tipo")
         name = self.advance().value
+        if name == "fn":
+            self.expect("(")
+            return generic("fn", *self.items(")", self.type_name), self.result_type() or "")
         if self.accept("."):
             name += "." + self.name()
         if self.accept("["):
@@ -74,6 +78,13 @@ class Parser(ExpressionParser):
             self.expect("]")
             return name + "[" + ", ".join(args) + "]"
         return name
+
+    def result_type(self):
+        """Parse the optional result type of a function."""
+        if not self.accept("-"):
+            return None
+        self.expect(">")
+        return self.type_name()
 
     def separators(self):
         while self.current.kind == "NEWLINE" or self.current.value == ";":
@@ -139,16 +150,17 @@ class Parser(ExpressionParser):
         return name, self.type_name()
 
     def parameters(self):
-        """Parse the parameters of a function and return them and their defaults, as two lists of pairs."""
-        defaults = []
+        """Parse the parameters of a function and return them, their defaults and the tokens of their names."""
+        defaults, tokens = [], []
 
         def parameter():
             token, name = self.current, self.name()
+            tokens.append(token)
             annotation = self.type_name() if self.accept(":") else None
             self.default(token, defaults, "parâmetro")
             return name, annotation
 
-        return self.items(")", parameter), defaults
+        return self.items(")", parameter), defaults, tokens
 
     def default(self, token, defaults, label):
         """Parse the optional default of a parameter or field, which those after it must also have."""
@@ -249,13 +261,12 @@ class Parser(ExpressionParser):
                 type_params.append(self.name())
             self.expect("]")
         self.expect("(")
-        params, defaults = self.parameters()
-        result_type = None
-        if self.accept("-"):
-            self.expect(">")
-            result_type = self.type_name()
+        params, defaults, tokens = self.parameters()
+        result_type = self.result_type()
         self.separators()
-        return Function(name, params, result_type, self.block(), type_params, defaults)
+        node = Function(name, params, result_type, self.block(), type_params, defaults)
+        node.param_tokens = tokens
+        return node
 
     def try_statement(self):
         self.separators()

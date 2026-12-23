@@ -3,7 +3,7 @@ from collections import deque
 
 # Values that each instruction needs on the stack and how it changes the height.
 STACK = {
-    **dict.fromkeys(("PUSH", "LOAD", "ITER_NEXT", "ITER_VALUE"), (0, 1)),
+    **dict.fromkeys(("PUSH", "LOAD", "FUNCTION", "ITER_NEXT", "ITER_VALUE"), (0, 1)),
     **dict.fromkeys(("DECLARE", "CONST", "STORE", "POP", "PRINT", "ITER_INIT", "ITER_PAIRS", "JUMP_IF_FALSE"), (1, -1)),
     **dict.fromkeys(("NEG", "NOT", "CHECK_BOOL", "FIELD", "PROPAGATE", "IS_VARIANT", "VARIANT_FIELD"), (1, 0)),
     **dict.fromkeys(("ADD", "SUB", "MUL", "DIV", "MOD", "IDIV", "EQ", "NE", "LT", "LE", "GT", "GE", "IN",
@@ -27,6 +27,12 @@ def stack_effect(op, args):
         need = args[0] * (2 if op == "DICT" else 1)
         return need, 1 - need
     if op in ("CALL", "CALL_NAMED"):
+        return args[1], 1 - args[1]
+    if op == "CALL_VARIABLE":
+        return args[2], 1 - args[2]
+    if op == "CALL_VALUE":
+        return args[0] + 1, -args[0]
+    if op == "LAMBDA":
         return args[1], 1 - args[1]
     return STACK.get(op)
 
@@ -86,6 +92,8 @@ def verify(code, *, function=False, protected=False):
             fail(pc, f"operação desconhecida {op}")
         if op == "DEF":
             verify(args[1].code, function=True)
+        elif op == "LAMBDA":
+            verify(args[0].code, function=True)
         elif op == "TRY":
             for child in (args[0], args[2], args[3]):
                 verify(child, function=function, protected=True)

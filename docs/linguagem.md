@@ -112,7 +112,7 @@ saudar("Ana", vezes: 2)
 ```
 
 O valor padrão pode ter constantes, coleções, estruturas e variantes, mas não
-variáveis nem chamadas de função. Ele é criado de novo a cada chamada: uma
+variáveis, chamadas de função nem funções anônimas. Ele é criado de novo a cada chamada: uma
 lista padrão alterada em uma chamada começa vazia na seguinte.
 
 Estruturas usam `struct` e têm tipos nominais. Os campos podem mudar, e a
@@ -142,6 +142,70 @@ struct Tarefa {
 print(Tarefa("comprar café"))
 print(Tarefa("enviar relatório", etiquetas: ["trabalho"]))
 ```
+
+## Funções como valores
+
+O nome de uma função, sem parênteses, é um valor. Ele pode ficar em uma variável, lista,
+dicionário ou campo, ser recebido por outra função e ser retornado. O tipo é escrito com
+os tipos dos parâmetros e o do resultado: `fn(int) -> int` recebe e retorna `int`, e
+`fn(string)` não retorna valor.
+
+```mini
+fn dobro(n: int) -> int { return n * 2 }
+fn aplicar(n: int, funcao: fn(int) -> int) -> int { return funcao(n) }
+print(aplicar(4, dobro))
+print(aplicar(4, fn(n) => n + 1))
+```
+
+`fn(n) => n + 1` é uma função anônima, que retorna a expressão depois de `=>`. Com mais de
+um comando, use um bloco: `fn(n) { ... }`. O tipo do resultado pode faltar, e os dos parâmetros
+também quando o contexto os informa, como na chamada acima. Sem contexto, escreva-os:
+
+```mini
+let soma = fn(a: int, b: int) => a + b
+let sinal = fn(n: int) {
+    if n < 0 { return "negativo" }
+    return "positivo"
+}
+print(soma(1, 2))
+print(sinal(-3))
+```
+
+Uma função anônima pode usar as variáveis em volta dela. As que são de uma função ou bloco têm
+o valor guardado quando a função anônima é criada, e por isso não podem ser reatribuídas; o
+programa é recusado se isso acontecer. Listas e estruturas guardadas continuam sendo as mesmas.
+
+```mini
+fn somar_com(parcela: int) -> fn(int) -> int {
+    return fn(n) => n + parcela
+}
+let somar_dez = somar_com(10)
+print(somar_dez(5))
+```
+
+Quatro funções da linguagem recebem uma função para percorrer uma lista. Nenhuma altera a lista
+original.
+
+| Função | Resultado |
+| --- | --- |
+| `map(lista, funcao)` | Lista com o resultado da função para cada elemento |
+| `filter(lista, funcao)` | Lista com os elementos para os quais a função retorna `true` |
+| `sort_by(lista, funcao)` | Lista na ordem do `int`, `float` ou `string` que a função retorna; empates mantêm a ordem |
+| `reduce(lista, inicio, funcao)` | Um valor: a função recebe o resultado até ali e o próximo elemento |
+
+```mini
+struct Pessoa { nome: string, idade: int }
+let pessoas = [Pessoa("Bia", 31), Pessoa("Ana", 25)]
+print(map(sort_by(pessoas, fn(p) => p.idade), fn(p) => p.nome))
+print(filter([1, 2, 3, 4], fn(n) => n % 2 == 0))
+print(reduce([1, 2, 3], 0, fn(total, n) => total + n))
+```
+
+As funções da linguagem também servem de valor, como em `map(nomes, upper)`, e as de um módulo
+são escritas `modulo.funcao`. Uma função genérica precisa de um contexto que defina os tipos. Uma
+chamada por meio de uma variável recebe todos os argumentos, sem nomes nem valores padrão.
+Funções não podem ser comparadas com `==`, e uma função anônima não chama a si mesma: para isso,
+declare-a com um nome.
 
 ## Enums
 
@@ -294,6 +358,6 @@ como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
 ## Nomes das funções da linguagem
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
-A exceção são as que chegaram depois da versão 2.9: `as_float`, `ceil`, `fail`, `find`,
-`floor`, `insert`, `max`, `min`, `remove`, `replace`, `reverse`, `round`, `slice`, `sort`
-e `values`. Se o programa declarar uma delas, vale a dele.
+A exceção são as que chegaram depois da versão 2.9: `as_float`, `ceil`, `fail`, `filter`,
+`find`, `floor`, `insert`, `map`, `max`, `min`, `reduce`, `remove`, `replace`, `reverse`, `round`,
+`slice`, `sort`, `sort_by` e `values`. Se o programa declarar uma delas, vale a dele.

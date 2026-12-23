@@ -1,5 +1,5 @@
 """Statement emission for the C backend."""
-from mini_runtime.frontend.ast_nodes import Break, Call
+from mini_runtime.frontend.ast_nodes import Break, Call, CallValue
 from mini_runtime.frontend.lowering import branches, subject, update
 from mini_runtime.native.types import box, ctype, member_field, unbox
 from mini_runtime.semantics.checker import Scope
@@ -24,8 +24,8 @@ class NativeStatements:
 
     def emit_ExpressionStatement(self, node, scope, symbols):
         call = node.value
-        if isinstance(call, Call) and self.checker.call_type(call, scope) is None:
-            self.line(f"{self.function_call(call, scope, symbols)};")
+        if isinstance(call, (Call, CallValue)) and self.checker.call_type(call, scope) is None:
+            self.line(f"{self.value_call(call, scope, symbols) or self.function_call(call, scope, symbols)};")
         else:
             self.expr(call, scope, symbols)
 
@@ -158,7 +158,8 @@ class NativeStatements:
 
     def emit_For(self, node, scope, symbols):
         call = node.iterable
-        if isinstance(call, Call) and call.name == "range" and len(call.args) < 3 and not node.value_name:
+        if (isinstance(call, Call) and call.name == "range" and len(call.args) < 3 and not node.value_name
+                and not self.checker.called_variable(call, scope)):
             self.range_loop(node, scope, symbols)
         else:
             self.collection_loop(node, scope, symbols)

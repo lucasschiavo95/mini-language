@@ -1,5 +1,5 @@
 """Static checks for statements and control flow."""
-from mini_runtime.frontend.ast_nodes import Call
+from mini_runtime.frontend.ast_nodes import Call, CallValue
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import check_cases
 from mini_runtime.frontend.lowering import binding, subject, update
@@ -8,6 +8,8 @@ from mini_runtime.semantics.typesystem import ENDING_BUILTINS, frozen_element, s
 
 # The result type of a function that only runs its statements. Outside functions it is None.
 NO_VALUE = ""
+# The result type of an anonymous function that left it out.
+UNKNOWN = "?"
 
 
 class StatementChecks:
@@ -36,7 +38,11 @@ class StatementChecks:
         self.require(node.value, actual, expected)
 
     def declaration(self, node, scope):
-        actual = self.contextual(node.value, scope, node.type_name)
+        outer, self.declaring = self.declaring, node.name
+        try:
+            actual = self.contextual(node.value, scope, node.type_name)
+        finally:
+            self.declaring = outer
         if node.name in scope.types:
             self.error(node, f"variável já declarada: {node.name}")
         if node.type_name:
@@ -52,8 +58,8 @@ class StatementChecks:
     def check_SetIndex(self, node, scope, result_type):
         container = self.expression(node.target.value, scope)
         index = self.expression(node.target.index, scope)
-        value = self.expression(node.value, scope)
         base, args = split_type(container)
+        value = self.contextual(node.value, scope, args[-1] if base in ("list", "dict") else None)
         if base not in ("list", "dict"):
             self.error(node, "atribuição por índice exige lista ou dicionário")
         self.require(node.target.index, index, "int" if base == "list" else args[0])
@@ -68,11 +74,12 @@ class StatementChecks:
 
     def check_ExpressionStatement(self, node, scope, result_type):
         call = node.value
-        if not isinstance(call, Call):
+        if not isinstance(call, (Call, CallValue)):
             self.expression(call, scope)
             return False
-        self.call_type(call, scope)
-        return call.name in ENDING_BUILTINS and call.name not in self.functions
+        node.gives_value = self.call_type(call, scope) is not None
+        return (isinstance(call, Call) and call.name in ENDING_BUILTINS and call.name not in self.functions
+                and not self.called_variable(call, scope))
 
     def check_Print(self, node, scope, result_type):
         self.expression(node.value, scope)
@@ -167,6 +174,9 @@ class StatementChecks:
     def check_Return(self, node, scope, result_type):
         if result_type is None:
             self.error(node, "return fora de função")
+        if result_type == UNKNOWN:
+            self.infer_return(node, scope)
+            return True
         if node.value is None:
             if result_type:
                 self.error(node, f"return exige um valor {result_type}")

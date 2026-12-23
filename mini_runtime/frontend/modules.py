@@ -3,13 +3,14 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from hashlib import sha256
 from pathlib import Path
 
-from mini_runtime.frontend.ast_nodes import Assign, Call, Enum, Extern, Function, Import, Literal, Member, Struct, Variable
+from mini_runtime.frontend.ast_nodes import Assign, Call, Enum, Extern, Function, FunctionName, Import, Lambda, Literal, Member, Struct, Variable
+from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import refuse_hidden
 from mini_runtime.frontend.lowering import at
 from mini_runtime.frontend.source import read_source
-from mini_runtime.semantics.typesystem import BUILTINS, REPLACEABLE_BUILTINS, generic, split_type
+from mini_runtime.semantics.typesystem import BUILTINS, REPLACEABLE_BUILTINS, TASK_STARTERS, generic, split_type
 
 
 def project_root(directory):
@@ -24,6 +25,13 @@ def dotted(node):
         return node.name
     owner = dotted(node.value) if isinstance(node, Member) else None
     return owner and f"{owner}.{node.name}"
+
+
+def names_variable(node):
+    """Tell whether an expression like name.field starts at a variable, which may have the name of a module."""
+    while isinstance(node, Member):
+        node = node.value
+    return getattr(node, "bound", False)
 
 
 @dataclass
@@ -70,12 +78,16 @@ class Linker:
             name = dotted(value)
             if name in names.enums:
                 return at(value.token, Variable(names.types[name]))
+            if isinstance(value, Member) and name in names.functions and not names_variable(value):
+                return at(value.token, FunctionName(names.functions[name]))
+        elif isinstance(value, FunctionName):
+            value.name = names.functions.get(value.name, value.name)
         elif isinstance(value, Call):
             self.rewrite_call(value, names, prefix)
         elif isinstance(value, Assign):
             value.type_name = self.type_name(value.type_name, names, value.token)
-        elif isinstance(value, Function):
-            if any(name in names.types for name in value.type_params):
+        elif isinstance(value, (Function, Lambda)):
+            if isinstance(value, Function) and any(name in names.types for name in value.type_params):
                 raise SourceError("parâmetro de tipo duplicado ou reservado", value.token)
             value.params = self.typed(value.params, names, value.token)
             value.result_type = self.type_name(value.result_type, names, value.token)
@@ -88,10 +100,12 @@ class Linker:
         return value
 
     def rewrite_call(self, node, names, prefix):
-        if node.name in ("spawn", "parallel_map") and node.args and isinstance(node.args[0], Literal):
+        if node.name in TASK_STARTERS and node.args and not getattr(node, "calls_value", False):
             # These built-ins receive the function name as a literal string.
             target = node.args[0]
-            if type(target.value) is str:
+            if isinstance(target, Member) and dotted(target) in names.functions:
+                node.args[0] = at(target.token, Literal(names.functions[dotted(target)]))
+            elif isinstance(target, Literal) and type(target.value) is str:
                 target.value = names.functions.get(target.value, prefix + target.value)
         internal = names.functions.get(node.name) or names.constructor(node.name)
         if internal:
@@ -99,7 +113,7 @@ class Linker:
         elif node.name in BUILTINS:
             if prefix and node.name in REPLACEABLE_BUILTINS:
                 self.builtins_used.setdefault(node.name, node.token)
-        else:
+        elif not hasattr(node, "variable"):
             self.missing.append((node.name, node.token))
             node.name = prefix + node.name
 
@@ -216,6 +230,7 @@ class Linker:
                     raise SourceError(f"função duplicada ou reservada: {node.name}", node.token)
             refuse_hidden(declared, exports.enums)
             names = self.imports(nodes, path.parent)
+            resolve(declared, [node.name for node in nodes if isinstance(node, Import)])
             names.functions.update(exports.functions)
             names.types.update(exports.types)
             names.enums.update(exports.enums)
@@ -238,6 +253,7 @@ class Linker:
             if isinstance(node, (Function, Extern, Struct, Enum)) and node.name in self.builtins_used:
                 module = Path(self.builtins_used[node.name].source).name
                 raise SourceError(f"o módulo {module} usa a função {node.name} da linguagem; escolha outro nome", node.token)
+        resolve(root, [node.name for node in nodes if isinstance(node, Import)])
         self.rewrite(root, names)
         self.check_missing()
         return self.declarations + root

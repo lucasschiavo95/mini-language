@@ -2,7 +2,7 @@
 from dataclasses import fields, is_dataclass
 from difflib import get_close_matches
 
-from mini_runtime.frontend.ast_nodes import Assign, Case, Enum, For, Function, Member, Try, Variable
+from mini_runtime.frontend.ast_nodes import Assign, Case, Enum, For, Function, Lambda, Member, Try, Variable
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.matching import VARIANTS
 
@@ -36,7 +36,7 @@ def bound_names(node):
     """Return the variables that a node declares."""
     if isinstance(node, Assign):
         return [node.name] if node.declared else []
-    if isinstance(node, Function):
+    if isinstance(node, (Function, Lambda)):
         return [name for name, _ in node.params]
     if isinstance(node, Case):
         return node.names

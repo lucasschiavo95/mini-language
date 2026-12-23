@@ -2,6 +2,13 @@
 SOURCE = r"""typedef struct MiniList MiniList;
 typedef union { int64_t i; double f; bool b; const char *s; void *p; } MiniValue;
 typedef struct { int tag; MiniValue value; } MiniVariant;
+/* A function receives its own value, which holds the variables that it keeps. */
+typedef void (*MiniCode)(void);
+typedef struct { MiniCode code; const char *label; MiniValue captures[]; } MiniFunction;
+static MiniFunction *function_new(MiniCode code, size_t count) {
+    MiniFunction *f = mini_alloc(sizeof(*f) + count * sizeof(MiniValue));
+    f->code = code; f->label = "fn"; return f;
+}
 static MiniVariant *variant_new(int tag, MiniValue value) {
     MiniVariant *v = mini_alloc(sizeof(*v)); v->tag = tag; v->value = value; return v;
 }
@@ -86,8 +93,11 @@ static size_t list_index(MiniList *l, int64_t i) {
 static bool sorts_before(char type, MiniValue a, MiniValue b) {
     return type == 's' ? strcmp(a.s, b.s) < 0 : type == 'f' ? a.f < b.f : a.i < b.i;
 }
-/* Merge sort, which keeps equal elements in order as the VM does. */
-static MiniList *list_sort(MiniList *source, char type) {
+static bool entry_before(char type, MiniList *keys, MiniValue a, MiniValue b) {
+    return keys ? sorts_before(type, keys->items[a.i], keys->items[b.i]) : sorts_before(type, a, b);
+}
+/* Merge sort, which keeps equal elements in order as the VM does. With keys, the elements are positions of keys. */
+static MiniList *list_merge_sort(MiniList *source, MiniList *keys, char type) {
     size_t n = source->len;
     MiniList *list = list_new(n);
     if (!n) return list;
@@ -98,13 +108,21 @@ static MiniList *list_sort(MiniList *source, char type) {
             size_t middle = n - start < width ? n : start + width, end = n - middle < width ? n : middle + width;
             size_t a = start, b = middle;
             for (size_t i = start; i < end; ++i)
-                to[i] = b < end && (a == middle || sorts_before(type, from[b], from[a])) ? from[b++] : from[a++];
+                to[i] = b < end && (a == middle || entry_before(type, keys, from[b], from[a])) ? from[b++] : from[a++];
         }
         MiniValue *swap = from; from = to; to = swap;
     }
     list->items = from;
     mini_free(to);
     return list;
+}
+static MiniList *list_sort(MiniList *source, char type) { return list_merge_sort(source, NULL, type); }
+/* Fill a list with the elements of another in the order of their keys. */
+static void list_arrange(MiniList *result, MiniList *source, MiniList *keys, char type) {
+    MiniList *positions = list_new(source->len);
+    for (size_t i = 0; i < source->len; ++i) positions->items[i].i = (int64_t)i;
+    MiniList *sorted = list_merge_sort(positions, keys, type);
+    for (size_t i = 0; i < source->len; ++i) result->items[i] = source->items[sorted->items[i].i];
 }
 static MiniList *list_slice(MiniList *source, int64_t start, int64_t end) {
     start = slice_position(start, (int64_t)source->len); end = slice_position(end, (int64_t)source->len);

@@ -187,6 +187,23 @@ print(value)
                         self.check_renamed(folder, files, changes)
                         self.assertEqual(len({str(edit) for edit in edits}), len(edits))
 
+    def test_names_inside_function_values(self):
+        source = ("struct P { age: int, f: fn(int) -> int }\nfn d(x: int) -> int { return x }\nfn new(n: int) -> P { return P(n, d) }\n"
+                  "let g: fn(int) -> P = new\nlet base = 1\nlet ps = sort_by(map([1], g), fn(q) => q.age + base)\n"
+                  "print(g(3).age)\nlet p = new(1)\nprint(p.f(2) + p.age)\n"
+                  "let s = fn(a: int, b: P) { let base = a; print(base + b.age + b.f(1)) }\n")
+        # The position of each name and how many times it appears.
+        for name, (line, column, uses) in {
+            "field": (1, 12, 5), "function field": (1, 22, 3), "function": (2, 4, 2), "type": (1, 8, 5), "global": (5, 5, 2),
+            "parameter": (6, 34, 2), "hidden": (10, 32, 2), "function value": (4, 5, 3),
+        }.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                folder = Path(directory).resolve()
+                changes = {folder / path.name: edits for path, edits in
+                           self.rename(folder / "main.mini", source, line, column).items()}
+                self.assertEqual(sum(map(len, changes.values())), uses)
+                self.check_renamed(folder, {"main": source}, changes)
+
     def test_uncertain_field_is_not_renamed(self):
         source = "struct P { x: int }\nlet p = nada(1)\nprint(p.x)\n"
         with self.assertRaisesRegex(ValueError, "não pode ser renomeado com segurança"):

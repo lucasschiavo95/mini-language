@@ -1,16 +1,20 @@
 """Static type checker."""
-from mini_runtime.frontend.ast_nodes import DictLiteral, ListLiteral, NodeVisitor
+from mini_runtime.frontend.ast_nodes import Call, DictLiteral, FunctionName, Lambda, ListLiteral, NodeVisitor
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import suggestion
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
 from mini_runtime.semantics.checker_expressions import ExpressionChecks
+from mini_runtime.semantics.checker_functions import FunctionChecks
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, split_type, merge_types, freezable
 
+# The type argument that says what each variant holds.
+VARIANT_TYPES = {"Some": 0, "Ok": 0, "Err": -1}
 
-class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks):
+
+class Checker(NodeVisitor, ExpressionChecks, FunctionChecks, StatementChecks, DeclarationChecks):
     def __init__(self):
         self.functions = {}
         self.structs = {}
@@ -44,7 +48,10 @@ class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks)
         if name is None:
             return
         base, args = split_type(name)
-        if base in TYPE_ARITIES:
+        if base == "fn":
+            for arg in filter(None, args):
+                self.validate_type(node, arg, variables)
+        elif base in TYPE_ARITIES:
             if len(args) != TYPE_ARITIES[base]:
                 self.error(node, f"quantidade incorreta de tipos em {name}")
             if base == "dict" and args[0] not in {"int", "bool", "string", *variables}:
@@ -75,11 +82,16 @@ class Checker(NodeVisitor, ExpressionChecks, StatementChecks, DeclarationChecks)
             self.error(node, str(error))
 
     def contextual(self, node, scope, expected):
-        """Check collection literals against an explicit annotation."""
+        """Check functions and collection literals against an explicit annotation."""
+        if isinstance(node, (FunctionName, Lambda)):
+            return self.function_literal(node, scope, expected)
         base, args = split_type(expected) if expected else ("", ())
         if len(args) != TYPE_ARITIES.get(base, 0):
             # The declaration already reported this annotation.
             return self.expression(node, scope)
+        if isinstance(node, Call) and node.name in VARIANT_TYPES and base in ("Option", "Result") and len(node.args) == 1:
+            if isinstance(node.args[0], (FunctionName, Lambda)):
+                self.function_literal(node.args[0], scope, args[VARIANT_TYPES[node.name]])
         if isinstance(node, ListLiteral) and base == "list":
             for item in node.items:
                 self.require(item, self.contextual(item, scope, args[0]), args[0])
