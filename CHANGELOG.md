@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.17.0
 
 - Listas, dicionários, chamadas, parâmetros, tipos e expressões entre parênteses podem ocupar várias
   linhas, e o último item pode ter vírgula.
