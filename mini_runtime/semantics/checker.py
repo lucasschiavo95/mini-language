@@ -1,7 +1,7 @@
 """Static type checker."""
 import re
 
-from mini_runtime.frontend.ast_nodes import Binary, Call, DictLiteral, FunctionName, Lambda, ListLiteral, NodeVisitor
+from mini_runtime.frontend.ast_nodes import Binary, Call, DictLiteral, FunctionName, If, Lambda, ListLiteral, Match, NodeVisitor
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import suggestion
 from mini_runtime.semantics.checker_calls import CallChecks
@@ -23,6 +23,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         self.enums = {}
         self.defaults = {}  # Parameters and fields of each function and structure that calls may leave out.
         self.global_scope = Scope()
+        self.branches = None  # What the blocks of the if or match used as a value have in common.
         self.modules = {}  # What comes before the names of each module, by its file.
         self.type_vars = set()
         self.loop_depth = 0
@@ -90,6 +91,8 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         """Check functions and collection literals against an explicit annotation."""
         if isinstance(node, (FunctionName, Lambda)):
             return self.function_literal(node, scope, expected)
+        if isinstance(node, (If, Match)):
+            return self.branches_type(node, scope, expected)
         base, args = split_type(expected) if expected else ("", ())
         if len(args) != TYPE_ARITIES.get(base, 0):
             # The declaration already reported this annotation.

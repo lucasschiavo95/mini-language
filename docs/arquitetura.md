@@ -47,6 +47,8 @@ escolhido por `NodeVisitor`. Para acrescentar um nó, crie o método em cada eta
 `lowering.py` traduz `match`, `+=` e `$"..."` para nós mais simples, e a VM e o
 backend C usam a mesma tradução. As regras dos casos de `match` ficam em `matching.py`,
 e as que dependem da declaração de um enum, em `enums.py`.
+Um `if` ou `match` usado como valor é o mesmo nó do comando. `block_values.py` confere os blocos e troca a última
+expressão de cada um por `BlockValue`, que deixa o valor na pilha da VM ou o guarda em uma variável em C.
 `closures.py` decide se um nome é variável ou função e encontra as variáveis que cada função anônima guarda.
 O linker e o compilador a chamam antes de qualquer outra etapa.
 `defaults.py` completa as chamadas e os valores de estruturas com os valores padrão antes da verificação e da compilação.

@@ -3,6 +3,7 @@ from mini_runtime.frontend.ast_nodes import (
     Binary, Block, Call, CallValue, DictLiteral, Formatted, Index, Interpolation, Lambda, ListLiteral, Literal, Member, Return,
     Slice, Unary, Variable,
 )
+from mini_runtime.frontend.block_values import give_value
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.strings import unescape, unindent, value_format
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
@@ -150,6 +151,10 @@ class ExpressionParser:
             return self.mark(ListLiteral(self.items("]", self.expression)), token)
         if token.value == "fn":
             return self.mark(self.anonymous_function(), token)
+        if token.value == "if" or token.value == "match" and self.starts_match_value():
+            self.advance()
+            node = self.if_statement() if token.value == "if" else self.match_statement()
+            return give_value(self.mark(node, token))
         if token.kind == "NAME":
             return self.name_or_call(token)
         self.expected("valor, variável, lista ou '('")

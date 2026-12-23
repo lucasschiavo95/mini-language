@@ -1,16 +1,27 @@
 """Static checks for statements and control flow."""
-from mini_runtime.frontend.ast_nodes import Call, CallValue, ListLiteral
+from dataclasses import dataclass
+
+from mini_runtime.frontend.ast_nodes import Call, CallValue, Lambda, ListLiteral
+from mini_runtime.frontend.block_values import LABELS
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import check_cases
 from mini_runtime.frontend.lowering import ITEM, binding, subject, update
 from mini_runtime.runtime.collections_ops import NOT_A_LIST, wrong_size
 from mini_runtime.semantics.checker_scope import Scope
-from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, split_type
+from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, merge_types, split_type
 
 # The result type of a function that only runs its statements. Outside functions it is None.
 NO_VALUE = ""
 # The result type of an anonymous function that left it out.
 UNKNOWN = "?"
+
+
+@dataclass
+class Branches:
+    """The blocks of an if or match used as a value, with the type found so far."""
+    label: str
+    expected: str | None
+    type_name: str | None = None
 
 
 class StatementChecks:
@@ -89,12 +100,41 @@ class StatementChecks:
 
     def check_ExpressionStatement(self, node, scope, result_type):
         call = node.value
+        if isinstance(call, Lambda):
+            self.error(call, "função sem nome: guarde-a em uma variável ou passe-a a outra função")
         if not isinstance(call, (Call, CallValue)):
             self.expression(call, scope)
             return False
         node.gives_value = self.call_type(call, scope) is not None
+        return self.ends_program(call, scope)
+
+    def ends_program(self, call, scope):
         return (isinstance(call, Call) and call.name in ENDING_BUILTINS and call.name not in self.functions
                 and not self.called_variable(call, scope))
+
+    def branches_type(self, node, scope, expected=None):
+        """Return the type of an if or match used as a value, which every block shares."""
+        label = LABELS[type(node)]
+        outer, self.branches = (self.branches, self.collect_errors), Branches(label, expected)
+        self.collect_errors = False  # The statement around the expression reports its first error.
+        try:
+            self.visit_node("check_", node, scope, None)
+            if self.branches.type_name is None:
+                self.error(node, f"nenhum bloco do {label} dá um valor")
+            return self.branches.type_name
+        finally:
+            self.branches, self.collect_errors = outer
+
+    def check_BlockValue(self, node, scope, result_type):
+        branches = self.branches
+        if self.ends_program(node.value, scope):
+            self.call_type(node.value, scope)
+            return
+        kind = self.contextual(node.value, scope, branches.expected)
+        merged = kind if branches.type_name is None else merge_types(branches.type_name, kind)
+        if merged is None:
+            self.error(node, f"os blocos do {branches.label} dão tipos diferentes: {branches.type_name} e {kind}")
+        branches.type_name = merged
 
     def check_Print(self, node, scope, result_type):
         self.expression(node.value, scope)

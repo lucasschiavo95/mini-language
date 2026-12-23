@@ -2,7 +2,8 @@
 from dataclasses import dataclass, fields, is_dataclass
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, CallValue, Enum, Extern, Function, Import, ListLiteral, Literal, Member, Struct, Variable,
+    Assign, BlockValue, Call, CallValue, Enum, Extern, Function, If, Import, ListLiteral, Literal, Match,
+    Member, Struct, Variable,
 )
 from mini_runtime.frontend.closures import member_of
 from mini_runtime.frontend.compiler import parse_source
@@ -143,6 +144,11 @@ class Symbols:
         if isinstance(node, Variable):
             symbol = scope.lookup(node.name)
             return symbol.type_name if symbol and symbol.kind != "function" else None
+        if isinstance(node, (If, Match)):
+            bodies = [node.body, node.otherwise] if isinstance(node, If) else [case.body for case in node.cases]
+            return next(filter(None, (self.type_of(body[-1], scope) for body in bodies)), None)
+        if isinstance(node, BlockValue):
+            return self.type_of(node.value, scope)
         if isinstance(node, ListLiteral) and node.items:
             kind = self.type_of(node.items[0], scope)
             return kind and list_type(kind)

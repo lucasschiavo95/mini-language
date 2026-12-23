@@ -247,6 +247,18 @@ class Compiler(NodeVisitor):
         self.block(node.otherwise)
         self.patch(end)
 
+    def expression_If(self, node):
+        """Run the statement, whose blocks leave their value on the stack."""
+        # No exit leaves the value, so the loops around it do not matter to what is inside.
+        loops, self.loops = self.loops, []
+        self.visit_node("statement_", node)
+        self.loops = loops
+
+    expression_Match = expression_If
+
+    def statement_BlockValue(self, node):
+        self.expression(node.value)
+
     def statement_Match(self, node):
         if node.family == "enum":
             check_untyped_cases(node, self.enums)

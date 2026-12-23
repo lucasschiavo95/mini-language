@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.12 specification."""
+"""Executable examples for the Mini 2.13 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.12"
+SPEC_VERSION = "2.13"
 CASES = [
     ("let xs = [\n  1,\n  2,\n]\nprint(max(\n  xs[0]\n  + 5,\n  xs[1],\n))", ["6"], None),
     ("let d = {\n  1: 2,\nprint(d)", None, "'{' foi aberto na linha 1"),
@@ -52,6 +52,12 @@ CASES = [
     ('match parse_int("7") { Ok(n) { print(n) } Err(e) { print(e) } }', ["7"], None),
     ('match parse_int("7") { Ok(n) { print(n) } }', None, "match incompleto: falta Err"),
     ('match 5 { 1, 5 { print("a") } else { print("b") } }', ["a"], None),
+    ('let n = 3; let a = if n > 2 { let d = n * 2; d } else { 0 }; print(a + 1)', ["7"], None),
+    ('print(match parse_int("x") { Ok(n) { n } Err(e) { -1 } })', ["-1"], None),
+    ('let a = if true { 1 } else { fail("x") }; print(a)', ["1"], None),
+    ('let a = if true { 1 }', None, "um if usado como valor precisa de else"),
+    ('let a = if true { 1 } else { "x" }', None, "os blocos do if dão tipos diferentes: int e string"),
+    ('while true { let a = if true { break } else { 1 } }', None, "break não pode sair"),
     ('let xs = [1]; let f = freeze(xs); xs[0] = 2; print(f[0])', ["1"], None),
     ('let f = freeze([1]); f[0] = 2', None, "atribuição por índice"),
     ('print(unwrap(to_int("42")))', ["42"], None),

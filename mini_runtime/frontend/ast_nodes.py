@@ -172,6 +172,12 @@ class Print:
 
 
 @dataclass
+class BlockValue:
+    """The value at the end of each block of an if or match used as an expression."""
+    value: object
+
+
+@dataclass
 class If:
     condition: object
     body: list
