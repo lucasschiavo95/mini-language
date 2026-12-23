@@ -1,4 +1,4 @@
-# Especificação do Mini 2.8
+# Especificação do Mini 2.9
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -58,6 +58,10 @@ sublinhado e não podem começar com dígito. Comentários começam com `#`.
 Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
 `_` entre dígitos e expoente com `e`, que produz `float`.
 
+Quebras de linha são ignoradas entre parênteses, entre colchetes e entre as chaves de um dicionário.
+Dentro dos blocos `{ ... }` elas separam comandos, mesmo que o bloco esteja entre parênteses.
+Uma string, inclusive as expressões de uma string com `$`, ocupa uma só linha.
+
 ## Gramática resumida
 
 ```ebnf
@@ -106,6 +110,10 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
 
 Os campos de uma estrutura e as variantes de um enum também podem ser separados
 por vírgula.
+
+Toda sequência separada por vírgulas entre parênteses, colchetes ou chaves aceita uma vírgula depois do
+último item, assim como `print`. Ela não é aceita em uma sequência vazia, em uma expressão entre parênteses
+nem em um índice.
 
 Expressões incluem literais, nomes, chamadas, funções anônimas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
 

@@ -29,6 +29,9 @@ class Parser(ExpressionParser):
         self.tokens = tokens
         self.index = 0
         self.depth = 0
+        self.previous = None
+        self.opening = None  # The innermost open bracket.
+        self.joined = False  # Whether line breaks are ignored, as inside parentheses, lists and dictionaries.
 
     @property
     def current(self):
@@ -37,7 +40,43 @@ class Parser(ExpressionParser):
     def advance(self):
         token = self.current
         self.index += 1
+        self.previous = token
+        if self.joined:
+            self.skip_breaks()
         return token
+
+    def skip_breaks(self):
+        while self.current.kind == "NEWLINE":
+            self.index += 1
+
+    def following(self):
+        """Return the token after the current one."""
+        index = self.index + 1
+        while self.joined and self.tokens[index].kind == "NEWLINE":
+            index += 1
+        return self.tokens[index]
+
+    def open(self, joined=True):
+        """Enter the bracket that was just read and return the state that close restores."""
+        outer = self.opening, self.joined
+        self.opening, self.joined = self.previous, joined
+        if joined:
+            self.skip_breaks()
+        return outer
+
+    def close(self, closing, outer):
+        if self.current.value != closing:
+            self.expected(repr(closing))
+        # A line break after the bracket counts again if it does outside it.
+        self.opening, self.joined = outer
+        self.advance()
+
+    def expected(self, what):
+        """Report what is missing and the bracket still open in another line, which may be the cause."""
+        opening, hint = self.opening, ""
+        if opening and opening.line != self.current.line and (self.joined or self.current.kind == "EOF"):
+            hint = f"; {opening.value!r} foi aberto na linha {opening.line}"
+        self.error(f"esperado {what}{hint}")
 
     def error(self, message):
         token = self.current
@@ -55,16 +94,16 @@ class Parser(ExpressionParser):
 
     def expect(self, value):
         if not self.accept(value):
-            self.error(f"esperado {value!r}")
+            self.expected(repr(value))
 
     def name(self):
         if self.current.kind != "NAME" or self.current.value in KEYWORDS:
-            self.error("esperado identificador")
+            self.expected("identificador")
         return self.advance().value
 
     def type_name(self):
         if self.current.kind != "NAME":
-            self.error("esperado nome de tipo")
+            self.expected("nome de tipo")
         name = self.advance().value
         if name == "fn":
             self.expect("(")
@@ -72,11 +111,7 @@ class Parser(ExpressionParser):
         if self.accept("."):
             name += "." + self.name()
         if self.accept("["):
-            args = [self.type_name()]
-            while self.accept(","):
-                args.append(self.type_name())
-            self.expect("]")
-            return name + "[" + ", ".join(args) + "]"
+            return name + "[" + ", ".join(self.items("]", self.type_name, required=True)) + "]"
         return name
 
     def result_type(self):
@@ -112,11 +147,12 @@ class Parser(ExpressionParser):
     def block(self):
         start = self.current
         self.expect("{")
+        outer = self.open(joined=False)
         self.depth += 1
         body = self.statements()
         self.depth -= 1
         end = self.current
-        self.expect("}")
+        self.close("}", outer)
         return Block(body, start, end)
 
     def statement(self):
@@ -134,14 +170,15 @@ class Parser(ExpressionParser):
             node = self.expression_statement()
         return self.mark(node, token)
 
-    def items(self, closing, parse_item):
-        """Parse items separated by commas up to the closing symbol."""
+    def items(self, closing, parse_item, required=False):
+        """Parse items separated by commas, with an optional last one, up to the closing symbol."""
+        outer = self.open()
         result = []
-        if not self.accept(closing):
+        while self.current.value != closing or required and not result:
             result.append(parse_item())
-            while not self.accept(closing):
-                self.expect(",")
-                result.append(parse_item())
+            if not self.accept(",") and self.current.value != closing:
+                self.expected(f"',' ou {closing!r}")
+        self.close(closing, outer)
         return result
 
     def typed_name(self):
@@ -254,12 +291,7 @@ class Parser(ExpressionParser):
 
     def function_statement(self):
         name = self.name()
-        type_params = []
-        if self.accept("["):
-            type_params.append(self.name())
-            while self.accept(","):
-                type_params.append(self.name())
-            self.expect("]")
+        type_params = self.items("]", self.name, required=True) if self.accept("[") else []
         self.expect("(")
         params, defaults, tokens = self.parameters()
         result_type = self.result_type()
@@ -302,7 +334,7 @@ class Parser(ExpressionParser):
             return self.optional_block("else")
         self.advance()
         start = self.current
-        return Block([self.statement()], start, self.tokens[self.index - 1])
+        return Block([self.statement()], start, self.previous)
 
     def starts_statement(self):
         """Tell the statement from a variable or function with the name match or enum."""
@@ -317,7 +349,8 @@ class Parser(ExpressionParser):
                     or following.value == "-")
         index, depth = self.index + 1, 0
         while self.tokens[index].kind != "EOF":
-            depth += {"(": 1, ")": -1}.get(self.tokens[index].value, 0)
+            if self.tokens[index].kind == "OP":
+                depth += {"(": 1, ")": -1}.get(self.tokens[index].value, 0)
             index += 1
             if not depth:
                 break
@@ -329,7 +362,7 @@ class Parser(ExpressionParser):
         return after.kind not in ("NEWLINE", "EOF") and after.value not in (";", "}", "=", "[", ".", "?")
 
     def match_statement(self):
-        token = self.tokens[self.index - 1]
+        token = self.previous
         value = self.expression()
         self.separators()
         self.expect("{")
@@ -351,10 +384,11 @@ class Parser(ExpressionParser):
             tag = self.advance().value
             if tag != "Nothing":
                 self.expect("(")
+                outer = self.open()
                 names.append(self.name())
-                self.expect(")")
+                self.close(")", outer)
             elif self.accept("("):
-                self.expect(")")
+                self.close(")", self.open())
         elif self.current.kind in ("NUMBER", "STRING") or self.current.value in ("-", "true", "false"):
             values.append(self.match_value())
             while self.accept(","):
@@ -407,8 +441,10 @@ class Parser(ExpressionParser):
 
     def print_statement(self):
         self.expect("(")
+        outer = self.open()
         value = self.expression()
-        self.expect(")")
+        self.accept(",")
+        self.close(")", outer)
         return Print(value)
 
 

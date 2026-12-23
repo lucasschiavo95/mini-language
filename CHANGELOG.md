@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Listas, dicionários, chamadas, parâmetros, tipos e expressões entre parênteses podem ocupar várias
+  linhas, e o último item pode ter vírgula.
+- O erro de um parêntese, colchete ou chave sem fechar informa a linha em que ele foi aberto.
+- `mini fmt` indenta também o conteúdo de parênteses e colchetes.
+
 ## 2.16.0
 
 - Funções são valores: podem ficar em variáveis, coleções e campos, ser recebidas e retornadas.

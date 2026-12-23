@@ -25,7 +25,11 @@ print(map([1, 2, 3], dobro))
 print(filter([1, 2, 3, 4], fn(n) => n % 2 == 0))
 print(reduce([1, 2, 3, 4], 0, fn(soma, n) => soma + n))
 
-let produtos = [Produto("chá", 8.5, 3), Produto("café", 12.0, 0), Produto("açúcar", 5.25, 10)]
+let produtos = [
+    Produto("chá", 8.5, 3),
+    Produto("café", 12.0, 0),
+    Produto("açúcar", 5.25, 10),
+]
 for produto in sort_by(produtos, fn(p) => p.preco) {
     print($"{produto.nome}: {produto.preco}")
 }
@@ -35,7 +39,10 @@ let calcular = compor(somar_com(10), dobro)
 print(calcular(1))
 repetir(2, fn(i) => print($"volta {i + 1}"))
 
-let operacoes: dict[string, fn(int, int) -> int] = {"soma": fn(a, b) => a + b, "maior": max}
+let operacoes: dict[string, fn(int, int) -> int] = {
+    "soma": fn(a, b) => a + b,
+    "maior": max,
+}
 for nome, funcao in operacoes {
     print($"{nome}: {funcao(3, 4)}")
 }

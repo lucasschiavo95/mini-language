@@ -30,7 +30,7 @@ class ExpressionParser:
             return self.mark(Binary(node, op, self.sum()), token)
         if self.accept("in"):
             return self.mark(Binary(node, "in", self.sum()), token)
-        if self.current.value == "not" and self.tokens[self.index + 1].value == "in":
+        if self.current.value == "not" and self.following().value == "in":
             self.advance()
             self.advance()
             return self.mark(Unary("not", self.mark(Binary(node, "in", self.sum()), token)), token)
@@ -60,8 +60,9 @@ class ExpressionParser:
         node = self.primary()
         while True:
             if self.accept("["):
+                outer = self.open()
                 node = self.mark(self.index_or_slice(node), token)
-                self.expect("]")
+                self.close("]", outer)
             elif self.accept("."):
                 node = self.member(node, token)
             elif self.accept("("):
@@ -103,8 +104,9 @@ class ExpressionParser:
                 text = token.value.replace("{{", "{").replace("}}", "}")
                 parts.append(self.mark(Literal(self.unescape(token, f'"{text}"')), token))
             else:
+                outer = self.open()
                 parts.append(self.expression())
-                self.expect("}")
+                self.close("}", outer)
         self.advance()
         return Interpolation(parts)
 
@@ -125,8 +127,9 @@ class ExpressionParser:
         if self.accept("true") or self.accept("false"):
             return self.mark(Literal(token.value == "true"), token)
         if self.accept("("):
+            outer = self.open()
             node = self.expression()
-            self.expect(")")
+            self.close(")", outer)
             return node
         if self.accept("{"):
             return self.mark(DictLiteral(self.items("}", self.dictionary_entry)), token)
@@ -136,7 +139,7 @@ class ExpressionParser:
             return self.mark(self.anonymous_function(), token)
         if token.kind == "NAME":
             return self.name_or_call(token)
-        self.error("esperado valor, variável, lista ou '('")
+        self.expected("valor, variável, lista ou '('")
 
     def anonymous_function(self):
         """Parse fn(...) followed by a block or by => and the expression to return."""
@@ -152,11 +155,11 @@ class ExpressionParser:
             token = self.current
             # print is a statement, so the function returns no value.
             result = self.statement() if token.value == "print" else self.mark(Return(self.expression()), token)
-            body = Block([result], start, self.tokens[self.index - 1])
+            body = Block([result], start, self.previous)
         elif start.value == "{":
             body = self.block()
         else:
-            self.error("esperado => ou '{' depois dos parâmetros")
+            self.expected("=> ou '{' depois dos parâmetros")
         node = Lambda(params, result_type, body, arrow=arrow)
         node.param_tokens = tokens
         return node
@@ -193,7 +196,7 @@ class ExpressionParser:
 
         def argument():
             label = None
-            if self.current.kind == "NAME" and self.tokens[self.index + 1].value == ":":
+            if self.current.kind == "NAME" and self.following().value == ":":
                 label = self.advance()
                 self.expect(":")
             elif any(labels):
