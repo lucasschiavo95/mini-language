@@ -65,7 +65,7 @@ O fluxo `.github/workflows/ci.yml` roda em pull requests e em pushes para
 `main`. Um push novo cancela a rodada anterior da mesma branch. Ele testa
 Windows e Linux com Python 3.10 a 3.13. Valida o wheel em ambiente virtual e publica relatórios JSON.
 O fluxo `.github/workflows/macos.yml` testa o macOS com as mesmas versões em
-uma única máquina, em pushes para `main` que alteram o código. A espera por
+uma máquina Apple Silicon e uma Intel, em pushes para `main` que alteram o código. A espera por
 máquinas macOS pode ser longa, por isso ele não bloqueia o merge nem a release.
 Verifique o resultado dele e corrija falhas em uma versão PATCH.
 Quando o GitHub cancela o teste por falta de máquina, `macos-retry.yml` tenta de
