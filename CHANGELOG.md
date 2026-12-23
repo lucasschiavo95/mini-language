@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.18.0
 
 - Módulos podem ter constantes, como `const taxa = 2`, usadas como `modulo.taxa`.
 - `import modulo as apelido` dá outro nome ao módulo no arquivo que o importa.

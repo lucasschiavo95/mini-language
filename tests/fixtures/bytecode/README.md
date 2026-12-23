@@ -25,3 +25,7 @@ funções `find` e `values`, nomes que viraram funções da linguagem na versão
 da versão 2.15.0 publicada. O formato gerado é a versão 9. O programa declara as
 funções `map` e `reduce`, nomes que viraram funções da linguagem na versão seguinte, e
 tem uma variável com o nome de uma função.
+
+`mini-2.17.1.mbc` foi gerado de `mini-2.17.1.mini` e do módulo `listas.mini` pelo
+comando `mini build` da versão 2.17.1 publicada. O formato gerado é a versão 10. Nele, as
+funções de um módulo têm um nome interno que não pode aparecer nos erros.
