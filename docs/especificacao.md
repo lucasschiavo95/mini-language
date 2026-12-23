@@ -1,4 +1,4 @@
-# Especificação do Mini 2.17
+# Especificação do Mini 2.18
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -21,6 +21,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   elemento para cada destino; outro tamanho gera erro antes de qualquer atribuição. O valor é avaliado
   primeiro, e os destinos recebem os elementos da esquerda para a direita, cada um com seu índice ou campo
   avaliado nessa hora. `_` ignora o elemento.
+- `for [a, b] in valor { ... }` equivale a percorrer `valor` e começar cada volta com `let [a, b] = elemento`. Um nome
+  antes, como em `for i, [a, b] in valor`, recebe a posição ou a chave. Os nomes, exceto `_`, são diferentes entre si.
 - `round`, `floor` e `ceil` exigem `float` e retornam `int`. `round` escolhe o par
   mais próximo no meio exato. `round(valor, casas)` retorna `float`.
 - `pow` exige dois `int` ou dois `float`. Com `int`, o expoente não pode ser negativo e `pow(0, 0)` é `1`.
@@ -126,7 +128,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
                  | "[" destino { "," destino } "]" "=" expressao
                  | destino atribuicao expressao | "print" "(" expressao ")"
                  | condicional | selecao
-                 | "while" expressao bloco | "for" nome [ "," nome ] "in" expressao bloco
+                 | "while" expressao bloco | "for" ( nome [ "," ( nome | nomes ) ] | nomes ) "in" expressao bloco
                  | "try" bloco ( "catch" nome bloco [ "finally" bloco ]
                               | "finally" bloco )
                  | "break" | "continue" | "return" [ expressao ] | expressao ;
