@@ -130,6 +130,13 @@ static MiniList *list_slice(MiniList *source, int64_t start, int64_t end) {
     if (list->len) memcpy(list->items, source->items + start, list->len * sizeof(MiniValue));
     return list;
 }
+static MiniList *list_join(MiniList *a, MiniList *b) {
+    if (a->len > SIZE_MAX / sizeof(MiniValue) - b->len) fail("list overflow");
+    MiniList *list = list_new(a->len + b->len);
+    if (a->len) memcpy(list->items, a->items, a->len * sizeof(MiniValue));
+    if (b->len) memcpy(list->items + a->len, b->items, b->len * sizeof(MiniValue));
+    return list;
+}
 static MiniValue list_remove(MiniList *list, int64_t position) {
     size_t i = list_index(list, position);
     MiniValue value = list->items[i];

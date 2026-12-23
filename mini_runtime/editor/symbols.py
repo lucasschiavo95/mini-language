@@ -1,10 +1,12 @@
 """Lexical symbol resolution for editor features."""
 from dataclasses import dataclass, fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Call, CallValue, Enum, Extern, Function, Import, Literal, Member, Struct, Variable
+from mini_runtime.frontend.ast_nodes import (
+    Assign, Call, CallValue, Enum, Extern, Function, Import, Literal, Member, Struct, Variable,
+)
 from mini_runtime.frontend.closures import member_of
 from mini_runtime.frontend.compiler import parse_source
-from mini_runtime.semantics.type_algebra import split_type
+from mini_runtime.semantics.type_algebra import collection, split_type
 
 
 def key(token):
@@ -233,6 +235,13 @@ class Symbols:
             symbol.exported = node.constant and scope is self.root
         else:
             self.use(node.token, scope)
+
+    def visit_Unpack(self, node, scope):
+        self.children(node, scope)
+        base, args = collection(self.type_of(node.value, scope) or "")
+        for target in node.targets:
+            if isinstance(target, Assign) and target.declared and base == "list":
+                scope.names[target.name].type_name = target.type_name or args[0]
 
     def visit_Variable(self, node, scope):
         self.use(node.token, scope)

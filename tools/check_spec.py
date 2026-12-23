@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.11 specification."""
+"""Executable examples for the Mini 2.12 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.11"
+SPEC_VERSION = "2.12"
 CASES = [
     ("let xs = [\n  1,\n  2,\n]\nprint(max(\n  xs[0]\n  + 5,\n  xs[1],\n))", ["6"], None),
     ("let d = {\n  1: 2,\nprint(d)", None, "'{' foi aberto na linha 1"),
@@ -28,6 +28,11 @@ CASES = [
     ('struct P { x: int }; let p = P(1); let q = p; q.x += 2; print(p.x)', ["3"], None),
     ('let n = 2; print($"{n} {{}}")', ["2 {}"], None),
     ('print($"{[1]}")', None, "recebido list"),
+    ("let a = [1]; let b = a; a += [2] + []; print(a); print(b)", ["[1, 2]", "[1]"], None),
+    ('print([1] + ["a"])', None, "tipos iguais"),
+    ("let i = 0; let xs = [5, 6]; [i, xs[i], _] = [1, 7, 8]; let [a, b] = xs; print([a, b, i])", ["[5, 7, 1]"], None),
+    ("let a = 1; let b = 2; [a, b] = [b, a]; print([a, b])", ["[2, 1]"], None),
+    ("let xs = [1]; let [a, b] = xs", None, "esperado 2, recebido 1"),
     ('print($"{2.5:.2}|{-7:05}|{"a":3}|{1:3}|{"é":^3}")', ["2.50|-0007|a  |  1| é "], None),
     ('print($"{1:.2}")', None, "casas decimais exigem float"),
     ('let t = """\n    a\n\n      "b"\n    """\nprint(t)', ["a", "", '  "b"'], None),

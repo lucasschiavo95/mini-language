@@ -26,6 +26,8 @@ def stack_effect(op, args):
     if op in ("LIST", "DICT"):
         need = args[0] * (2 if op == "DICT" else 1)
         return need, 1 - need
+    if op == "UNPACK":
+        return 1, args[0] - 1
     if op in ("CALL", "CALL_NAMED"):
         return args[1], 1 - args[1]
     if op == "CALL_VARIABLE":

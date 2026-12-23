@@ -1,7 +1,7 @@
 """Static type checker."""
 import re
 
-from mini_runtime.frontend.ast_nodes import Call, DictLiteral, FunctionName, Lambda, ListLiteral, NodeVisitor
+from mini_runtime.frontend.ast_nodes import Binary, Call, DictLiteral, FunctionName, Lambda, ListLiteral, NodeVisitor
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import suggestion
 from mini_runtime.semantics.checker_calls import CallChecks
@@ -101,6 +101,9 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
             for item in node.items:
                 self.require(item, self.contextual(item, scope, args[0]), args[0])
             return expected
+        if isinstance(node, Binary) and node.op == "+" and base == "list":
+            left, right = (self.contextual(side, scope, expected) for side in (node.left, node.right))
+            return expected if compatible(left, expected) and compatible(right, expected) else self.expression(node, scope)
         if isinstance(node, DictLiteral) and base == "dict":
             for key, value in node.items:
                 self.require(key, self.expression(key, scope), args[0])

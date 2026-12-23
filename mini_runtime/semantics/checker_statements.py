@@ -1,8 +1,9 @@
 """Static checks for statements and control flow."""
-from mini_runtime.frontend.ast_nodes import Call, CallValue
+from mini_runtime.frontend.ast_nodes import Call, CallValue, ListLiteral
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import check_cases
-from mini_runtime.frontend.lowering import binding, subject, update
+from mini_runtime.frontend.lowering import ITEM, binding, subject, update
+from mini_runtime.runtime.collections_ops import NOT_A_LIST, wrong_size
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, split_type
 
@@ -54,6 +55,20 @@ class StatementChecks:
             scope.constants.add(node.name)
         # A wrong value does not make later uses of an annotated name wrong.
         self.require(node.value, actual, scope.types[node.name])
+
+    def check_Unpack(self, node, scope, result_type):
+        kind = self.contextual(node.value, scope, node.type_name)
+        if node.type_name:
+            self.validate_type(node, node.type_name, self.type_vars)
+            self.require(node.value, kind, node.type_name)
+            kind = node.type_name
+        base, args = collection(kind)
+        if base != "list":
+            self.error(node.value, f"{NOT_A_LIST}, recebido {kind}")
+        if isinstance(node.value, ListLiteral) and len(node.value.items) != len(node.targets):
+            self.error(node.value, wrong_size(len(node.targets), len(node.value.items)))
+        with scope.holding(ITEM, args[0]):
+            self.statements(node.targets, scope, result_type)
 
     def check_SetIndex(self, node, scope, result_type):
         container = self.expression(node.target.value, scope)

@@ -1,6 +1,6 @@
 """Statement emission for the C backend."""
 from mini_runtime.frontend.ast_nodes import Break, Call, CallValue
-from mini_runtime.frontend.lowering import branches, subject, update
+from mini_runtime.frontend.lowering import ITEM, branches, subject, update
 from mini_runtime.native.types import box, ctype, member_field, unbox
 from mini_runtime.semantics.checker import Scope
 from mini_runtime.semantics.typesystem import collection, split_type
@@ -36,6 +36,17 @@ class NativeStatements:
         else:
             with self.braces("{"):
                 self.nested(nodes, scope, symbols)
+
+    def emit_Unpack(self, node, scope, symbols):
+        kind = node.type_name or self.kind(node.value, scope)
+        value = self.expr(node.value, scope, symbols, node.type_name)
+        item = collection(kind)[1][0]
+        self.line(f'if ({value}->len != {len(node.targets)}) fail("wrong list size");')
+        # A target may change the list, so every element is read first.
+        for position in range(len(node.targets)):
+            symbols[f"{ITEM}{position}"] = self.temp(item, unbox(item, f"{value}->items[{position}]"))
+        with scope.holding(ITEM, item):
+            self.statements(node.targets, scope, symbols)
 
     def emit_SetField(self, node, scope, symbols):
         record = self.expr(node.target.value, scope, symbols)

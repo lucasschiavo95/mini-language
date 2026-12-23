@@ -4,11 +4,11 @@ import math
 from mini_runtime.frontend.ast_nodes import Binary, DictLiteral, ListLiteral, Literal, Variable
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.enums import constant_variant
-from mini_runtime.frontend.lowering import joined
+from mini_runtime.frontend.lowering import ITEM, joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, member_field, unbox
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
-from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, merge_types, split_type
+from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, merge_types, split_type
 
 SCALARS = ("int", "float", "bool")
 INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i", "//": "idiv_i"}
@@ -117,6 +117,9 @@ class NativeExpressions:
             self.line(f"dict_put({result}, {box(key_type, k)}, {box(value_type, v)});")
         return result
 
+    def expr_Item(self, node, kind, scope, symbols):
+        return symbols[f"{ITEM}{node.position}"]
+
     def expr_Index(self, node, kind, scope, symbols):
         value = self.expr(node.value, scope, symbols)
         index = self.expr(node.index, scope, symbols)
@@ -196,6 +199,8 @@ class NativeExpressions:
                 self.line(f"{result} = {self.expr(node.right, scope, symbols)};")
             return result
         right = self.expr(node.right, scope, symbols)
+        if is_list(kind):
+            return self.temp(kind, f"list_join({left}, {right})")
         operands = self.kind(node.left, scope), self.kind(node.right, scope)
         if node.op == "in":
             return self.membership(*operands, left, right)

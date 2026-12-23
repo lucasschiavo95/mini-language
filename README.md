@@ -101,6 +101,7 @@ terceiros, leia [segurança](docs/seguranca.md).
 
 - Tipos genéricos, estruturas, módulos, `Option`, `Result` e `try`/`catch`
 - Textos com valores formatados, como `$"{preco:.2}"`, e de várias linhas
+- Listas que se juntam com `+` e se separam com `let [a, b] = lista`
 - Arquivos, processos, HTTP, CSV, JSON e datas na biblioteca padrão
 - Tarefas e `parallel_map`, com limites de instruções, tarefas e tamanho de dados
 - Pacotes com lockfile, hashes e assinaturas opcionais

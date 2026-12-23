@@ -50,8 +50,8 @@ def execute_binary(op, left, right):
     elif op in ("EQ", "NE"):
         if not same:
             raise ValueError("Tipos incompatíveis na comparação")
-    elif not (same and kind is str and op in TEXT):
-        raise ValueError("Operação exige números, ou duas strings para somar e comparar")
+    elif not same or not (kind is str and op in TEXT or kind is list and op == "ADD"):
+        raise ValueError("Operação exige números, duas strings para somar e comparar ou duas listas para juntar")
     return BINARY[op](left, right)
 
 

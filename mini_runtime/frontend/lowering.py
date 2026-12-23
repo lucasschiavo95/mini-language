@@ -1,4 +1,4 @@
-"""Translate match, compound assignment and $"..." strings to simpler nodes for the checker, the VM and the C backend."""
+"""Translate match, compound and list assignment and $"..." strings to simpler nodes for the checker, the VM and the C backend."""
 from mini_runtime.frontend.ast_nodes import (
     Assign, Binary, Call, Formatted, Index, IsVariant, Literal, Member, SetField, SetIndex, Unary, Variable, VariantField,
 )
@@ -6,7 +6,7 @@ from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.semantics.builtin_catalog import FORMAT
 
 # These names keep a value that is evaluated once. No program can use them.
-SUBJECT, CONTAINER, POSITION = "(match)", "(container)", "(position)"
+SUBJECT, CONTAINER, POSITION, ITEM = "(match)", "(container)", "(position)", "(item)"
 
 
 def at(token, node):
@@ -78,6 +78,12 @@ def update(node):
     else:
         change = (SetField if isinstance(target, Member) else SetIndex)(target, value)
     return [*before, at(node.token, change)]
+
+
+def store(node):
+    """Return the statements that put an unpacked element in an index or field, whose own parts are evaluated first."""
+    change = type(node)(node.target, at(node.token, Variable(ITEM)))
+    return [at(node.token, Assign(ITEM, node.value, declared=True)), at(node.token, change)]
 
 
 def joined(node):

@@ -148,6 +148,20 @@ class Assign:
 
 
 @dataclass
+class Item:
+    """The element of the list being unpacked that belongs to the target at this position."""
+    position: int
+
+
+@dataclass
+class Unpack:
+    """An assignment like [a, b] = values. Each target is a statement whose value is an Item."""
+    value: object
+    targets: list
+    type_name: str | None = None
+
+
+@dataclass
 class ExpressionStatement:
     value: object
 

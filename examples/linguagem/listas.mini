@@ -1,0 +1,28 @@
+# Juntar listas com + e separar os elementos com [a, b].
+fn menor_e_maior(valores: list[int]) -> list[int] {
+    let ordem = sort(valores)
+    return [ordem[0], ordem[-1]]
+}
+
+let manha = [18, 21, 25]
+let tarde = [29, 31]
+let dia = manha + tarde
+dia += [24]
+print(dia)
+
+let [minima, maxima] = menor_e_maior(dia)
+print($"de {minima} a {maxima} graus")
+
+# O lado direito é calculado antes, então a sequência não precisa de uma variável extra.
+let a = 0
+let b = 1
+let fibonacci: list[int] = []
+while len(fibonacci) < 10 {
+    append(fibonacci, a)
+    [a, b] = [b, a + b]
+}
+print(fibonacci)
+
+# O nome _ ignora um elemento.
+const [ano, _, dia_do_mes] = unwrap(split_text("2026-12-23", "-"))
+print($"{dia_do_mes}/{ano}")

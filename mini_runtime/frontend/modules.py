@@ -4,7 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, Enum, Extern, Function, FunctionName, Import, Lambda, Literal, Member, SetField, Struct, Update,
+    Assign, Call, Enum, Extern, Function, FunctionName, Import, Lambda, Literal, Member, SetField, Struct, Unpack, Update,
     Variable, dotted,
 )
 from mini_runtime.frontend.closures import member_call, resolve
@@ -52,6 +52,8 @@ def check_module(nodes, name):
             continue
         if not isinstance(node, (Import, Function, Struct, Enum)):
             hint = f"; use const {node.name} = ..." if isinstance(node, Assign) and node.declared else ""
+            if isinstance(node, Unpack):
+                hint = "; declare cada constante com seu próprio const"
             raise SourceError(f"Módulo {name} só pode conter funções, estruturas, enums, constantes e importações{hint}", node.token)
 
 
@@ -145,6 +147,8 @@ class Linker:
                 value.name = names.constants.get(value.name, value.name)
             # Without let, the name could be a variable of the program that imports the module.
             value.undeclared = bool(names.prefix) and not value.declared and not value.bound
+            value.type_name = self.type_name(value.type_name, names, value.token)
+        elif isinstance(value, Unpack):
             value.type_name = self.type_name(value.type_name, names, value.token)
         elif isinstance(value, (Function, Lambda)):
             if isinstance(value, Function) and any(name in names.types for name in value.type_params):

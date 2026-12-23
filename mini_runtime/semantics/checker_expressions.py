@@ -2,6 +2,7 @@
 from mini_runtime.frontend.ast_nodes import Formatted
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant, suggestion
+from mini_runtime.frontend.lowering import ITEM
 from mini_runtime.runtime.conversions import format_problem
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.typesystem import (
@@ -82,6 +83,9 @@ class ExpressionChecks:
             self.error(node, "índice exige string, lista ou dicionário")
         return args[-1]
 
+    def type_of_Item(self, node, scope):
+        return scope.lookup(ITEM)
+
     def type_of_Slice(self, node, scope):
         value = self.expression(node.value, scope)
         if value != "string" and not is_list(value):
@@ -124,8 +128,14 @@ class ExpressionChecks:
             return "bool"
         if left == right == "string" and node.op in ("+", "<", "<=", ">", ">="):
             return "string" if node.op == "+" else "bool"
+        if node.op == "+" and is_list(left) and is_list(right):
+            return self.common(node, (left, right), "+")
         if not numeric:
-            hint = '; use $"{valor}" para formar o texto' if node.op == "+" and "string" in (left, right) else ""
+            hint = ""
+            if node.op == "+" and "string" in (left, right) and left in PRIMITIVES and right in PRIMITIVES:
+                hint = '; use $"{valor}" para formar o texto'
+            elif node.op == "+" and is_list(left) and compatible(right, split_type(left)[1][0]):
+                hint = "; use [valor] para juntar um elemento"
             self.error(node, f"{node.op} não aceita {left} e {right}{hint}")
         if node.op in ("<", "<=", ">", ">="):
             return "bool"

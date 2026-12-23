@@ -80,6 +80,12 @@ CASES = {
              "fn f(d: dict[string, list[int]], n: int) -> string { for k, v in d { try { if n in v { return k } } "
              'finally { print("f") } }; return "" }; print(f({"p": [1], "q": [2, 3]}, 3)); '
              'for i in range(3) { for k, v in d { let t = ""; for j, n in range(350) { t = t + $"{j}{k}" }; if v > 2 { break }; print(len(t)) } }',
+    "list_joins": 'let xs = [1, 2]; let ys = xs; xs += [3] + []; print(xs); print(ys); print(["é"] + ["b"] + ["c"]); let vazia: list[float] = [] + []; '
+                  'print(vazia + [1.5]); print([Nothing()] + [Some(1)]); print([[1]] + [[]]); let fs = [fn(x: int) => x + 1]; fs += [fn(x) => x * 9]; print(fs[1](2))',
+    "unpacking": 'struct P { a: int; b: list[int] }; fn f[T](xs: list[T]) -> list[T] { let [a, _, b]: list[T] = xs; return [b, a] } print(f(["a", "b", "c"])); print(f([1.5, 2.5, 3.5])); '
+                 'let a = 1; let b = 2; [a, b] = [b, a]; print([a, b]); let xs = [1, 2, 3]; [xs[1], xs[0]] = xs[:2]; print(xs); let p = P(1, [0, 0]); [p.a, p.b[p.a - 7], a] = [8, 9, a]; print(p.a); print(p.b); '
+                 'const [c, d] = freeze([1, 2]); print(c + d); for i in range(3) { let [u, v] = [i, a]; if u == 1 { continue }; print(u + v) } '
+                 'try { let [m] = xs; print(m) } catch e { print("tamanho") } finally { [a, b] = [0, 0] } print(a + b)',
     "slices": 'let xs = [1, 2, 3, 4, 5]; print(xs[1:3]); print(xs[:2]); print(xs[-2:]); print(xs[4:1]); print("ação😀"[1:-1]); '
               "print(xs[1:4][1:]); print(-7 // 2); print(7 // -2); let n = 17; n //= 5; print(n); "
               'let m = -9223372036854775808; try { print(m // -1) } catch e { print("limite") }; try { print(m // 0) } catch e { print("zero") }',

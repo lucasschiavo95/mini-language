@@ -1,13 +1,14 @@
 """Recursive-descent parser for Mini statements."""
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Block, Break, Case, Continue, Enum, ExpressionStatement, For, Function, If, Index, Literal, Match, Member, Print,
-    Return, SetField, SetIndex, Struct, Try, Update, Variable, While,
+    Assign, Block, Break, Case, Continue, Enum, ExpressionStatement, For, Function, If, Index, Item, ListLiteral, Literal, Match,
+    Member, Print, Return, SetField, SetIndex, Struct, Try, Unpack, Update, Variable, While,
 )
 from mini_runtime.frontend.cursor import KEYWORDS, TokenCursor
 from mini_runtime.frontend.declarations import DeclarationParser
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
 from mini_runtime.frontend.matching import VARIANTS, literal, validate_cases
+from mini_runtime.semantics.type_algebra import collection
 
 DECLARATIONS = {
     "import": "importações só podem aparecer",
@@ -74,6 +75,8 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
     def assignment(self):
         constant = self.accept("const")
         declared = constant or self.accept("let")
+        if declared and self.accept("["):
+            return self.unpacking(self.items("]", self.identifier), constant)
         name = self.identifier()
         annotation = self.type_name() if declared and self.accept(":") else None
         self.expect("=")
@@ -81,9 +84,43 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         node.name_token = name
         return node
 
+    def unpacking(self, names, constant):
+        """Parse the rest of let [a, b] = list."""
+        if not names:
+            raise SourceError("esperado ao menos um nome entre colchetes", self.previous)
+        start, annotation = self.current, None
+        if self.accept(":"):
+            start, annotation = self.current, self.type_name()
+        base, args = collection(annotation or "list[?]")
+        if base != "list" or len(args) != 1:
+            raise SourceError("o tipo depois de [a, b] é o da lista inteira, como list[int]", start)
+        targets = []
+        for position, name in enumerate(names):
+            item = self.mark(Item(position), name)
+            # The name _ stands for an element that the program does not use.
+            node = ExpressionStatement(item) if name.value == "_" else Assign(name.value, item, True, annotation and args[0], constant)
+            node.name_token = name
+            targets.append(self.mark(node, name))
+        self.expect("=")
+        return Unpack(self.expression(), targets, annotation)
+
+    def unpack_target(self, position, target):
+        item = self.mark(Item(position), target.token)
+        if isinstance(target, Variable):
+            node = ExpressionStatement(item) if target.name == "_" else Assign(target.name, item)
+        elif isinstance(target, (Index, Member)):
+            node = (SetIndex if isinstance(target, Index) else SetField)(target, item)
+        else:
+            raise SourceError("atribuição exige variável, índice ou campo", target.token)
+        return self.mark(node, target.token)
+
     def expression_statement(self):
         value = self.expression()
         operator = self.current.value
+        if operator == "=" and isinstance(value, ListLiteral) and value.items:
+            targets = [self.unpack_target(position, target) for position, target in enumerate(value.items)]
+            self.advance()
+            return Unpack(self.expression(), targets)
         if operator not in ("=", "+=", "-=", "*=", "/=", "//=", "%="):
             return ExpressionStatement(value)
         # A plain assignment to a name was already parsed; here the name is between parentheses.
