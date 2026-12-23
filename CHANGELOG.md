@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.17.1
 
 - O editor localiza a declaração e os usos de funções `extern`.
 
