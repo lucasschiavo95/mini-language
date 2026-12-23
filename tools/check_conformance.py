@@ -124,6 +124,18 @@ CASES = {
                'let a = A(1, d); print(a.add().add(2).add(y: log("y", 3), x: log("x", 4)).n); print(a.run(fn(x) => $"<{x}>")); print(a.run(fn(x) => x, [7])); '
                'print(a.op(5)); print(E.P.same().name()); print(E.Q(a).same().name()); print(map([a, A(2, d)], fn(b) => b.name())); print(a.fact(5)); '
                'let xs = [E.P, E.Q(a)]; for x in xs { print(x.name()) }; a.add(); try { a.add(9223372036854775807) } catch e { print(a.name()) }',
+    "generic_types": 'struct P[T] { v: T; xs: list[T] = []; n: int = 0; fn add(p, x: T, k: int = 1) -> P[T] { for i in range(k) { append(p.xs, x) }; p.n += k; return p } '
+                     'fn last(p) -> Option[T] { return if len(p.xs) > 0 { Some(p.xs[-1]) } else { Nothing() } } '
+                     'fn to[U](p, f: fn(T) -> U) -> P[U] { return P(f(p.v), map(p.xs, f), p.n) } }; '
+                     'enum E[T] { L, N(a: E[T], v: T, b: E[T]); fn all(e) -> list[T] { return match e { L { [] } N(a, v, b) { a.all() + [v] + b.all() } } } }; '
+                     'struct M[K, V] { d: dict[K, V] = {} }; struct R[T] { f: fn(T) -> bool, last: Option[T] = Nothing() }; '
+                     'fn mk[K, V]() -> M[K, V] { return M() }; fn size[T](xs: list[T]) -> int { return len(xs) }; '
+                     'let p = P(1.5); print(p.add(2.5).add(k: 2, x: 0.5)); print(p.last()); print(p.to(fn(x) => $"<{x}>")); p.v = 7.25; print(p.v); '
+                     'let e: E[bool] = E.L; print(e.all()); print(E.N(e, true, E.N(e, false, e))); print(E.N(e, true, e).all()); '
+                     'let m: M[string, P[int]] = mk(); m.d["a"] = P(3); m.d["a"].add(4); print(m); print(m == mk()); '
+                     'let r: R[string] = R(fn(s) => len(s) > 1); print(filter(["a", "bc"], r.f)); r.last = Some("z"); print(r.last); '
+                     'print(P(P("x")).to(fn(q) => q.v)); print([P(1), P(2)] == [P(1), P(2)]); print(P(1) in [P(3)]); '
+                     'print([]); print([] == []); print(size([])); print(map([], fn(x: int) => x)); try { print(e.all()[0]) } catch x { print("out") }',
     "line_breaks": 'struct P {\n x: int\n f: fn(\n int,\n ) -> int\n}\nlet ps = [\n P(\n 1,\n fn(n) {\n let m = n\n return m\n },\n ),\n]\n'
                    'print(\n ps[\n 0\n ]\n .f(\n 2,\n )\n + 1,\n)\nlet d = {\n "a": 1,\n "b": 2,\n}\nprint(d)\n',
     "functional": 'let xs = [5, 3, 8, 1]; print(filter(xs, fn(x) => x > 2)); print(sort_by(xs, fn(x) => -x)); '

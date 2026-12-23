@@ -52,7 +52,7 @@ class DeclaredTypes:
                 continue
             self.valid_types.add(current)
             base, args = split_type(current)
-            if base == "dict" and (args[0] in ("float", "json") or split_type(args[0])[1] or self.declared_type(args[0])):
+            if base == "dict" and args and (args[0] in ("float", "json") or split_type(args[0])[1] or self.declared_type(args[0])):
                 self.valid_types.clear()
                 self.error(node, f"{kind} teria {current}, mas chaves de dicionário devem ser string, int ou bool")
             pending.extend(self.held_types(current))

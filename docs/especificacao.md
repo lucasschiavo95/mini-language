@@ -1,4 +1,4 @@
-# Especificação do Mini 2.15
+# Especificação do Mini 2.16
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -55,6 +55,11 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   chamado, como em `valor.metodo(...)`, e não serve de valor.
 - `valor.nome(...)` chama o método ou, se não houver um, a função guardada no campo `nome`, que não aceita
   argumentos nomeados.
+- `struct Nome[T]` e `enum Nome[T]` declaram tipos genéricos, usados com um argumento para cada parâmetro, como em
+  `Nome[int]`. Os argumentos vêm dos valores dos campos ou do tipo esperado pelo contexto, e uma variável exige que
+  todos sejam conhecidos. `Nome[int]` e `Nome[string]` são tipos diferentes e incompatíveis.
+- Os métodos de um tipo genérico recebem os parâmetros dele e podem declarar outros, com nomes diferentes.
+- Um tipo genérico pode conter a si mesmo, mas não com argumentos cada vez maiores, como `S[list[T]]` dentro de `S[T]`.
 - `in` exige `string`, `list`, `dict` ou `Frozen` à direita e retorna `bool`.
 - Strings são ordenadas pelos pontos de código Unicode.
 - Em `$"..."`, cada expressão deve ter tipo primitivo e vira texto como em `to_string`.
@@ -102,11 +107,11 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     declaracao   = funcao | estrutura | enumeracao | externo | importacao ;
     funcao       = "fn" nome [ tipos_genericos ] "(" [ parametros ] ")"
                    [ "->" tipo ] bloco ;
-    estrutura    = "struct" nome "{" { metodo | parametro separador } [ parametro ] "}" ;
+    estrutura    = "struct" nome [ tipos_genericos ] "{" { metodo | parametro separador } [ parametro ] "}" ;
     metodo       = "fn" nome [ tipos_genericos ] "(" nome { "," parametro } ")"
                    [ "->" tipo ] bloco ;
     campo        = nome ":" tipo ;
-    enumeracao   = "enum" nome "{" { metodo | variante separador } [ variante ] "}" ;
+    enumeracao   = "enum" nome [ tipos_genericos ] "{" { metodo | variante separador } [ variante ] "}" ;
     variante     = nome [ "(" [ campo { "," campo } ] ")" ] ;
     externo      = "extern" "fn" nome "(" [ parametros ] ")" "->" tipo
                    "from" string [ "as" string ] ;
@@ -187,7 +192,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 12 e grava na versão 12.
+O runtime lê bytecode nas versões 1 a 13 e grava na versão 13.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

@@ -240,6 +240,46 @@ escreva `fn(valor) => conta.depositar(valor)`.
 
 Use um método para o que pertence à estrutura, e uma função para o que combina valores de vários tipos.
 
+### Estruturas genéricas
+
+Uma estrutura ou enum pode deixar um tipo em aberto, com um nome entre colchetes. Uma única `Pilha[T]` serve
+para `Pilha[int]`, `Pilha[string]` e qualquer outro tipo.
+
+```mini
+struct Pilha[T] {
+    itens: list[T] = []
+
+    fn empilhar(pilha, item: T) -> Pilha[T] {
+        append(pilha.itens, item)
+        return pilha
+    }
+
+    fn topo(pilha) -> Option[T] {
+        if len(pilha.itens) == 0 { return Nothing() }
+        return Some(pilha.itens[-1])
+    }
+
+    fn converter[U](pilha, funcao: fn(T) -> U) -> Pilha[U] {
+        return Pilha(map(pilha.itens, funcao))
+    }
+}
+
+let numeros: Pilha[int] = Pilha()
+numeros.empilhar(1).empilhar(2)
+print(numeros.topo())
+print(numeros.converter(fn(n) => $"n{n}"))
+
+let nomes = Pilha(["Ana"])
+print(nomes.topo())
+```
+
+O tipo vem dos valores, como em `Pilha(["Ana"])`. Se eles não bastam, como em uma pilha vazia, escreva-o na
+variável. Pode haver mais de um tipo, como em `struct Par[A, B] { a: A, b: B }`. Os métodos usam os tipos da
+estrutura sem declará-los de novo e podem ter outros, como `U` acima.
+
+Dentro da estrutura, nada se sabe sobre `T`: seus valores podem ser guardados, comparados com `==`, mostrados e
+passados adiante, mas não somados. Para isso, receba uma função, como em `converter`.
+
 ## Funções como valores
 
 O nome de uma função, sem parênteses, é um valor. Ele pode ficar em uma variável, lista,

@@ -1,0 +1,11 @@
+struct Conta {
+    dono: string
+    saldo: int = 0
+    fn depositar(conta, valor: int) -> Conta { conta.saldo += valor; return conta }
+    fn resumo(conta, moeda: string = "R$") -> string { return $"{conta.dono} tem {moeda} {conta.saldo}" }
+}
+enum Porta { Aberta, Fechada; fn nome(porta) -> string { return match porta { Aberta { "aberto" } Fechada { "fechado" } } } }
+let conta = Conta("Ana").depositar(10)
+print(conta.depositar(valor: 5).saldo)
+print(conta.resumo())
+print(Porta.Aberta.nome())

@@ -293,6 +293,15 @@ print(m.Outra(1).ver())
             with self.subTest(end=end):
                 self.assertEqual(self.complete(path, source + end), names)
 
+    def test_generic_types(self):
+        source = ("struct P[T] { x: T; xs: list[P[T]] = []; fn eu(p) -> P[T] { return p } }\nstruct Q { n: int }\n"
+                  "let p: P[Q] = P(Q(1))\nlet y = p.eu().x\nprint(y.n)\nprint(p.eu().x.n)\nprint(p.xs[0].x.n)\n")
+        path = Path(tempfile.gettempdir()).resolve() / "vazio-mini" / "main.mini"
+        self.assertEqual(self.complete(path, source + "p."), ["eu", "x", "xs"])
+        self.assertEqual(self.complete(path, source + "y."), ["n"])
+        self.assertEqual(len(self.rename(path, source, 2, 12)[path]), 4)
+        self.assertEqual(len(self.rename(path, source, 1, 8)[path]), 5)
+
     def test_uncertain_field_is_not_renamed(self):
         source = "struct P { x: int }\nlet p = nada(1)\nprint(p.x)\n"
         with self.assertRaisesRegex(ValueError, "não pode ser renomeado com segurança"):

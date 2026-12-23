@@ -1,5 +1,5 @@
 """C type and value conversion helpers."""
-from mini_runtime.semantics.typesystem import split_type
+from mini_runtime.semantics.typesystem import RESERVED_TYPES, split_type
 
 
 def c_string(value):
@@ -38,7 +38,7 @@ def ctype(name):
         return "MiniVariant *"
     if base == "fn":
         return "MiniFunction *"
-    if base.replace(".", "_").isidentifier() and base not in types and base != "json":
+    if base.replace(".", "_").isidentifier() and base not in types and base not in RESERVED_TYPES:
         return f"type{c_name(base)} *"
     if name not in types:
         raise ValueError(f"Tipo não suportado pelo backend C: {name}")

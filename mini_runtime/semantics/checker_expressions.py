@@ -81,7 +81,7 @@ class ExpressionChecks:
 
     def type_of_Index(self, node, scope):
         name = getattr(node.value, "name", None)
-        if name in self.type_params and isinstance(node.value, Variable):
+        if name in self.type_params and isinstance(node.value, Variable) and scope.lookup(name) is None:
             self.error(node, f"os tipos de {name} vêm dos valores ou da variável, como em let nome: {name}[...] = {name}(...)")
         value = self.expression(node.value, scope)
         index = self.expression(node.index, scope)

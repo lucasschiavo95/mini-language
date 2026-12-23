@@ -10,7 +10,7 @@ Use um compilador C instalado para gerar um executável.
 ## Recursos e limites
 
 O backend aceita valores escalares, strings UTF-8, listas tipadas,
-dicionários, estruturas, enums, funções genéricas especializadas, Option, Result,
+dicionários, estruturas e enums, inclusive genéricos, funções genéricas especializadas, Option, Result,
 argumentos nomeados, funções como valores e parte das funções externas primitivas.
 Comparações de coleções e estruturas tipadas e as funções de texto
 `starts_with`, `ends_with`, `split_text`, `join_text`, `replace` e `trim` são suportadas,
@@ -18,7 +18,8 @@ assim como `sort`, `slice`, `insert`, `remove`, `reverse`, `find`, `values`, `mi
 `round`, `floor`, `ceil`, `as_float`, `pow`, `map`, `filter`, `sort_by`, `reduce` e `fail`.
 `random_int`, `random_float`, `random_item`, `shuffle` e `random_seed` dão os mesmos valores que a VM para a
 mesma semente. As funções `regex_...` exigem a VM.
-Uma função genérica que compara valores é recusada quando recebe funções.
+Uma função genérica que compara valores é recusada quando recebe funções. Também é recusada a que chama a si mesma
+com tipos cada vez maiores, como `f([x])` dentro de `f[T](x: T)`.
 O operador `?`, `result_context` e `error_info` também são suportados. Parte da
 automação da VM ainda exige a VM, assim como concorrência e algumas
 operações de biblioteca.

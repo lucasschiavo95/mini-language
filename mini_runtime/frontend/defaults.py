@@ -42,8 +42,8 @@ def fill(call, target, copy=lambda value: value):
     return missing
 
 
-def copy_functions(value):
-    """Copy a default that is not a literal, since each call may use a generic function with other types."""
+def copied(value):
+    """Copy a default that is not a literal, since each call may use a generic function or type with other types."""
     return value if isinstance(value, Literal) else deepcopy(value)
 
 
@@ -82,7 +82,8 @@ class Defaults:
             pending.extend(list(item) if isinstance(item, list) else item for item in children(node))
             if isinstance(node, Call) and node.name in self.targets:
                 target = self.targets[node.name]
-                size += sum(self.size(target, name) for name in fill(node, target))
+                missing = fill(node, target, copied) if target.type_params else fill(node, target)
+                size += sum(self.size(target, name) for name in missing)
             if size > MAX_TREE_NODES:
                 raise ValueError("Os valores padrão excedem o limite de nós")
         return size
@@ -104,7 +105,7 @@ class Defaults:
         """Complete a call of a function, structure or method. A complete call does not change."""
         if name in self.targets:
             target = self.targets[name]
-            self.added += sum(self.size(target, item) for item in fill(call, target, copy_functions))
+            self.added += sum(self.size(target, item) for item in fill(call, target, copied))
             if self.added > MAX_TREE_NODES:
                 raise ValueError("Os valores padrão excedem o limite de nós")
 

@@ -39,8 +39,9 @@ class Record:
 
     def settle(self, annotation):
         """Learn from an annotation the types that the fields could not tell when the value was created."""
-        for name, known in zip(self.bindings, split_type(annotation)[1]):
-            self.bindings[name] = merge_types(self.bindings[name], known) or self.bindings[name]
+        for (name, known), arg in zip(list(self.bindings.items()), split_type(annotation)[1]):
+            if "?" in known:
+                self.bindings[name] = merge_types(known, arg) or known
 
     def __str__(self):
         fields = ", ".join(f"{key}={value}" for key, value in self.values.items())
@@ -163,7 +164,7 @@ def frozen_element(name):
 def collection(name):
     """Return the outer type of a collection and the types of what is read from it, still frozen if it is."""
     base, args = split_type(name)
-    if base != "Frozen":
+    if base != "Frozen" or not args:
         return base, args
     base, args = split_type(args[0])
     return base, tuple(map(frozen_element, args))

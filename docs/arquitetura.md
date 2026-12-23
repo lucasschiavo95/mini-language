@@ -55,6 +55,10 @@ Um método é uma função de nome `Tipo.metodo`, que o parser coloca logo depoi
 escreve em cada chamada o método que ela usa, e a partir daí ela é uma chamada comum na VM e em C. No modo dinâmico, sem
 verificador, o compilador emite `METHOD` e `CALL_METHOD`, que escolhem o método em execução. As regras comuns ficam em
 `methods.py`.
+Um tipo genérico é o texto `Nome[int]`. `checker_types.py` troca os parâmetros pelos argumentos nos campos e nas variantes.
+Quando só o contexto informa o tipo de uma expressão, o verificador o escreve no nó, em `full_type`, para o backend C.
+Na VM, um valor guarda em `Record.bindings` os tipos que seus campos mostram, com `?` para os que ainda não aparecem. Em C, há
+uma única estrutura para cada declaração, e seus campos são `MiniValue`.
 `defaults.py` completa as chamadas e os valores de estruturas com os valores padrão antes da verificação e da compilação.
 
 Os tipos e a compatibilidade entre eles ficam em `semantics/type_algebra.py`.
