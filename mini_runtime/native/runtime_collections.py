@@ -12,13 +12,21 @@ static MiniFunction *function_new(MiniCode code, size_t count) {
 static MiniVariant *variant_new(int tag, MiniValue value) {
     MiniVariant *v = mini_alloc(sizeof(*v)); v->tag = tag; v->value = value; return v;
 }
-static MiniValue variant_value(MiniVariant *v, int required) {
-    if (required == 3 ? v->tag != 3 : (v->tag != 1 && v->tag != 2)) fail("unwrap failed");
+static const char *value_text(char type, MiniValue value) {
+    return type == 's' ? value.s : type == 'i' ? integer_text(value.i) : type == 'f' ? float_text(value.f)
+        : type == 'b' ? (value.b ? "True" : "False") : "...";
+}
+static MiniValue variant_value(MiniVariant *v, char error_type) {
+    if (v->tag == 0) fail("unwrap falhou: Nothing");
+    if (v->tag == 3) fail(text_add(text_add("unwrap falhou: Err(", value_text(error_type, v->value)), ")"));
+    return v->value;
+}
+static MiniValue variant_error(MiniVariant *v) {
+    if (v->tag != 3) fail("unwrap_err exige Err");
     return v->value;
 }
 static MiniVariant *result_context(MiniVariant *v, const char *context) {
     if (v->tag == 2) return v;
-    if (v->tag != 3) fail("expected Result");
     MiniValue error = {0};
     error.s = text_add(text_add(context, ": "), v->value.s);
     return variant_new(3, error);
@@ -26,17 +34,14 @@ static MiniVariant *result_context(MiniVariant *v, const char *context) {
 struct MiniList { size_t len, cap; MiniValue *items; };
 static MiniList *list_new(size_t n) {
     MiniList *l = mini_alloc(sizeof(*l));
-    if (!l) fail("out of memory");
     l->len = n; l->cap = n; l->items = n ? mini_array(n, sizeof(MiniValue)) : NULL;
-    if (n && !l->items) fail("out of memory");
     return l;
 }
 static bool list_append(MiniList *l, MiniValue value) {
     if (l->len == l->cap) {
         size_t cap = l->cap ? l->cap * 2 : 4;
-        if (cap < l->cap || cap > SIZE_MAX / sizeof(MiniValue)) fail("list overflow");
+        if (cap < l->cap || cap > SIZE_MAX / sizeof(MiniValue)) no_memory();
         MiniValue *items = mini_resize(l->items, cap * sizeof(MiniValue));
-        if (!items) fail("out of memory");
         l->items = items; l->cap = cap;
     }
     l->items[l->len++] = value;
@@ -72,10 +77,10 @@ static const char *text_join(MiniList *list, const char *separator) {
     size_t total = 0, width = strlen(separator);
     for (size_t i = 0; i < list->len; ++i) {
         size_t n = strlen(list->items[i].s);
-        if (n > SIZE_MAX - total || (i && width > SIZE_MAX - total - n)) fail("string overflow");
+        if (n > SIZE_MAX - total || (i && width > SIZE_MAX - total - n)) too_long();
         total += n + (i ? width : 0);
     }
-    if (total == SIZE_MAX) fail("string overflow");
+    if (total == SIZE_MAX) too_long();
     char *result = mini_alloc(total + 1), *out = result;
     for (size_t i = 0; i < list->len; ++i) {
         if (i) { memcpy(out, separator, width); out += width; }
@@ -85,9 +90,14 @@ static const char *text_join(MiniList *list, const char *separator) {
     *out = 0;
     return result;
 }
+static void check_size(MiniList *l, size_t expected) {
+    if (l->len != expected)
+        fail(text_add(text_add(text_add("tamanho de lista incompatível: esperado ", integer_text((int64_t)expected)),
+                               ", recebido "), integer_text((int64_t)l->len)));
+}
 static size_t list_index(MiniList *l, int64_t i) {
     if (i < 0) i += (int64_t)l->len;
-    if (i < 0 || (uint64_t)i >= l->len) fail("index out of bounds");
+    if (i < 0 || (uint64_t)i >= l->len) fail("Índice fora do intervalo");
     return (size_t)i;
 }
 static bool sorts_before(char type, MiniValue a, MiniValue b) {
@@ -131,7 +141,7 @@ static MiniList *list_slice(MiniList *source, int64_t start, int64_t end) {
     return list;
 }
 static MiniList *list_join(MiniList *a, MiniList *b) {
-    if (a->len > SIZE_MAX / sizeof(MiniValue) - b->len) fail("list overflow");
+    if (a->len > SIZE_MAX / sizeof(MiniValue) - b->len) no_memory();
     MiniList *list = list_new(a->len + b->len);
     if (a->len) memcpy(list->items, a->items, a->len * sizeof(MiniValue));
     if (b->len) memcpy(list->items + a->len, b->items, b->len * sizeof(MiniValue));
@@ -145,7 +155,9 @@ static MiniValue list_remove(MiniList *list, int64_t position) {
 }
 static bool list_insert(MiniList *list, int64_t position, MiniValue value) {
     int64_t length = (int64_t)list->len;
-    if (position < -length || position > length) fail("index out of bounds");
+    if (position < -length || position > length)
+        fail(text_add(text_add(text_add("insert: posição ", integer_text(position)), " fora da lista de tamanho "),
+                      integer_text(length)));
     size_t i = (size_t)(position < 0 ? position + length : position);
     list_append(list, value);
     memmove(list->items + i + 1, list->items + i, ((size_t)length - i) * sizeof(MiniValue));
@@ -188,7 +200,6 @@ typedef struct { MiniValue key, value; } MiniEntry;
 typedef struct { size_t len, cap; char key_type; MiniEntry *items; size_t *slots, slot_count; } MiniDict;
 static MiniDict *dict_new(char key_type) {
     MiniDict *d = mini_alloc(sizeof(*d));
-    if (!d) fail("out of memory");
     d->key_type = key_type;
     return d;
 }
@@ -231,9 +242,12 @@ static size_t dict_find(MiniDict *d, MiniValue key) {
         if (key_equal(d->key_type, d->items[i].key, key)) return i;
     return d->len;
 }
+static void missing_key(MiniDict *d, MiniValue key) {
+    fail(text_add("Chave não encontrada: ", value_text(d->key_type, key)));
+}
 static MiniValue dict_get(MiniDict *d, MiniValue key) {
     size_t i = dict_find(d, key);
-    if (i == d->len) fail("key not found");
+    if (i == d->len) missing_key(d, key);
     return d->items[i].value;
 }
 static void dict_put(MiniDict *d, MiniValue key, MiniValue value) {
@@ -241,9 +255,8 @@ static void dict_put(MiniDict *d, MiniValue key, MiniValue value) {
     if (i == d->len) {
         if (d->len == d->cap) {
             size_t cap = d->cap ? d->cap * 2 : 4;
-            if (cap < d->cap || cap > SIZE_MAX / sizeof(MiniEntry)) fail("dictionary overflow");
+            if (cap < d->cap || cap > SIZE_MAX / sizeof(MiniEntry)) no_memory();
             MiniEntry *items = mini_resize(d->items, cap * sizeof(MiniEntry));
-            if (!items) fail("out of memory");
             d->items = items; d->cap = cap;
         }
         d->items[i].key = key; ++d->len;
@@ -253,7 +266,7 @@ static void dict_put(MiniDict *d, MiniValue key, MiniValue value) {
 }
 static MiniValue dict_remove(MiniDict *d, MiniValue key) {
     size_t i = dict_find(d, key);
-    if (i == d->len) fail("key not found");
+    if (i == d->len) missing_key(d, key);
     MiniValue value = d->items[i].value;
     memmove(d->items + i, d->items + i + 1, (--d->len - i) * sizeof(MiniEntry));
     if (d->slot_count) {
@@ -289,11 +302,11 @@ static MiniList *text_chars(const char *s) {
     return scratch_list(list);
 }
 static MiniList *range_list(int64_t start, int64_t end, int64_t step) {
-    if (!step) fail("range step is zero");
+    if (!step) fail("range exige passo diferente de zero");
     uint64_t distance = step > 0 ? (uint64_t)end - (uint64_t)start : (uint64_t)start - (uint64_t)end;
     uint64_t size = step > 0 ? (uint64_t)step : 0 - (uint64_t)step;
     uint64_t count = (step > 0 ? end > start : end < start) ? (distance - 1) / size + 1 : 0;
-    if (count > 100000) fail("range too large");
+    if (count > 100000) fail("range excede 100000 elementos");
     MiniList *list = list_new((size_t)count);
     for (size_t i = 0; i < list->len; ++i) list->items[i].i = i ? list->items[i - 1].i + step : start;
     return list;

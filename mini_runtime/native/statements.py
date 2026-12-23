@@ -16,7 +16,8 @@ PRINTERS = {
 class NativeStatements:
     def statements(self, nodes, scope, symbols):
         for node in nodes:
-            self.visit_node("emit_", node, scope, symbols)
+            with self.at(node.token):
+                self.visit_node("emit_", node, scope, symbols)
 
     def nested(self, nodes, scope, symbols):
         """Emit statements in a new lexical scope."""
@@ -45,7 +46,7 @@ class NativeStatements:
         else:
             item = collection(kind)[1][0]
             items = [(item, unbox(item, f"{value}->items[{position}]")) for position in range(len(node.targets))]
-            self.line(f'if ({value}->len != {len(node.targets)}) fail("wrong list size");')
+            self.line(f"check_size({value}, {len(node.targets)});")
         # A target may change the list, so every element is read first.
         for position, (item, place) in enumerate(items):
             symbols[f"{ITEM}{position}"] = self.temp(item, place)
@@ -79,7 +80,7 @@ class NativeStatements:
         while pending:
             for inner in self.checker.held_types(pending.pop()):
                 if inner == kind:
-                    self.line(f'if (mini_holds({value}, {container})) fail("cyclic values are not allowed");')
+                    self.line(f'if (mini_holds({value}, {container})) fail("Coleções cíclicas não são permitidas");')
                     return
                 if inner not in reached:
                     reached.add(inner)
@@ -145,11 +146,11 @@ class NativeStatements:
         """Emit phases 0 (body), 1 (handler), 2 (completed) and 3 (failed)."""
         ident = self.counter
         self.counter += 1
-        frame, phase, error = f"h_{ident}", f"phase_{ident}", f"error_{ident}"
+        frame, phase, error, place = f"h_{ident}", f"phase_{ident}", f"error_{ident}", f"place_{ident}"
         with self.braces("{"):
             self.line(f"MiniHandler {frame}; {frame}.prev = mini_handler; {frame}.scratch_mark = mini_scratch_mark(); "
                       f"{frame}.roots = mini_roots; mini_handler = &{frame};")
-            self.line(f"volatile int {phase} = 0; const char * volatile {error} = NULL;")
+            self.line(f"volatile int {phase} = 0; const char * volatile {error} = NULL, * volatile {place} = NULL;")
             with self.braces(f"if (setjmp({frame}.env) != 0) {{"):
                 self.line(f"if ({phase} == 0) {phase} = 1; else {phase} = 3;" if node.name else f"{phase} = 3;")
             self.cleanups.append((frame, node.final, scope, symbols.copy(), self.loop_depth))
@@ -161,11 +162,11 @@ class NativeStatements:
                     self.catch_body(node, f"caught_{ident}", scope, symbols)
                     self.line(f"{phase} = 2;")
             self.cleanups.pop()
-            self.line(f"if ({phase} == 3) {error} = mini_error;")
+            self.line(f"if ({phase} == 3) {{ {error} = mini_error; {place} = mini_error_place; }}")
             self.root_pointer(error, "string")
             self.line(f"mini_handler = {frame}.prev;")
             self.nested(node.final, scope, symbols)
-            self.line(f"if ({phase} == 3) fail({error});")
+            self.line(f"if ({phase} == 3) mini_raise({place}, {error});")
 
     def catch_body(self, node, name, scope, symbols):
         self.line(f"const char * volatile {name} = mini_error;")
@@ -214,7 +215,8 @@ class NativeStatements:
     def range_loop(self, node, scope, symbols):
         bounds = [self.expr(arg, scope, symbols) for arg in node.iterable.args]
         start, end = bounds if len(bounds) == 2 else ("INT64_C(0)", *bounds)
-        self.line(f'if ({end} > {start} && (uint64_t){end} - (uint64_t){start} > UINT64_C(100000)) fail("range too large");')
+        with self.at(node.iterable.token):
+            self.line(f'if ({end} > {start} && (uint64_t){end} - (uint64_t){start} > UINT64_C(100000)) fail("range excede 100000 elementos");')
         name = self.unique("v")
         with self.braces(f"for (volatile int64_t {name} = {start}; {name} < {end}; {name} = add_i({name}, 1)) {{"):
             self.line("mini_collect();")

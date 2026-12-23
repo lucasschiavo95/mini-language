@@ -13,7 +13,9 @@ próximos. A CLI mostra a posição e destaca o trecho quando disponível.
 
 Alterações incrementais usam posições UTF-16. Documentos abertos ainda não
 salvos participam dos diagnósticos. Quando a sintaxe está incompleta, a
-conclusão pode usar declarações obtidas dos tokens.
+conclusão pode usar declarações obtidas dos tokens. Depois de um ponto, ela
+usa o tipo do que vem antes, como em `notas[0].` ou na variável de um `for`,
+e oferece os campos e métodos, ou as variantes de um enum.
 
     mini debug examples/automacao/lotes.mini --break 6
     mini debug examples/automacao/lotes.mini

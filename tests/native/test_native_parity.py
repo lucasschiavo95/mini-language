@@ -304,6 +304,36 @@ print(Some([1, 2]) == Some([1, 2]))
 print(Ok(1) != Err("bad"))
 ''')
 
+    def test_errors_have_the_text_and_the_position_of_the_vm(self):
+        failures = ["print(1 // zero)", "print(1.5 % 0.0)", "print(9223372036854775807 * 9223372036854775807)", "print(xs[3])",
+                    "xs[1 // zero] = 2", 'd["b"] += 1', "print({true: 1}[false])", 'print("é"[1])', "insert(xs, 9, 1)", "remove(xs, 5)",
+                    "let [a, b] = xs", "print(unwrap(nada))", 'print(unwrap(to_int("x")))', "print(unwrap(erro))", "print(unwrap_err(certo))",
+                    "assert(zero == 1)", 'fail($"meu {zero}")', "print(sqrt(-1.0))", "print(pow(2, -1))", "print(pow(-1.0, 0.5))",
+                    "print(floor(1e300))", "print(round(1.5, 16))", 'print(replace("a", "", "b"))', "print(random_int(2, 1))",
+                    "print(random_item(slice(xs, 0, 0)))", "for i in range(0, 5, zero) { print(i) }", "for i in range(100001) { print(i) }",
+                    "try { try { fail(\"a\") } finally { print(1) } } catch e { fail(e + \"b\") }",
+                    "try { xs[7] = 1 } finally { try { print(1 // zero) } catch e { print(e) } }", "let no = No(); append(no.filhos, no)"]
+        self.compare("""
+struct No { filhos: list[No] = [] }
+let xs = [1]
+let d = {"a": 1}
+let zero = 0
+let nada: Option[int] = Nothing()
+let erro: Result[int, int] = Err(7)
+let certo: Result[int, string] = Ok(1)
+""" + "\n".join(f"try {{ {failure} }} catch e {{ print(e) }}" for failure in failures))
+
+    def test_error_that_ends_the_program(self):
+        for source, expected in {
+            'print(1)\nfn f(n: int) -> int { return 1 // n }\nprint(f(0))': "Erro: Linha 2, coluna 30: divisão por zero\n",
+            'print(1)\ntry { fail("meu erro") } finally { try { print([1][2]) } catch e { } }': "Erro: Linha 2, coluna 7: meu erro\n",
+        }.items():
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as directory:
+                exe = Path(directory) / ("program.exe" if os.name == "nt" else "program")
+                build(emit_c(parse_source(source)), exe)
+                result = subprocess.run([str(exe)], capture_output=True, encoding="utf-8")
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (1, "1\n", expected))
+
     def test_numeric_and_constants(self):
         self.compare('''
 const minimum = -9223372036854775808

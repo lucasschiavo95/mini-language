@@ -59,17 +59,17 @@ static const char *csv_format(MiniList *rows) {
     size_t total = 0;
     for (size_t i = 0; i < rows->len; ++i) {
         MiniList *row = rows->items[i].p;
-        if (total > SIZE_MAX - 2) fail("string overflow");
+        if (total > SIZE_MAX - 2) too_long();
         total += 2;
         for (size_t j = 0; j < row->len; ++j) {
             const char *s = row->items[j].s;
             size_t n = strlen(s), extra = (j != 0) + (csv_quoted(s, row->len == 1) ? 2 : 0);
             for (const char *p = s; *p; ++p) if (*p == '"') ++extra;
-            if (n > SIZE_MAX - total || extra >= SIZE_MAX - total - n) fail("string overflow");
+            if (n > SIZE_MAX - total || extra >= SIZE_MAX - total - n) too_long();
             total += n + extra;
         }
     }
-    if (total == SIZE_MAX) fail("string overflow");
+    if (total == SIZE_MAX) too_long();
     char *out = mini_alloc(total + 1), *p = out;
     for (size_t i = 0; i < rows->len; ++i) {
         MiniList *row = rows->items[i].p;

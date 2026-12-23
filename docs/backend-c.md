@@ -39,6 +39,9 @@ O runtime usa coleta de lixo por marcação e varredura. O código gerado
 registra raízes em variáveis, parâmetros e temporários. A análise
 conservadora pode reter objetos enquanto referências temporárias estiverem
 registradas. As alocações restantes são liberadas ao encerrar.
+Os erros têm os textos e as posições da VM, também em `catch`. O programa em C
+não mostra a sequência de chamadas nem o trecho do código, e indica um módulo só
+pelo nome do arquivo.
 Exceções usam `setjmp` e `longjmp` com variáveis automáticas voláteis
 quando necessário.
 

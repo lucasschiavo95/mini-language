@@ -293,6 +293,36 @@ print(m.Outra(1).ver())
             with self.subTest(end=end):
                 self.assertEqual(self.complete(path, source + end), names)
 
+    def test_completion_by_the_type_of_the_value(self):
+        source = ("struct N { nome: string, v: int }\nstruct G[T] { t: T; fn eu(g) -> T { return g.t } }\n"
+                  "enum E { A, B(n: int); fn txt(e) -> string { return \"\" } }\nlet ns = [N(\"a\", 1)]\nlet o = Some(ns[0])\nlet e = E.A\n")
+        fields = ["nome", "v"]
+        cases = {
+            "for n in ns {\n    n.": fields, "for i, n in ns {\n    if n.": fields, "ns[0].": fields, "ns[0].no": fields,
+            "let n = ns[0]\nprint(n.": fields, "unwrap(Some(ns[0])).": fields, "map(ns, fn(n: N) => n.": fields,
+            "match o { Some(n) {\n    n.": fields, "match e { B(n) { } A {\n    e.": ["txt"], "E.A.": ["txt"], "G(ns[0]).": ["eu", "t"],
+            "G(ns[0]).eu().": fields, "fn f(xs: list[N]) {\n    for x in xs {\n        let y = x.": fields, "if ns[0].v == ns[0].": fields,
+            'print("("); print(ns[0].': fields, 'let x: int = "a"\nns[0].': fields, "import nada\nns[0].": fields,
+            "ns.": [], "5.": [], "let y = 1.": [], "e.txt().": [], 'print("fim.': [], "ns[": None,
+        }
+        path = Path(tempfile.gettempdir()).resolve() / "vazio-mini" / "main.mini"
+        for end, names in cases.items():
+            with self.subTest(end=end):
+                if names is None:
+                    self.assertIn("ns", self.complete(path, source + end))
+                else:
+                    self.assertEqual(self.complete(path, source + end), names)
+
+    def test_completion_with_types_of_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory).resolve()
+            (folder / "geo.mini").write_text("struct P { x: int; fn soma(p) -> int { return p.x } }\nenum Cor { Azul, Verde }\n"
+                                             "fn novo() -> P { return P(1) }", encoding="utf-8")
+            for end, names in {"geo.": ["Cor", "P", "novo"], "geo.Cor.": ["Azul", "Verde"], "geo.novo().": ["soma", "x"],
+                               "let p = geo.novo()\np.": ["soma", "x"], "for p in [geo.P(1)] {\n    p.": ["soma", "x"]}.items():
+                with self.subTest(end=end):
+                    self.assertEqual(self.complete(folder / "main.mini", "import geo\n" + end), names)
+
     def test_generic_types(self):
         source = ("struct P[T] { x: T; xs: list[P[T]] = []; fn eu(p) -> P[T] { return p } }\nstruct Q { n: int }\n"
                   "let p: P[Q] = P(Q(1))\nlet y = p.eu().x\nprint(y.n)\nprint(p.eu().x.n)\nprint(p.xs[0].x.n)\n")

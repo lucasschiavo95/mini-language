@@ -14,18 +14,18 @@ FFI_PRELUDE = r"""
 #include <windows.h>
 static void *mini_symbol(const char *library, const char *symbol) {
     HMODULE handle = LoadLibraryA(library);
-    if (!handle) fail("cannot load library");
+    if (!handle) fail(text_add("Não foi possível carregar ", library));
     FARPROC address = GetProcAddress(handle, symbol);
-    if (!address) fail("cannot load symbol");
+    if (!address) fail(text_add("Não foi possível carregar ", symbol));
     return (void *)address;
 }
 #else
 #include <dlfcn.h>
 static void *mini_symbol(const char *library, const char *symbol) {
     void *handle = dlopen(library, RTLD_NOW | RTLD_LOCAL);
-    if (!handle) fail("cannot load library");
+    if (!handle) fail(text_add("Não foi possível carregar ", library));
     void *address = dlsym(handle, symbol);
-    if (!address) fail("cannot load symbol");
+    if (!address) fail(text_add("Não foi possível carregar ", symbol));
     return address;
 }
 #endif

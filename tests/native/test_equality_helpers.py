@@ -14,7 +14,7 @@ class EqualityHelperTests(unittest.TestCase):
         for kind in ("list[Point]", "Box[int]", "dict[string, list[int]]", "Option[int]", "Result[int, string]", "Frozen[list[int]]"):
             self.assertIn("mini_equal_", helpers.compare(kind, "a", "b", "NULL"))
         code = "\n".join(helpers.emit())
-        for fragment in ("dict_find", "strcmp", "f_x", "f_label", "f_item.i", "invalid variant", "cyclic comparison"):
+        for fragment in ("dict_find", "strcmp", "f_x", "f_label", "f_item.i", "Valor inválido", "Coleções cíclicas"):
             self.assertIn(fragment, code)
 
     def test_unknown_types(self):

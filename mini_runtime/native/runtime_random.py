@@ -28,12 +28,12 @@ static uint64_t random_below(uint64_t size) {
 static bool random_seed(int64_t value) { random_state = (uint64_t)value; random_ready = true; return true; }
 static double random_float(void) { return (double)(random_bits() >> 11) * 0x1p-53; }
 static int64_t random_int(int64_t low, int64_t high) {
-    if (low > high) fail("random_int needs the smallest value first");
+    if (low > high) fail("random_int exige o mínimo antes do máximo");
     uint64_t value = (uint64_t)low + random_below((uint64_t)high - (uint64_t)low + 1);
     return value <= INT64_MAX ? (int64_t)value : (int64_t)(value - (UINT64_C(1) << 63)) + INT64_MIN;
 }
 static MiniValue random_item(MiniList *list) {
-    if (!list->len) fail("random_item needs a list with items");
+    if (!list->len) fail("random_item exige uma lista com elementos");
     return list->items[random_below(list->len)];
 }
 static MiniList *list_shuffle(MiniList *source) {

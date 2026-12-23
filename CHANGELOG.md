@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Depois de um ponto, o editor oferece os campos e métodos pelo tipo do que vem antes, como em `notas[0].`, na variável
+  de um `for` ou no resultado de uma função, inclusive com tipos de módulos.
+- Os erros dos programas em C têm os textos e as posições da VM, como em `Linha 3, coluna 9: divisão por zero`.
+- Um produto muito grande dá o mesmo erro que qualquer resultado fora de 64 bits.
+
 ## 2.27.0
 
 - `let Nota(nome, valor) = nota` cria uma variável para cada campo de uma estrutura, também com `const` e em

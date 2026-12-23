@@ -25,6 +25,11 @@ class LimitTests(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 Limits(**options)
 
+    def test_large_products_are_out_of_range(self):
+        for source in ("9223372036854775807 * 2", "9223372036854775807 * 9223372036854775807"):
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, "inteiro fora do intervalo de 64 bits"):
+                execute(prepare(f"let n = 1; print(n * {source})", ".", typed=True))
+
     def test_runtime_value_limits(self):
         cases = [
             ('let s = "abcd"; print(s + s)', Limits(max_string_length=6)),

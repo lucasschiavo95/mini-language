@@ -17,7 +17,7 @@ static const char *text_piece(const char *s, size_t width) {
 static const char *integer_text(int64_t value) {
     char buffer[32];
     int count = snprintf(buffer, sizeof(buffer), "%" PRId64, value);
-    if (count < 0 || (size_t)count >= sizeof(buffer)) fail("integer formatting error");
+    if (count < 0 || (size_t)count >= sizeof(buffer)) stop("Valor inválido");
     return text_piece(buffer, (size_t)count);
 }
 static size_t text_space_width(const char *s) {
@@ -51,16 +51,15 @@ static const char *text_trim(const char *s) {
 static const char *text_at(const char *s, int64_t index) {
     int64_t length = text_len(s);
     if (index < 0) index += length;
-    if (index < 0 || index >= length) fail("index out of bounds");
+    if (index < 0 || index >= length) fail("Índice fora do intervalo");
     while (index--) s += utf8_width((unsigned char)*s);
     return text_piece(s, utf8_width((unsigned char)*s));
 }
 static const char *text_add(const char *a, const char *b) {
     size_t n = strlen(a), m = strlen(b);
-    if (m > SIZE_MAX - n - 1) fail("string overflow");
+    if (m > SIZE_MAX - n - 1) too_long();
     char *out = mini_alloc(n + m + 1);
     (((MiniAllocation *)out) - 1)->info.scan = false;
-    if (!out) fail("out of memory");
     memcpy(out, a, n);
     memcpy(out + n, b, m + 1);
     return out;
@@ -97,17 +96,17 @@ static int64_t text_find(const char *s, const char *piece) {
 }
 static double round_places(double value, int64_t places) {
     char buffer[400];
-    if (places < 0 || places > 15) fail("round accepts from 0 to 15 places");
+    if (places < 0 || places > 15) fail("round aceita de 0 a 15 casas");
     snprintf(buffer, sizeof(buffer), "%.*f", (int)places, value);
     value = strtod(buffer, NULL);
-    if (!isfinite(value)) fail("non-finite float");
+    if (!isfinite(value)) fail("float deve ser finito");
     return value;
 }
 static const char *text_replace(const char *s, const char *old, const char *new_text) {
     size_t width = strlen(old), added = strlen(new_text), count = 0, length = strlen(s);
-    if (!width) fail("empty search text");
+    if (!width) fail("replace exige um texto para procurar");
     for (const char *p = s; (p = strstr(p, old)) != NULL; p += width) ++count;
-    if (added > width && count > (SIZE_MAX - length - 1) / (added - width)) fail("string overflow");
+    if (added > width && count > (SIZE_MAX - length - 1) / (added - width)) too_long();
     char *result = mini_alloc(length - count * width + count * added + 1), *out = result;
     (((MiniAllocation *)result) - 1)->info.scan = false;
     for (const char *next; (next = strstr(s, old)) != NULL; s = next + width) {
@@ -124,7 +123,7 @@ static const char *text_copy(const char *source) {
     memcpy(copy, source, size);
     return copy;
 }
-static double root(double a) { if (a < 0) fail("negative square root"); return sqrt(a); }
+static double root(double a) { if (a < 0) fail("sqrt exige número não negativo"); return sqrt(a); }
 static void format_float(double value, char out[64]) {
     if (isnan(value)) { strcpy(out, "nan"); return; }
     if (isinf(value)) { strcpy(out, value < 0 ? "-inf" : "inf"); return; }
@@ -135,7 +134,7 @@ static void format_float(double value, char out[64]) {
         if (strtod(scientific, NULL) == magnitude) break;
     }
     char *exponent = strchr(scientific, 'e');
-    if (!exponent) fail("float formatting error");
+    if (!exponent) stop("Valor inválido");
     int power = atoi(exponent + 1), count = 0;
     for (char *p = scientific; p < exponent; ++p)
         if (*p != '.') digits[count++] = *p;
@@ -167,7 +166,7 @@ static const char *places_text(double value, int64_t places) {
     char buffer[400];
     if (places < 0) return float_text(value);
     int count = snprintf(buffer, sizeof(buffer), "%.*f", (int)places, value);
-    if (count < 0 || (size_t)count >= sizeof(buffer)) fail("float formatting error");
+    if (count < 0 || (size_t)count >= sizeof(buffer)) stop("Valor inválido");
     /* A value that rounds to zero has no sign. */
     const char *text = buffer + (buffer[strspn(buffer, "-0.")] == 0 && *buffer == '-');
     return text_piece(text, strlen(text));

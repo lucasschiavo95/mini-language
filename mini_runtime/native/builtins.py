@@ -53,6 +53,10 @@ def to_float(kind, types, args):
     return f"text_to_float({args[0]})" if types[0] == "string" else ok("float", f"(double){args[0]}")
 
 
+def unwrap(kind, types, args):
+    return unbox(kind, f"variant_value({args[0]}, '{member_field(split_type(types[0])[1][-1])}')")
+
+
 def value_or(kind, types, args):
     option, default = args
     return f"({option}->tag == 1 || {option}->tag == 2 ? {unbox(kind, f'{option}->value')} : {default})"
@@ -116,8 +120,8 @@ BUILTIN_CALLS = {
     **{name: variant(name) for name in VARIANT_TAGS},
     "is_some": lambda kind, types, args: f"({args[0]}->tag == 1)",
     "is_ok": lambda kind, types, args: f"({args[0]}->tag == 2)",
-    "unwrap": lambda kind, types, args: unbox(kind, f"variant_value({args[0]}, 0)"),
-    "unwrap_err": lambda kind, types, args: unbox(kind, f"variant_value({args[0]}, 3)"),
+    "unwrap": unwrap,
+    "unwrap_err": lambda kind, types, args: unbox(kind, f"variant_error({args[0]})"),
     "value_or": value_or,
     "to_string": to_string,
     FORMAT: format_text,
@@ -147,10 +151,10 @@ BUILTIN_CALLS = {
     "replace": helper("text_replace"),
     "min": lambda kind, types, args: f"({args[1]} < {args[0]} ? {args[1]} : {args[0]})",
     "max": lambda kind, types, args: f"({args[1]} > {args[0]} ? {args[1]} : {args[0]})",
-    "fail": lambda kind, types, args: f"(fail({args[0]}), false)",
+    "fail": lambda kind, types, args: f"(fail_reported({args[0]}), false)",
     "sqrt": helper("root"),
     "abs": absolute,
-    "assert": lambda kind, types, args: f"({args[0]} ? true : (fail_assert(), false))",
+    "assert": lambda kind, types, args: f'({args[0]} ? true : (fail("Falha de assert"), false))',
     "trim": helper("text_trim"),
     "starts_with": helper("text_starts_with"),
     "ends_with": helper("text_ends_with"),
