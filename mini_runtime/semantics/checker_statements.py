@@ -29,7 +29,7 @@ class StatementChecks:
         if node.declared:
             self.declaration(node, scope)
             return
-        expected = scope.lookup(node.name)
+        expected = None if getattr(node, "undeclared", False) else scope.lookup(node.name)
         actual = self.contextual(node.value, scope, expected)
         if expected is None:
             self.error(node, f"use let para declarar {node.name}")

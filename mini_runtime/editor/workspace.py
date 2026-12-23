@@ -135,7 +135,7 @@ class Workspace:
                 target = self.module(path, module)
                 other = indexes.get(target)
                 symbol = other.root.names.get(name) if other else None
-                if symbol is None or symbol.kind not in ("function", "struct", "enum"):
+                if symbol is None or not (symbol.exported or symbol.kind in ("function", "struct", "enum")):
                     continue
                 found[path, key(token)] = (target, symbol, token)
                 params = other.parameters.get(symbol, {})
@@ -154,6 +154,12 @@ class Workspace:
                     found[Path(token.source), key(token)] = (owner, symbol, token)
         return found
 
+    def exports(self, path, module, documents):
+        """Return the names that a module offers to the files that import it, or nothing if it has errors."""
+        target = self.module(path, module)
+        index = self.indexes({target: self.files(path, documents)[target]}).get(target) if target else None
+        return [name for name, symbol in index.root.names.items() if symbol.exported or symbol.kind != "variable"] if index else []
+
     def resolve(self, path, source, position, documents):
         """Find the symbol at a position and its uses, or None."""
         try:
@@ -161,7 +167,7 @@ class Workspace:
         except ValueError:
             return None
         symbol = local.at(position)
-        if symbol and symbol.kind == "variable":
+        if symbol and (symbol.kind == "module" or symbol.kind == "variable" and not symbol.exported):
             return Resolved(path, symbol, [(path, t) for t in symbol.uses], {path: source}, local)
         files = {**self.files(path, documents), path: source}
         indexes = self.indexes(files)
@@ -172,7 +178,9 @@ class Workspace:
                 path, position, self.member_uses(files, indexes, [path])) or (None, None)
             if symbol is None:
                 return None
-        doubtful = False
+        # A text with the name of the function would keep the old one.
+        doubtful = any(name == symbol.name and symbol.scope is indexes[target].root and self.module(p, module) == target
+                       for p, index in indexes.items() for module, name in index.quoted)
         if symbol.kind in ("field", "variant"):
             members = self.member_uses(files, indexes, [p for p in indexes if symbol.name in files[p]])
             elsewhere.update(members)

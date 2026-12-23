@@ -9,6 +9,7 @@ from mini_runtime.runtime.tasks import Task
 
 # How many types each generic type takes.
 TYPE_ARITIES = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
+RESERVED_TYPES = {"int", "float", "bool", "string", "json", "any", *TYPE_ARITIES}
 
 PRIMITIVES = {"int": int, "float": float, "bool": bool, "string": str}
 PRIMITIVE_NAMES = {kind: name for name, kind in PRIMITIVES.items()}

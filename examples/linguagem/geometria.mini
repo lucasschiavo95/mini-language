@@ -1,4 +1,7 @@
-# Módulo usado por modulos.mini. Exporta uma estrutura, um enum e funções.
+# Módulo usado por modulos.mini. Exporta constantes, uma estrutura, um enum e funções.
+const pi = 3.14
+const origem = Ponto(0, 0)
+
 struct Ponto {
     x: int
     y: int
@@ -16,7 +19,7 @@ fn mover(ponto: Ponto, x: int, y: int) {
 
 fn area(forma: Forma) -> float {
     match forma {
-        Circulo(_, raio) { return 3.14 * real(raio * raio) }
+        Circulo(_, raio) { return pi * real(raio * raio) }
         Retangulo(_, largura, altura) { return real(largura * altura) }
     }
 }

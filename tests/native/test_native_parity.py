@@ -78,6 +78,26 @@ print(e); print([e]); print(e == E(a.E.W, a_b.E.W)); print(a.b_c(x: 2)); print(a
 match e.x { V(p, next) { p.x += 1; print(p.x); print(is_some(next)) } W { print(0) } }
 """, directory)
 
+    def test_constants_of_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "base.mini").write_text("const passo = 10\nconst nomes = [\"a\"]", encoding="utf-8")
+            Path(directory, "util.mini").write_text("""import base as b
+struct P { x: int }
+const p = P(b.passo * 2)
+const triplo = fn(x: int) -> int => x * 3 + b.passo
+fn soma(n: int) -> int { return n + p.x }
+""", encoding="utf-8")
+            self.compare("""import util as u
+import base
+let passo = 1
+append(base.nomes, $"{u.soma(passo)}")
+u.p.x += 1
+print(base.nomes); print(u.p); print(u.triplo(passo)); print(map([1, 2], u.triplo)); print(base.passo + passo)
+let texto = "x"
+for i in range(0, 3) { texto += base.nomes[0] }
+print(texto)
+""", directory)
+
     def compare(self, source, folder="."):
         expected = output(prepare(source, folder, typed=True))
         with tempfile.TemporaryDirectory() as directory:

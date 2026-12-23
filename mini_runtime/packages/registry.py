@@ -11,7 +11,7 @@ from urllib.parse import quote, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import uuid4
 
-from mini_runtime.frontend.ast_nodes import Function, Import
+from mini_runtime.frontend.modules import check_module
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.packages.lock import load_manifest, read_manifest, save_manifest, store_module
 from mini_runtime.packages.metadata import digest, parse_dependencies, valid_release
@@ -157,8 +157,7 @@ class PackageHandler(BaseHTTPRequestHandler):
         if len(data) != length:
             raise ValueError("Download incompleto")
         nodes = parse_source(data.decode("utf-8-sig"))
-        if any(not isinstance(node, (Function, Import)) for node in nodes):
-            raise ValueError("Pacote deve exportar funções")
+        check_module(nodes, directory.parent.name)
         store_package(directory, data, dependencies, attestation)
         return digest(data)
 

@@ -95,7 +95,11 @@ class DeclarationParser:
         return node
 
     def import_statement(self):
-        return Import(self.name())
+        name = self.name()
+        alias = self.identifier() if self.accept("as") else None
+        node = Import(name, alias.value if alias else None)
+        node.alias_token = alias
+        return node
 
     def struct_statement(self):
         name, tokens, defaults = self.identifier(), [], []

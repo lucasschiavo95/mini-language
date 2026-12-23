@@ -253,7 +253,7 @@ Os valores de um enum não mudam depois de criados e podem ser comparados com
 
 ## Módulos
 
-`import geometria` dá acesso às funções, estruturas e enums de
+`import geometria` dá acesso às funções, estruturas, enums e constantes de
 `geometria.mini`, na mesma pasta, sempre com o nome do módulo na frente.
 
     import geometria
@@ -265,8 +265,30 @@ Os valores de um enum não mudam depois de criados e podem ser comparados com
         Retangulo { print("retângulo") }
     }
 
-Nos casos do `match`, escreva só o nome da variante. Um módulo contém apenas
-funções, estruturas, enums e importações, sem variáveis nem comandos soltos.
+Nos casos do `match`, escreva só o nome da variante.
+
+Com `as`, o módulo recebe outro nome no arquivo que o importa. Aí só o apelido vale:
+
+    import geometria as geo
+
+    print(geo.area(geo.Forma.Circulo(geo.Ponto(1, 2), raio: 2)))
+
+As constantes de um módulo podem ser usadas pelas funções dele e por quem o importa:
+
+    # precos.mini
+    const taxa = 2
+    fn total(valor: int) -> int { return valor * taxa }
+
+    # loja.mini
+    import precos
+    print(precos.total(10) + precos.taxa)
+
+Elas são calculadas uma única vez, antes do programa, mesmo que vários arquivos
+importem o módulo. Como toda constante, não podem ser reatribuídas, mas uma lista
+guardada em uma delas pode mudar e é a mesma para todos.
+
+Um módulo contém apenas funções, estruturas, enums, constantes e importações, sem
+`let` nem comandos soltos, e não enxerga as variáveis e funções de quem o importa.
 Para escrever um tipo ou criar um valor, importe o módulo que o declara, mesmo
 que outro módulo já o importe. Tipos de módulos diferentes são diferentes, ainda
 que tenham o mesmo nome. Veja `examples/linguagem/modulos.mini`.

@@ -67,8 +67,12 @@ class Session:
         if count:
             show_result(nodes)
         program = [node for node in nodes if isinstance(node, DECLARATIONS)]
+        commands = [node for node in nodes if not isinstance(node, DECLARATIONS)]
+        # The constants of a module get their values when it is first imported.
+        known = self.state["globals"].values if self.state else {}
+        program += [node for node in commands if hasattr(node, "module") and node.name not in known]
         if count:
-            program += [node for node in nodes if not isinstance(node, DECLARATIONS)][-count:]
+            program += commands[-count:]
         if self.optimize:
             program = fold(program)
         trial = deepcopy(self.state)

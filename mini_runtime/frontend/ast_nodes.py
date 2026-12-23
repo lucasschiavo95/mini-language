@@ -259,6 +259,12 @@ class VariantField:
 @dataclass
 class Import:
     name: str
+    alias: str | None = None
+
+    @property
+    def local(self):
+        """The name that the file uses for the module."""
+        return self.alias or self.name
 
 
 @dataclass

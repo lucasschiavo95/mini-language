@@ -6,10 +6,7 @@ from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import collect
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import NO_VALUE
-from mini_runtime.semantics.typesystem import RESERVED_BUILTINS
-
-RESERVED_TYPES = {"int", "float", "bool", "string", "json", "any", "list", "dict",
-                  "Option", "Result", "Task", "Frozen"}
+from mini_runtime.semantics.typesystem import RESERVED_BUILTINS, RESERVED_TYPES
 
 
 def reserved(name):
@@ -69,6 +66,7 @@ class DeclarationChecks:
         self.require(value, self.contextual(value, Scope(), expected), expected)
 
     def check(self, nodes):
+        self.modules = {node.token.source: node.module for node in nodes if hasattr(node, "module")}
         self.enums = collect(nodes)
         resolve(nodes)
         fill_defaults(nodes)

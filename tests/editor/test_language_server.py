@@ -187,6 +187,51 @@ print(value)
                         self.check_renamed(folder, files, changes)
                         self.assertEqual(len({str(edit) for edit in edits}), len(edits))
 
+    def test_names_of_an_aliased_module_in_every_file(self):
+        files = {
+            "precos": "const taxa = 2\nstruct Item { valor: int }\nfn total(i: Item) -> int { return i.valor * taxa }\n"
+                      "const padrao = Item(taxa)\n",
+            "main": "import precos as p\nimport precos\nlet taxa = 1\nlet i: p.Item = p.Item(valor: p.taxa + taxa)\n"
+                    "print(p.total(i) + precos.taxa); p.padrao.valor = 3\nlet f = p.total\n",
+        }
+        cases = {
+            ("precos", 1, 7): {"precos": 3, "main": 2},  # taxa
+            ("main", 4, 34): {"precos": 3, "main": 2},  # taxa, found from its use
+            ("main", 3, 5): {"main": 2},  # The other taxa
+            ("main", 1, 18): {"main": 7},  # The alias
+            ("main", 4, 8): {"main": 7},  # The alias, found from a type
+            ("precos", 2, 8): {"precos": 3, "main": 2},  # Item
+            ("precos", 2, 15): {"precos": 2, "main": 2},  # valor
+            ("main", 6, 11): {"precos": 1, "main": 2},  # total
+            ("precos", 4, 7): {"precos": 1, "main": 1},  # padrao
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory).resolve()
+            for name, text in files.items():
+                (folder / f"{name}.mini").write_text(text, encoding="utf-8")
+            for (name, line, column), expected in cases.items():
+                with self.subTest(file=name, line=line, column=column):
+                    changes = self.rename(folder / f"{name}.mini", files[name], line, column)
+                    self.assertEqual({path.stem: len(edits) for path, edits in changes.items()}, expected)
+                    self.check_renamed(folder, files, changes)
+            for source, expected in {"import precos as p\nlet x = 1\nprint(p.ta": ["Item", "padrao", "taxa", "total"],
+                                     "import precos as p\nprint(precos.": [], "let p = 1\np.": []}.items():
+                with self.subTest(completion=source):
+                    self.assertEqual(self.complete(folder / "main.mini", source), expected)
+            self.assertIn("p", self.complete(folder / "main.mini", "import precos as p\n"))
+            (folder / "main.mini").write_text('import precos as p\nprint(parallel_map("p.f", [1]))', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "com segurança"):
+                self.rename(folder / "precos.mini", "fn f(x: int) -> int { return x }", 1, 4)
+
+    def complete(self, path, source):
+        """Return the names offered at the end of a source."""
+        server, document = lsp.Server(), {"uri": path.as_uri()}
+        with patch.object(lsp, "send"):
+            server.opened({"textDocument": {**document, "text": source}})
+        lines = source.split("\n")
+        items = server.completion({"textDocument": document, "position": {"line": len(lines) - 1, "character": len(lines[-1])}})
+        return [item["label"] for item in items]
+
     def test_extern_function_is_found(self):
         symbols = Symbols('extern fn soma(a: int, b: int) -> int from "x" as "y"\nprint(soma(1, 2))\n')
         self.assertEqual([(token.line, token.col) for token in symbols.at((2, 8)).uses], [(1, 11), (2, 7)])

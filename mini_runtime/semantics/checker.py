@@ -1,4 +1,6 @@
 """Static type checker."""
+import re
+
 from mini_runtime.frontend.ast_nodes import Call, DictLiteral, FunctionName, Lambda, ListLiteral, NodeVisitor
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import suggestion
@@ -21,6 +23,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         self.enums = {}
         self.defaults = {}  # Parameters and fields of each function and structure that calls may leave out.
         self.global_scope = Scope()
+        self.modules = {}  # What comes before the names of each module, by its file.
         self.type_vars = set()
         self.loop_depth = 0
         self.return_type = None
@@ -30,8 +33,18 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
     def used(self, kind, names, token):
         """Learn that a token names a field or variant of a type. The editor overrides this."""
 
+    def written(self, node, text):
+        """Return a text with the names of a module as its own file writes them, without the name of the module."""
+        prefix = self.modules.get(node.token.source)
+        return re.sub(rf"(?<![\w.]){re.escape(prefix)}", "", text) if prefix else text
+
+    def suggestion(self, node, name, candidates):
+        name = self.written(node, name)
+        # A module does not see the names of the program that imports it, which may have what it lacks.
+        return suggestion(name, {self.written(node, item) for item in candidates} - {name})
+
     def error(self, node, message):
-        raise SourceError(message, node.token)
+        raise SourceError(self.written(node, message), node.token)
 
     def require(self, node, actual, expected):
         if not compatible(actual, expected):
@@ -62,7 +75,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
                 self.validate_type(node, arg, variables)
         elif args or base not in {"int", "float", "bool", "string", "json", *self.structs, *self.enums, *variables}:
             candidates = {"int", "float", "bool", "string", "json", *TYPE_ARITIES, *self.structs, *self.enums, *variables}
-            self.error(node, f"tipo desconhecido: {name}" + suggestion(name, candidates))
+            self.error(node, f"tipo desconhecido: {name}" + self.suggestion(node, name, candidates))
 
     def common(self, node, types, label):
         result = "?"

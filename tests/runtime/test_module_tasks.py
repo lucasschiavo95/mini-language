@@ -35,7 +35,7 @@ class ModuleTaskTests(unittest.TestCase):
     def test_stack_trace_uses_source_name(self):
         with self.assertRaises(ValueError) as caught:
             self.run_source("print(util.quebra(0))")
-        self.assertIn("em quebra (linha 2", str(caught.exception))
+        self.assertIn("em util.quebra (linha 2", str(caught.exception))
         self.assertNotIn("__m", str(caught.exception))
 
     def test_checker_error_uses_source_name(self):
