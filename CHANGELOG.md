@@ -1,5 +1,15 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- `pow(base, expoente)` calcula potências de `int` e de `float`.
+- `random_int`, `random_float`, `random_item` e `shuffle` sorteiam valores, e `random_seed` repete os mesmos
+  sorteios, iguais na VM e em C.
+- `regex_test`, `regex_find`, `regex_find_all` e `regex_replace` usam expressões regulares. O tempo da busca não
+  explode com nenhuma expressão e conta no limite de instruções. Uma expressão inválida escrita no código é
+  apontada antes de o programa rodar.
+- O erro de escape inválido em uma string diz como escrever uma barra invertida.
+
 ## 2.21.0
 
 - `if` e `match` podem ser usados como valores, como em `let nivel = if nota >= 7.0 { "alto" } else { "baixo" }`.

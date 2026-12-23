@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.13 specification."""
+"""Executable examples for the Mini 2.14 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.13"
+SPEC_VERSION = "2.14"
 CASES = [
     ("let xs = [\n  1,\n  2,\n]\nprint(max(\n  xs[0]\n  + 5,\n  xs[1],\n))", ["6"], None),
     ("let d = {\n  1: 2,\nprint(d)", None, "'{' foi aberto na linha 1"),
@@ -58,6 +58,13 @@ CASES = [
     ('let a = if true { 1 }', None, "um if usado como valor precisa de else"),
     ('let a = if true { 1 } else { "x" }', None, "os blocos do if dão tipos diferentes: int e string"),
     ('while true { let a = if true { break } else { 1 } }', None, "break não pode sair"),
+    ('print(pow(2, 10)); print(pow(4.0, 0.5)); print(pow(0, 0))', ["1024", "2.0", "1"], None),
+    ("print(pow(2, 63))", None, "64 bits"),
+    ("print(pow(2, -1))", None, "expoente a partir de 0"),
+    ('random_seed(42); print(random_int(1, 6)); print(random_int(1, 6)); print(shuffle([1, 2, 3]))', ["2", "2", "[2, 3, 1]"], None),
+    (r'print(regex_find("a12", "([a-z])(\\d+?)")); print(regex_find_all("a1b22", "\\d+"))', ["Some(['a1', 'a', '1'])", "['1', '22']"], None),
+    ('print(regex_replace("abxd", "x*", "-"))', ["-a-b--d-"], None),
+    ('print(regex_test("a", "(a"))', None, "Expressão regular inválida na posição 1"),
     ('let xs = [1]; let f = freeze(xs); xs[0] = 2; print(f[0])', ["1"], None),
     ('let f = freeze([1]); f[0] = 2', None, "atribuição por índice"),
     ('print(unwrap(to_int("42")))', ["42"], None),

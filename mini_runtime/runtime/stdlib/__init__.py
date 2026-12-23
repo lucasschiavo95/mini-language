@@ -1,8 +1,9 @@
 """Dispatch built-ins to their standard-library modules."""
-from mini_runtime.runtime.stdlib import collections, data, dates, logging, numbers, text
+from mini_runtime.runtime.stdlib import chance, collections, data, dates, logging, numbers, patterns, text
 from mini_runtime.semantics.type_algebra import check_signature
 
-_MODULES = {name: module for module in (collections, data, dates, logging, numbers, text) for name in module.NAMES}
+_MODULES = {name: module for module in (chance, collections, data, dates, logging, numbers, patterns, text)
+            for name in module.NAMES}
 NAMES = set(_MODULES)
 SIGNATURES = {name: rule for module in _MODULES.values() for name, rule in getattr(module, "SIGNATURES", {}).items()}
 

@@ -4,6 +4,7 @@ from threading import BoundedSemaphore, Lock
 from time import monotonic
 from mini_runtime.runtime.numeric import INT_MAX, check_number
 from mini_runtime.runtime.policy.capabilities import Policy
+from mini_runtime.runtime.randomness import RandomNumbers
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class Budget:
         self.local = local
         self.tasks = set()
         self.closed = False
+        self.random = RandomNumbers()
 
     def tick(self):
         if self.local:
@@ -57,6 +59,14 @@ class Budget:
             if self.max_steps is not None and self.steps >= self.max_steps:
                 raise ValueError("Limite de instruções atingido")
             self.steps += 1
+
+    def spend(self, steps):
+        """Charge the work of a built-in as if it were instructions."""
+        with self.lock:
+            self.steps += steps
+            if self.max_steps is not None and self.steps > self.max_steps:
+                self.steps = self.max_steps
+                raise ValueError("Limite de instruções atingido")
 
     def restart(self):
         """Give the next interactive entry a full instruction allowance."""

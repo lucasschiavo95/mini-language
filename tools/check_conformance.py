@@ -95,6 +95,13 @@ CASES = {
         'print(false and if log(8) > 0 { true } else { false }); let i = 0; while if i < 3 { log(i) < 2 } else { false } { i += 1 } '
         'let p = P(1, if i > 1 { [1, 2] } else { [] }); p.v[if i > 1 { 0 } else { 1 }] = 9; print(p); print(map(p.v, fn(x: int) => if x > 2 { x } else { 0 })); '
         'let c = if i > 0 { let r = 0; try { r = p.v[9] } catch e { r = 7 }; r } else { 1 }; print(c); let o: Option[int] = if i > 9 { Some(1) } else { Nothing() }; print(o)',
+    "power_and_random": 'print(pow(3, 4)); print(pow(-2, 63)); print(pow(0, 0)); print(pow(-1, 9223372036854775807)); print(pow(2.0, 0.5)); print(pow(10.0, -3.0)); '
+        'let failures = 0; try { pow(2, 63) } catch e { failures += 1 }; try { pow(3, 9223372036854775807) } catch e { failures += 1 }; try { pow(2, -1) } catch e { failures += 1 }; '
+        'try { pow(1.0e200, 2.0) } catch e { failures += 1 }; try { pow(-1.0, 0.5) } catch e { failures += 1 }; try { random_int(2, 1) } catch e { failures += 1 }; print(failures); '
+        'random_seed(42); let xs: list[int] = []; for i in range(20) { append(xs, random_int(-3, 6)) }; print(xs); '
+        'print(random_int(-9223372036854775807 - 1, 9223372036854775807)); print(random_int(-9223372036854775807 - 1, -5)); print(random_float()); '
+        'print(shuffle(range(30))); print(shuffle(["a", "b", "c", "d"])); print(random_item([[1], [2, 3], [4]])); print(random_item([1.5, 2.5])); print(xs); '
+        'random_seed(-7); print(random_int(0, 1000000)); print(map([[1, 2, 3], [4, 5]], shuffle))',
     "lists_and_rounding": 'let xs = [1, 2]; insert(xs, 0, 0); insert(xs, 3, 9); insert(xs, -1, 8); print(xs); '
                           'try { insert(xs, 99, 1) } catch e { print("fora") }; print(reverse(xs)); print(reverse("maçã😀")); print(find(xs, 9)); '
                           'print(find(xs, 77)); print(find("maçã", "ã")); print(find("a", "")); print(find([[1], [2]], [2])); print(find([], 1)); '

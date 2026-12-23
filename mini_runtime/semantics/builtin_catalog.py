@@ -43,14 +43,17 @@ FUNCTIONAL = {"map": 2, "filter": 2, "sort_by": 2, "reduce": 3}
 BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS, *FUNCTIONAL} - {FORMAT}
 # Added after programs could already use these names. A declaration in the program replaces them.
 REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replace",
-                        "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float", *FUNCTIONAL}
+                        "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float",
+                        "pow", "random_int", "random_float", "random_item", "random_seed", "shuffle",
+                        "regex_test", "regex_find", "regex_find_all", "regex_replace", *FUNCTIONAL}
 RESERVED_BUILTINS = BUILTINS - REPLACEABLE_BUILTINS
 # Calls that never come back to the next statement.
 ENDING_BUILTINS = {"fail", "exit"}
 
 
 # Arguments of the built-ins without a table when they are used as values.
-OTHER_ARITIES = {"range": 1, "sort": 1, "reverse": 1, "values": 1, "round": 1, "append": 2, "remove": 2, "find": 2}
+OTHER_ARITIES = {"range": 1, "sort": 1, "reverse": 1, "values": 1, "round": 1, "append": 2, "remove": 2, "find": 2,
+                 "pow": 2, "random_item": 1, "shuffle": 1}
 
 
 def value_arity(name):

@@ -3,6 +3,8 @@ from mini_runtime.frontend.ast_nodes import CallValue, Function, FunctionName, L
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.defaults import missing_arguments
 from mini_runtime.frontend.enums import suggestion
+from mini_runtime.runtime.regex import compile_pattern
+from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
 from mini_runtime.semantics.builtin_catalog import FORMAT
 from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_functions import is_function
@@ -45,6 +47,8 @@ class CallChecks:
         if builtin:
             types = self.argument_types(node, scope)
             try:
+                if node.name in PATTERNS and types[1:2] == ["string"] and isinstance(node.args[1], Literal):
+                    compile_pattern(node.args[1].value)
                 return builtin_type(node.name, types)
             except ValueError as error:
                 self.error(node, str(error))

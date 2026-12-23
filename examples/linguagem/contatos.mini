@@ -1,0 +1,25 @@
+# Expressões regulares, potências e sorteios.
+fn telefone(linha: string) -> Option[string] {
+    return match regex_find(linha, "\\((\\d{2})\\) (\\d{4,5})-(\\d{4})") {
+        Some(partes) { Some($"+55{partes[1]}{partes[2]}{partes[3]}") }
+        Nothing { Nothing() }
+    }
+}
+
+let linhas = ["Ana: (21) 99999-1234", "Bia: sem telefone", "Caio: (11) 3333-4321"]
+for linha in linhas {
+    let nome = regex_replace(linha, ":.*", "")
+    print(match telefone(linha) { Some(numero) { $"{nome:6}{numero}" } Nothing { $"{nome:6}-" } })
+}
+print(regex_find_all("23/12/2026 e 01/01/2027", "\\d{4}"))
+
+# Juros compostos: 12 meses a 1%.
+print($"{1000.0 * pow(1.01, 12.0):.2}")
+
+# A mesma semente repete os sorteios.
+random_seed(2026)
+let ordem = shuffle(linhas)
+random_seed(2026)
+print(ordem == shuffle(linhas))
+let dado = random_int(1, 6)
+print(dado >= 1 and dado <= 6)

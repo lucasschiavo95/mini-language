@@ -108,6 +108,10 @@ def round_number(kind, types, args):
     return f"round_places({args[0]}, {args[1]})" if len(args) == 2 else f"whole(nearbyint({args[0]}))"
 
 
+def power(kind, types, args):
+    return f"power_{'i' if kind == 'int' else 'f'}({args[0]}, {args[1]})"
+
+
 BUILTIN_CALLS = {
     **{name: variant(name) for name in VARIANT_TAGS},
     "is_some": lambda kind, types, args: f"({args[0]}->tag == 1)",
@@ -134,6 +138,12 @@ BUILTIN_CALLS = {
     "floor": lambda kind, types, args: f"whole(floor({args[0]}))",
     "ceil": lambda kind, types, args: f"whole(ceil({args[0]}))",
     "as_float": lambda kind, types, args: f"((double){args[0]})",
+    "pow": power,
+    "random_int": helper("random_int"),
+    "random_float": helper("random_float"),
+    "random_seed": helper("random_seed"),
+    "random_item": lambda kind, types, args: unbox(kind, f"random_item({args[0]})"),
+    "shuffle": helper("list_shuffle"),
     "replace": helper("text_replace"),
     "min": lambda kind, types, args: f"({args[1]} < {args[0]} ? {args[1]} : {args[0]})",
     "max": lambda kind, types, args: f"({args[1]} > {args[0]} ? {args[1]} : {args[0]})",
