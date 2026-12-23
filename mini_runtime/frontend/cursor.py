@@ -19,6 +19,7 @@ class TokenCursor:
         self.opening = None  # The innermost open bracket.
         self.type_names = []  # The tokens of each type written in the source: its name, or a module and its name.
         self.joined = False  # Whether line breaks are ignored, as inside parentheses, lists and dictionaries.
+        self.header = False  # Whether a block follows the expression, as in if and while.
 
     @property
     def current(self):
@@ -45,8 +46,8 @@ class TokenCursor:
 
     def open(self, joined=True):
         """Enter the bracket that was just read and return the state that close restores."""
-        outer = self.opening, self.joined
-        self.opening, self.joined = self.previous, joined
+        outer = self.opening, self.joined, self.header
+        self.opening, self.joined, self.header = self.previous, joined, False
         if joined:
             self.skip_breaks()
         return outer
@@ -55,7 +56,7 @@ class TokenCursor:
         if self.current.value != closing:
             self.expected(repr(closing))
         # A line break after the bracket counts again if it does outside it.
-        self.opening, self.joined = outer
+        self.opening, self.joined, self.header = outer
         self.advance()
 
     def expected(self, what):

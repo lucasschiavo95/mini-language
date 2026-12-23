@@ -6,7 +6,7 @@ from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.semantics.builtin_catalog import FORMAT
 
 # These names keep a value that is evaluated once. No program can use them.
-SUBJECT, CONTAINER, POSITION, ITEM = "(match)", "(container)", "(position)", "(item)"
+SUBJECT, CONTAINER, POSITION, ITEM, BLOCK_VALUE = "(match)", "(container)", "(position)", "(item)", "(value)"
 
 
 def at(token, node):

@@ -4,7 +4,7 @@ import math
 from mini_runtime.frontend.ast_nodes import Binary, DictLiteral, ListLiteral, Literal, Variable
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.enums import constant_variant
-from mini_runtime.frontend.lowering import ITEM, joined
+from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, member_field, unbox
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
@@ -116,6 +116,15 @@ class NativeExpressions:
             v = self.expr(value, scope, symbols)
             self.line(f"dict_put({result}, {box(key_type, k)}, {box(value_type, v)});")
         return result
+
+    def expr_If(self, node, kind, scope, symbols):
+        """Emit the statement with a variable that receives the value of the block that runs."""
+        result = self.temp(kind, "0")
+        self.visit_node("emit_", node, scope, {**symbols, BLOCK_VALUE: (result, kind)})
+        self.root_pointer(result, kind)
+        return result
+
+    expr_Match = expr_If
 
     def expr_Item(self, node, kind, scope, symbols):
         return symbols[f"{ITEM}{node.position}"]

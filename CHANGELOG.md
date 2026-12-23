@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- `if` e `match` podem ser usados como valores, como em `let nivel = if nota >= 7.0 { "alto" } else { "baixo" }`.
+  O resultado é o último valor do bloco executado.
+- `match` aceita um valor que começa com parênteses ou colchetes e continua, como em `match (a + b) % 2 { ... }`
+  e `match [1, 2][i] { ... }`.
+
 ## 2.20.1
 
 - A VM executa laços, contas, chamadas e mudanças em listas mais rápido, com os mesmos resultados, limites e

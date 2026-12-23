@@ -124,6 +124,27 @@ caso. Todas as possibilidades devem ser tratadas: as duas variantes, `true` e
 `false`, ou um `else` no final. O verificador informa o caso que falta.
 `match` continua válido como nome de variável, função e campo.
 
+`if` e `match` também podem ser usados como valores. O resultado é o último valor do bloco executado, que
+pode ter outros comandos antes.
+
+```mini
+let nota = 6.5
+let situacao = if nota >= 7.0 { "aprovado" } else if nota >= 5.0 { "recuperação" } else { "reprovado" }
+print(situacao)
+let dobro = match parse_int("21") {
+    Ok(numero) {
+        print($"li {numero}")
+        numero * 2
+    }
+    Err(erro) { fail("número inválido: " + erro) }
+}
+print(dobro)
+```
+
+Usado assim, o `if` precisa de `else`, e todos os blocos devem dar valores do mesmo tipo. Um bloco também
+pode terminar com `fail` ou `exit`. `return` e os `break` e `continue` de um laço de fora não são aceitos
+dentro desses blocos.
+
 ## Funções e tipos genéricos
 
 ```mini
@@ -331,6 +352,31 @@ ou atribuição por índice para alterar coleções. `get` retorna uma
 `Option` para chaves ausentes. `freeze` cria uma cópia imutável profunda
 de listas e dicionários com valores primitivos. `thaw` cria uma cópia
 mutável independente.
+
+`+` junta duas listas do mesmo tipo em uma nova, e `+=` faz o mesmo com a variável à esquerda. As listas
+originais não mudam. Para acrescentar um elemento à própria lista, `append` é mais rápido.
+
+```mini
+let pares = [2, 4]
+let numeros = pares + [6] + pares
+numeros += [8]
+print(numeros)
+```
+
+`let [a, b] = lista` declara uma variável para cada elemento. A lista deve ter exatamente esse tamanho, ou o
+programa para com um erro. O nome `_` ignora um elemento, e `const` e um tipo para a lista também são
+aceitos, como em `const [x, y]: list[float] = ponto`.
+
+```mini
+fn dividir(a: int, b: int) -> list[int] { return [a // b, a % b] }
+
+let [quociente, resto] = dividir(17, 5)
+print($"{quociente} e sobram {resto}")
+```
+
+Sem `let`, a forma muda o que já existe, inclusive índices e campos. O lado direito é calculado antes, então
+`[a, b] = [b, a]` troca os valores, e `[notas[0], notas[1]] = [notas[1], notas[0]]` troca dois elementos.
+Como em toda lista, os elementos têm o mesmo tipo; para tipos diferentes, use uma estrutura.
 
 `+` junta duas listas do mesmo tipo em uma nova, e `+=` faz o mesmo com a variável à esquerda. As listas
 originais não mudam. Para acrescentar um elemento à própria lista, `append` é mais rápido.

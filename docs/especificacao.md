@@ -1,4 +1,4 @@
-# Especificação do Mini 2.12
+# Especificação do Mini 2.13
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -26,6 +26,11 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - `match` avalia o valor uma vez e executa um único caso. Os casos devem ser do
   mesmo tipo do valor, sem repetição, e cobrir todas as possibilidades; `else`
   só pode ser o último. Sem isso, o programa é recusado antes de rodar.
+- Um `if` ou `match` usado como expressão tem o valor da última expressão do bloco executado, que também pode
+  ser outro `if` ou `match`. O `if` exige `else`. Os blocos devem ter valores de um mesmo tipo, fora os que
+  terminam com `fail` ou `exit`. `return`, e `break` ou `continue` de um laço externo, são recusados neles;
+  `?` retorna da função como em qualquer expressão.
+- No começo de um comando, `if` e `match` são comandos, e o valor dos blocos é ignorado.
 - Um valor de `enum` tem uma única variante e não muda depois de criado. Dois
   valores são iguais se têm a mesma variante e campos iguais. Variáveis não
   podem ter o nome de um enum.
@@ -121,6 +126,9 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     constante    = [ "-" ] inteiro | string | "true" | "false" ;
     chamada      = nome_qualificado "(" [ argumentos ] ")"
                    | expressao "(" [ expressao { "," expressao } ] ")" ;
+    valor_de_bloco = "if" expressao bloco_com_valor "else" ( bloco_com_valor | valor_de_bloco )
+                   | "match" expressao "{" padrao bloco_com_valor { padrao bloco_com_valor } "}" ;
+    bloco_com_valor = "{" { separador | comando } ( expressao | valor_de_bloco ) { separador } "}" ;
     anonima      = "fn" "(" [ nome [ ":" tipo ] { "," nome [ ":" tipo ] } ] ")" [ "->" tipo ]
                    ( bloco | "=>" ( expressao | "print" "(" expressao ")" ) ) ;
     argumentos   = argumento { "," argumento } ;
@@ -135,7 +143,7 @@ Toda sequência separada por vírgulas entre parênteses, colchetes ou chaves ac
 último item, assim como `print`. Ela não é aceita em uma sequência vazia, em uma expressão entre parênteses
 nem em um índice.
 
-Expressões incluem literais, nomes, chamadas, funções anônimas, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
+Expressões incluem literais, nomes, chamadas, funções anônimas, `if` e `match` como valores, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
 
 O operador postfixo `?` tem a mesma precedência de acesso por índice e
 campo. Ele extrai um `Ok` ou retorna um `Err` da função atual.

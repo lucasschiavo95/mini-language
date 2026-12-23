@@ -83,6 +83,11 @@ class ExpressionChecks:
             self.error(node, "índice exige string, lista ou dicionário")
         return args[-1]
 
+    def type_of_If(self, node, scope):
+        return self.branches_type(node, scope)
+
+    type_of_Match = type_of_If
+
     def type_of_Item(self, node, scope):
         return scope.lookup(ITEM)
 

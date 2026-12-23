@@ -1,6 +1,6 @@
 """Statement emission for the C backend."""
 from mini_runtime.frontend.ast_nodes import Break, Call, CallValue
-from mini_runtime.frontend.lowering import ITEM, branches, subject, update
+from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, branches, subject, update
 from mini_runtime.native.types import box, ctype, member_field, unbox
 from mini_runtime.semantics.checker import Scope
 from mini_runtime.semantics.typesystem import collection, split_type
@@ -116,6 +116,13 @@ class NativeStatements:
             self.nested(node.body, scope, symbols)
         with self.braces():
             self.nested(node.otherwise, scope, symbols)
+
+    def emit_BlockValue(self, node, scope, symbols):
+        if self.checker.ends_program(node.value, scope):
+            self.emit_ExpressionStatement(node, scope, symbols)
+            return
+        name, kind = symbols[BLOCK_VALUE]
+        self.line(f"{name} = {self.expr(node.value, scope, symbols, kind)};")
 
     def emit_Match(self, node, scope, symbols):
         inner, symbols = Scope(scope), symbols.copy()

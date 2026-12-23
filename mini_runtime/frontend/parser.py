@@ -153,8 +153,15 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         ends = self.current.kind in ("NEWLINE", "EOF") or self.current.value in (";", "}")
         return Return(None if ends else self.expression())
 
+    def subject(self):
+        """Parse the expression before a block."""
+        outer, self.header = self.header, True
+        value = self.expression()
+        self.header = outer
+        return value
+
     def if_statement(self):
-        condition = self.expression()
+        condition = self.subject()
         self.separators()
         return If(condition, self.block(), self.alternative())
 
@@ -170,33 +177,71 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return Block([self.statement()], start, self.previous)
 
     def starts_statement(self):
-        """Tell the statement from a variable or function with the name match or enum."""
+        """Tell the statement from an anonymous function and from a variable or function with the name match or enum."""
         following = self.tokens[self.index + 1]
+        if self.current.value == "fn":
+            return following.value != "(" or not self.depth
         if self.current.value == "enum":
             return following.kind == "NAME" and following.value not in KEYWORDS
         return self.current.value != "match" or self.starts_match(following)
 
     def starts_match(self, following):
+        if following.value == "[":
+            return self.finds_block()
         if following.value != "(":
-            return (following.kind in ("NAME", "NUMBER", "STRING") and following.value not in ("and", "or", "in")
+            return (following.kind in ("NAME", "NUMBER", "STRING", "OPEN") and following.value not in ("and", "or", "in")
                     or following.value == "-")
-        index, depth = self.index + 1, 0
-        while self.tokens[index].kind != "EOF":
-            if self.tokens[index].kind == "OP":
-                depth += {"(": 1, ")": -1}.get(self.tokens[index].value, 0)
-            index += 1
-            if not depth:
-                break
-        after = self.tokens[index]
-        while self.tokens[index].kind == "NEWLINE":
-            index += 1
-        if self.tokens[index].value == "{":
+        if self.finds_block():
             return True
+        after = self.tokens[self.end_of_brackets(self.index + 1)]
         return after.kind not in ("NEWLINE", "EOF") and after.value not in (";", "}", "=", "[", ".", "?")
+
+    def starts_match_value(self):
+        """Tell a match used as a value from a variable or function with that name.
+
+        In if match(x) { the block belongs to the if, so there a match needs a subject without brackets.
+        """
+        following = self.tokens[self.index + 1]
+        if following.value in ("(", "["):
+            return not self.header and self.finds_block()
+        return following.value != "-" and self.starts_match(following)
+
+    def finds_block(self):
+        """Tell whether a block follows the expression after the current token."""
+        index = self.index + 1
+        while True:
+            token, previous = self.tokens[index], self.tokens[index - 1]
+            if token.kind == "NEWLINE":
+                following = index
+                while self.tokens[following].kind == "NEWLINE":
+                    following += 1
+                return self.tokens[following].value == "{"
+            if token.kind == "EOF" or token.value in (";", ",", ":", ")", "]", "}", "=", "+=", "-=", "*=", "/=", "//=", "%="):
+                return False
+            if token.value == "{":
+                # After an operator the brace opens a dictionary.
+                ends_value = previous.kind != "OP" or previous.value in (")", "]", "}", "?")
+                if ends_value and previous.value not in ("and", "or", "in", "not"):
+                    return True
+            index = self.end_of_brackets(index)
+
+    def end_of_brackets(self, index):
+        """Return the position after the token, or after the bracket or string that it opens."""
+        depth = 0
+        while self.tokens[index].kind != "EOF":
+            token = self.tokens[index]
+            index += 1
+            if token.kind == "OPEN" or token.kind == "OP" and token.value in ("(", "[", "{"):
+                depth += 1
+            elif token.kind == "CLOSE" or token.kind == "OP" and token.value in (")", "]", "}"):
+                depth -= 1
+            if depth <= 0:
+                break
+        return index
 
     def match_statement(self):
         token = self.previous
-        value = self.expression()
+        value = self.subject()
         self.separators()
         self.expect("{")
         self.separators()
@@ -259,14 +304,14 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
             if names[0].value == names[1].value:
                 raise SourceError(f"nome repetido no for: {names[1].value}", names[1])
         self.expect("in")
-        iterable = self.expression()
+        iterable = self.subject()
         self.separators()
         node = For(names[0].value, iterable, self.block(), names[1].value if len(names) == 2 else None)
         node.name_tokens = names
         return node
 
     def while_statement(self):
-        condition = self.expression()
+        condition = self.subject()
         self.separators()
         return While(condition, self.block())
 

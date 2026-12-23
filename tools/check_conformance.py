@@ -89,6 +89,12 @@ CASES = {
     "slices": 'let xs = [1, 2, 3, 4, 5]; print(xs[1:3]); print(xs[:2]); print(xs[-2:]); print(xs[4:1]); print("ação😀"[1:-1]); '
               "print(xs[1:4][1:]); print(-7 // 2); print(7 // -2); let n = 17; n //= 5; print(n); "
               'let m = -9223372036854775808; try { print(m // -1) } catch e { print("limite") }; try { print(m // 0) } catch e { print("zero") }',
+    "block_values": 'struct P { n: int; v: list[int] }; fn log(x: int) -> int { print(x); return x } fn one(r: Result[int, string]) -> Result[int, string] { let v = 10 + if true { let n = r?; n * 2 } else { 0 }; return Ok(v) } '
+        'fn text(n: int) -> string { return if n < 0 { "neg" } else if n == 0 { "zero" } else { match n % 3 { 0 { $"{n}: " + "tres" } 1, 2 { let s = "r"; for i in range(5) { if i == 2 { break }; s += "." }; s } else { fail("nunca") } } } } '
+        'for n in range(-1, 4) { print(text(n)) } print(one(Ok(4))); print(one(Err("nada"))); print(log(1) + if log(2) > 1 { log(3) } else { log(4) } * log(5)); '
+        'print(false and if log(8) > 0 { true } else { false }); let i = 0; while if i < 3 { log(i) < 2 } else { false } { i += 1 } '
+        'let p = P(1, if i > 1 { [1, 2] } else { [] }); p.v[if i > 1 { 0 } else { 1 }] = 9; print(p); print(map(p.v, fn(x: int) => if x > 2 { x } else { 0 })); '
+        'let c = if i > 0 { let r = 0; try { r = p.v[9] } catch e { r = 7 }; r } else { 1 }; print(c); let o: Option[int] = if i > 9 { Some(1) } else { Nothing() }; print(o)',
     "lists_and_rounding": 'let xs = [1, 2]; insert(xs, 0, 0); insert(xs, 3, 9); insert(xs, -1, 8); print(xs); '
                           'try { insert(xs, 99, 1) } catch e { print("fora") }; print(reverse(xs)); print(reverse("maçã😀")); print(find(xs, 9)); '
                           'print(find(xs, 77)); print(find("maçã", "ã")); print(find("a", "")); print(find([[1], [2]], [2])); print(find([], 1)); '
