@@ -1,6 +1,8 @@
 name: Mini macOS
 # GitHub has few macOS runners and may keep a job waiting for a long time, so
-# this check uses a single runner and does not hold back the CI or a release.
+# this check uses one runner of each kind and does not hold back the CI or a
+# release. Those with Intel are often free when the ones with Apple Silicon
+# are not, so at least one result comes sooner.
 # A newer push waits for the current run instead of canceling it, and replaces
 # only a run that has not started. A version bump alone does not start one.
 on:
@@ -17,7 +19,11 @@ permissions:
   contents: read
 jobs:
   compatibility:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
