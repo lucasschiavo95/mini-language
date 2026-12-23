@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.20.1
 
 - A VM executa laços, contas, chamadas e mudanças em listas mais rápido, com os mesmos resultados, limites e
   erros.
