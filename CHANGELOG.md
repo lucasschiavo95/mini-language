@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.16.0
 
 - Funções são valores: podem ficar em variáveis, coleções e campos, ser recebidas e retornadas.
   O tipo é escrito como `fn(int) -> int`.
