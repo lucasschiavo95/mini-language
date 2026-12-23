@@ -13,8 +13,9 @@ from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, gene
 # 5 added MOD; 6 added IN, SET_FIELD and RETURN_NOTHING; 7 added ENUM, IS_VARIANT and VARIANT_FIELD;
 # 8 added types with the name of a module, like module.Type; 9 adds IDIV, SLICE, ITER_PAIRS and ITER_VALUE;
 # 10 adds function types, FUNCTION, LAMBDA, CALL_VARIABLE and CALL_VALUE;
-# 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD; 13 adds type parameters to STRUCT and ENUM.
-VERSION = 13
+# 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD; 13 adds type parameters to STRUCT and ENUM;
+# 14 adds the name of a structure to UNPACK.
+VERSION = 14
 MAX_BYTES = 16_000_000
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)?")
 C_TYPES = ("int", "float", "bool", "string")
@@ -90,7 +91,8 @@ OPERANDS = {
     "PUSH": ((constant,), "Constante inválida"),
     "LOAD": ((text,), "Variável inválida"),
     **{op: ((text, valid_type), "Variável inválida") for op in ("DECLARE", "CONST", "STORE")},
-    **{op: ((count,), "Tamanho inválido") for op in ("LIST", "DICT", "UNPACK", "UNWIND")},
+    **{op: ((count,), "Tamanho inválido") for op in ("LIST", "DICT", "UNWIND")},
+    "UNPACK": ((count, text), "Separação inválida"),
     **{op: ((count,), "Salto inválido") for op in ("JUMP", "JUMP_IF_FALSE", "ITER_NEXT")},
     "LOOP_DISPATCH": ((count, count, count), "Destino de laço inválido"),
     "ESCAPE": ((lambda value: value in ("break", "continue"),), "Saída de laço inválida"),
@@ -112,7 +114,7 @@ OPERANDS = {
     "TRY": ((anything, optional_text, anything, anything), "Captura inválida"),
 }
 # These may leave out the last operand.
-OPTIONAL = ("STRUCT", "ENUM")
+OPTIONAL = ("STRUCT", "ENUM", "UNPACK")
 
 
 def encode_function(function):

@@ -149,6 +149,14 @@ CASES = {
                         'fn f(xs: list[list[int]]) -> int { for [a, b] in xs { try { if b == 4 { return a } } finally { print(b) } }; return 0 }; '
                         'print(f([[1, 2], [3, 4]])); for [o] in [[Some(1)], [Nothing()]] { print(o) }; '
                         'try { for [a, b] in [[1, 2], [3]] { print(a) } } catch e { print("size") }',
+    "structures_apart": 'struct P[A, B] { a: A, b: B, n: int = 1; fn swap(p) -> P[B, A] { let P(a, b, n) = p; return P(b, a, n + 1) } }; struct F { f: fn(int) -> int }; '
+                        'struct N { v: int, next: Option[N] = Nothing() }; let P(x, xs, _) = P("é", [1]); append(xs, 2); x += "!"; print(x); print(xs); '
+                        'let ps = [P(1, 0.5), P(2, 1.5, 7)]; let fs: list[fn() -> int] = []; '
+                        'for P(a, b, n) in ps { if a == 9 { continue }; append(fs, fn() => a * n); print($"{b}") }; '
+                        'for i, P(_, b, n) in map(ps, fn(p) => p.swap()) { print(i + b + n) }; print(ps); '
+                        'let F(op) = F(fn(z: int) => z * 2); print(op(4)); '
+                        'fn total(list_: Option[N]) -> int { let sum = 0; while is_some(list_) { let N(v, next) = unwrap(list_); sum += v; list_ = next }; return sum }; '
+                        'print(total(Some(N(1, Some(N(2)))))); for k, P(a, b, _) in {"k": P(true, Some([1]))} { print(k); print(a); print(b) }',
     "line_breaks": 'struct P {\n x: int\n f: fn(\n int,\n ) -> int\n}\nlet ps = [\n P(\n 1,\n fn(n) {\n let m = n\n return m\n },\n ),\n]\n'
                    'print(\n ps[\n 0\n ]\n .f(\n 2,\n )\n + 1,\n)\nlet d = {\n "a": 1,\n "b": 2,\n}\nprint(d)\n',
     "functional": 'let xs = [5, 3, 8, 1]; print(filter(xs, fn(x) => x > 2)); print(sort_by(xs, fn(x) => -x)); '

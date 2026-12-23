@@ -284,10 +284,17 @@ class Symbols:
 
     def visit_Unpack(self, node, scope):
         self.children(node, scope)
-        base, args = collection(self.type_of(node.value, scope) or "")
-        for target in node.targets:
-            if isinstance(target, Assign) and target.declared and base == "list":
-                scope.names[target.name].type_name = target.type_name or args[0]
+        kind = self.type_of(node.value, scope) or node.structure or ""
+        base, args = collection(kind)
+        if node.structure:
+            owner = self.declared(node.structure)
+            arguments = dict(zip(self.type_params.get(owner, ()), split_type(kind)[1]))
+            types = [substitute(field.type_name, arguments) for field in self.members.get(owner, {}).values() if field.kind == "field"]
+        else:
+            types = [args[0]] * len(node.targets) if base == "list" else []
+        for target, item in zip(node.targets, types):
+            if isinstance(target, Assign) and target.declared:
+                scope.names[target.name].type_name = target.type_name or item
 
     def visit_Variable(self, node, scope):
         self.use(node.token, scope)

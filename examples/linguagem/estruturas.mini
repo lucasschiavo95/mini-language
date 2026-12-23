@@ -8,3 +8,11 @@ let pessoa: Pessoa = Pessoa("Ana", 25)
 print(pessoa.nome)
 print(pessoa.idade)
 print(Pessoa("Bia", 30, cidade: "Recife"))
+
+# Uma variável para cada campo, na ordem da declaração.
+let Pessoa(nome, idade, _) = pessoa
+print($"{nome} tem {idade} anos")
+
+for Pessoa(alguem, _, lugar) in [pessoa, Pessoa("Caio", 41, "Belém")] {
+    print($"{alguem} mora em {lugar}")
+}

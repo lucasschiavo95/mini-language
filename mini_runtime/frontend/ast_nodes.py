@@ -157,10 +157,11 @@ class Item:
 
 @dataclass
 class Unpack:
-    """An assignment like [a, b] = values. Each target is a statement whose value is an Item."""
+    """An assignment like [a, b] = values or let Point(x, y) = point. Each target is a statement whose value is an Item."""
     value: object
     targets: list
     type_name: str | None = None
+    structure: str | None = None  # The type whose fields take the place of the elements of a list.
 
 
 @dataclass

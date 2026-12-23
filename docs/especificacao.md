@@ -1,4 +1,4 @@
-# Especificação do Mini 2.18
+# Especificação do Mini 2.19
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -23,6 +23,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   avaliado nessa hora. `_` ignora o elemento.
 - `for [a, b] in valor { ... }` equivale a percorrer `valor` e começar cada volta com `let [a, b] = elemento`. Um nome
   antes, como em `for i, [a, b] in valor`, recebe a posição ou a chave. Os nomes, exceto `_`, são diferentes entre si.
+- `let Nome(a, b) = valor` e `const Nome(a, b) = valor` exigem um valor da estrutura `Nome` e um nome para cada campo,
+  na ordem da declaração. `for Nome(a, b) in valor` faz o mesmo em cada volta. `_` ignora o campo.
 - `round`, `floor` e `ceil` exigem `float` e retornam `int`. `round` escolhe o par
   mais próximo no meio exato. `round(valor, casas)` retorna `float`.
 - `pow` exige dois `int` ou dois `float`. Com `int`, o expoente não pode ser negativo e `pow(0, 0)` é `1`.
@@ -125,14 +127,16 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
                    | "fn" "(" [ tipo { "," tipo } ] ")" [ "->" tipo ] ;
     bloco        = "{" { separador | comando } "}" ;
     comando      = declaracao | ("let" | "const") ( nome | nomes ) [ ":" tipo ] "=" expressao
+                 | ("let" | "const") campos "=" expressao
                  | "[" destino { "," destino } "]" "=" expressao
                  | destino atribuicao expressao | "print" "(" expressao ")"
                  | condicional | selecao
-                 | "while" expressao bloco | "for" ( nome [ "," ( nome | nomes ) ] | nomes ) "in" expressao bloco
+                 | "while" expressao bloco | "for" ( nome [ "," ( nome | nomes | campos ) ] | nomes | campos ) "in" expressao bloco
                  | "try" bloco ( "catch" nome bloco [ "finally" bloco ]
                               | "finally" bloco )
                  | "break" | "continue" | "return" [ expressao ] | expressao ;
     nomes        = "[" nome { "," nome } "]" ;
+    campos       = nome [ "." nome ] "(" nome { "," nome } ")" ;
     atribuicao   = "=" | "+=" | "-=" | "*=" | "/=" | "//=" | "%=" ;
     destino      = nome | expressao "[" expressao "]" | expressao "." nome ;
     interpolada  = "$" aspas { texto | "{" expressao [ ":" formato ] "}" } aspas ;
@@ -198,7 +202,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 13 e grava na versão 13.
+O runtime lê bytecode nas versões 1 a 14 e grava na versão 14.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

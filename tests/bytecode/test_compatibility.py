@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mini_runtime.bytecode.format import VERSION, load, save
+from mini_runtime.bytecode.format import VERSION, decode, encode, load, save
 from mini_runtime.runtime.vm import execute
 from tests.support import compile_typed, output
 
@@ -25,7 +25,8 @@ class CompatibilityTests(unittest.TestCase):
                                       "  em quinto (linha 4, coluna 13)"]),
                  "mini-2.19.0": (10, ["Ana  |  2.50", "  fim", "003"]),
                  "mini-2.22.0": (11, ["6", "[2, 1, 3]", "alto"]),
-                 "mini-2.23.0": (12, ["15", "Ana tem R$ 15", "aberto"])}
+                 "mini-2.23.0": (12, ["15", "Ana tem R$ 15", "aberto"]),
+                 "mini-2.26.0": (13, ["[1, 2]", "0 x", "Some(2)"])}
         for name, (version, expected) in cases.items():
             with self.subTest(name=name):
                 fixture = FIXTURES / f"{name}.mbc"
@@ -47,6 +48,17 @@ class CompatibilityTests(unittest.TestCase):
                     with contextlib.redirect_stdout(output):
                         execute(load(path))
                     self.assertEqual(output.getvalue().strip(), "42")
+
+    def test_structure_of_another_size_is_refused(self):
+        source = "struct P { x: int, y: int }; let P(a, b) = P(1, 2); print(a + b)"
+        code = json.loads(json.dumps(encode(compile_typed(source))))
+        self.assertEqual(output(decode(code)), ["3"])
+        for item in code["instructions"]:
+            if item[0] == "UNPACK":
+                self.assertEqual(item, ["UNPACK", 2, "P"])
+                item[1:] = [2, "Q"]
+        with self.assertRaisesRegex(ValueError, "esperado Q, recebido P"):
+            output(decode(code))
 
     def test_unknown_version_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

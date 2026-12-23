@@ -1,12 +1,15 @@
-"""Executable examples for the Mini 2.18 specification."""
+"""Executable examples for the Mini 2.19 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.18"
+SPEC_VERSION = "2.19"
 CASES = [
+    ('struct P { x: int, y: string }; let P(a, b) = P(1, "z"); for i, P(c, _) in [P(5, "")] { print(i + c + a) }; print(b)', ["6", "z"], None),
+    ("struct P { x: int, y: int }; let P(a) = P(1, 2)", None, "P tem 2 campos"),
+    ("struct P { x: int }; struct Q { x: int }; let P(a) = Q(1)", None, "esperado P, recebido Q"),
     ("for i, [a, _] in [[1, 2], [3, 4]] { print(i + a) }", ["1", "4"], None),
     ("for [a, b] in [[1, 2], [3]] { print(a) }", None, "tamanho de lista incompatível"),
     ("for [a, b] in [1] { }", None, "exige lista, recebido int"),

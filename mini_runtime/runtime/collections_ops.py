@@ -2,7 +2,7 @@
 from mini_runtime.runtime.environment import check_type
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.mutations import SCALARS, validate_acyclic, validate_update
-from mini_runtime.semantics.typesystem import Record
+from mini_runtime.semantics.typesystem import Record, value_type
 
 KEY_TYPES = (str, int, bool)
 LIMIT_MESSAGE = "Limite de tamanho de coleção atingido"
@@ -176,6 +176,12 @@ def take_slice(args, stack, environments, max_items):
 
 def unpack(args, stack, environments, max_items):
     value = stack.pop()
+    if len(args) == 2:
+        # The fields of a structure, in the order of its declaration.
+        if type(value) is not Record or value.type_name != args[1] or value.variant or len(value.values) != args[0]:
+            raise ValueError(f"esperado {args[1]}, recebido {value_type(value)}")
+        stack.extend(reversed(value.values.values()))
+        return
     if type(value) is not list and not (isinstance(value, Frozen) and value.kind == "list"):
         raise ValueError(NOT_A_LIST)
     if len(value) != args[0]:

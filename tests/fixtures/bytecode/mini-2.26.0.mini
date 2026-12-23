@@ -1,0 +1,6 @@
+struct Pilha[T] { itens: list[T] = []; fn mais(pilha, item: T) -> Pilha[T] { append(pilha.itens, item); return pilha } }
+enum Caixa[T] { Vazia, Cheia(valor: T); fn abrir(caixa) -> Option[T] { return match caixa { Vazia { Nothing() } Cheia(v) { Some(v) } } } }
+let pilha: Pilha[int] = Pilha()
+print(pilha.mais(1).mais(2).itens)
+for i, [nome, _] in [["x", "y"]] { print($"{i} {nome}") }
+print(Caixa.Cheia(2).abrir())
