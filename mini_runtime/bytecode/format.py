@@ -7,14 +7,14 @@ from pathlib import Path
 from mini_runtime.bytecode.verifier import jump_targets, verify
 from mini_runtime.frontend.compiler import Code, FunctionCode, repeated
 from mini_runtime.frontend.lexer import Token
-from mini_runtime.semantics.typesystem import TYPE_ARITIES, generic, split_type
+from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, generic, split_type
 
 
 # 5 added MOD; 6 added IN, SET_FIELD and RETURN_NOTHING; 7 added ENUM, IS_VARIANT and VARIANT_FIELD;
 # 8 added types with the name of a module, like module.Type; 9 adds IDIV, SLICE, ITER_PAIRS and ITER_VALUE;
 # 10 adds function types, FUNCTION, LAMBDA, CALL_VARIABLE and CALL_VALUE;
-# 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD.
-VERSION = 12
+# 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD; 13 adds type parameters to STRUCT and ENUM.
+VERSION = 13
 MAX_BYTES = 16_000_000
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)?")
 C_TYPES = ("int", "float", "bool", "string")
@@ -49,7 +49,9 @@ def valid_type(name):
     if base == "fn":
         return bool(args) and generic(base, *args) == name and all(valid_type(a) for a in (*args[:-1], args[-1] or None))
     if args:
-        return TYPE_ARITIES.get(base) == len(args) and all(valid_type(a) for a in args)
+        known = (TYPE_ARITIES.get(base) == len(args) if base in RESERVED_TYPES
+                 else TYPE_NAME.fullmatch(base) and generic(base, *args) == name)
+        return bool(known) and all(valid_type(a) for a in args)
     return TYPE_NAME.fullmatch(base) is not None
 
 
@@ -75,6 +77,10 @@ def labels(value):
     return isinstance(value, list) and all(map(optional_text, value))
 
 
+def type_names(value):
+    return isinstance(value, list) and all(map(text, value)) and len(set(value)) == len(value)
+
+
 # Checks for the operands of each instruction and the message for invalid ones.
 OPERANDS = {
     **{op: ((), "") for op in (
@@ -97,14 +103,16 @@ OPERANDS = {
     "CALL_METHOD": ((count, labels), "Chamada inválida"),
     "FUNCTION": ((text,), "Função inválida"),
     "LAMBDA": ((lambda value: isinstance(value, dict), count), "Função inválida"),
-    "STRUCT": ((text, pairs(valid_type)), "Estrutura inválida"),
-    "ENUM": ((text, variants), "Enum inválido"),
+    "STRUCT": ((text, pairs(valid_type), type_names), "Estrutura inválida"),
+    "ENUM": ((text, variants, type_names), "Enum inválido"),
     "IS_VARIANT": ((text,), "Variante inválida"),
     "VARIANT_FIELD": ((text, count), "Variante inválida"),
     "EXTERN": ((text, pairs(c_type), c_type, text, text), "Declaração C inválida"),
     "DEF": ((text, lambda value: isinstance(value, dict)), "Função inválida"),
     "TRY": ((anything, optional_text, anything, anything), "Captura inválida"),
 }
+# These may leave out the last operand.
+OPTIONAL = ("STRUCT", "ENUM")
 
 
 def encode_function(function):
@@ -157,7 +165,7 @@ def decode(data):
             raise ValueError("Instrução inválida")
         op, *args = item
         checks, message = OPERANDS[op]
-        if len(args) != len(checks):
+        if len(args) not in (len(checks), len(checks) - (op in OPTIONAL)):
             raise ValueError("Instrução inválida")
         if (not all(check(arg) for check, arg in zip(checks, args))
                 or op == "CALL_NAMED" and len(args[2]) != args[1]

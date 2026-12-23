@@ -1,4 +1,6 @@
 """Register and validate top-level declarations."""
+from copy import deepcopy
+
 from mini_runtime.frontend.ast_nodes import Enum, Extern, Function, Struct
 from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.defaults import fill_defaults, parameters
@@ -29,6 +31,8 @@ class DeclarationChecks:
     def register_enum(self, node):
         if reserved(node.name):
             self.error(node, f"enum com nome reservado: {node.name}")
+        if node.type_params:
+            self.type_params[node.name] = node.type_params
 
     def register_struct(self, node):
         if node.name in self.structs or node.name in self.enums or reserved(node.name):
@@ -37,6 +41,8 @@ class DeclarationChecks:
         if len(fields) != len(node.fields):
             self.error(node, "campo duplicado")
         self.structs[node.name] = fields
+        if node.type_params:
+            self.type_params[node.name] = node.type_params
         self.defaults[node.name] = {name for name, _ in node.defaults}
 
     def register_function(self, node):
@@ -46,10 +52,7 @@ class DeclarationChecks:
             self.error(node, "declare o tipo dos parâmetros, como em (nome: string)")
         if len({name for name, _ in node.params}) != len(node.params):
             self.error(node, "parâmetro duplicado")
-        if len(set(node.type_params)) != len(node.type_params) or set(node.type_params) & (
-            RESERVED_TYPES | set(self.structs) | set(self.enums)
-        ):
-            self.error(node, "parâmetro de tipo duplicado ou reservado")
+        self.check_type_params(node)
         if isinstance(node, Extern) and (not node.library or not node.symbol or any(
             t not in ("int", "float", "bool", "string") for t in [node.result_type, *(t for _, t in node.params)]
         )):
@@ -60,9 +63,24 @@ class DeclarationChecks:
         self.functions[node.name] = node
         self.defaults[node.name] = {name for name, _ in getattr(node, "defaults", ())}
 
+    def check_type_params(self, node):
+        names = set(node.type_params)
+        if len(names) != len(node.type_params) or names & (RESERVED_TYPES | set(self.structs) | set(self.enums)):
+            self.error(node, "parâmetro de tipo duplicado ou reservado")
+
+    def declared_fields(self, node):
+        """Return the fields of a structure or of all variants of an enum."""
+        return node.fields if isinstance(node, Struct) else [field for _, fields in node.variants for field in fields]
+
+    def register_fields(self, node):
+        self.declaration_attempt(self.check_type_params, node)
+        for _, annotation in self.declared_fields(node):
+            self.declaration_attempt(self.validate_type, node, annotation, node.type_params)
+
     def check_default(self, value, expected):
         if expected is None:
             return  # The missing type was already reported.
+        value = deepcopy(value)  # What the checker writes in it belongs only to this check.
         self.require(value, self.contextual(value, Scope(), expected), expected)
 
     def check(self, nodes):
@@ -75,13 +93,11 @@ class DeclarationChecks:
                 self.declaration_attempt(self.register_struct, node)
             elif isinstance(node, Enum):
                 self.declaration_attempt(self.register_enum, node)
+        # Everything that follows the types of the fields needs them to have an end.
+        self.refuse_growth([node for node in nodes if isinstance(node, (Struct, Enum))])
         for node in nodes:
-            if isinstance(node, Struct):
-                for _, annotation in node.fields:
-                    self.declaration_attempt(self.validate_type, node, annotation)
-            elif isinstance(node, Enum):
-                for _, annotation in (field for _, fields in node.variants for field in fields):
-                    self.declaration_attempt(self.validate_type, node, annotation)
+            if isinstance(node, (Struct, Enum)):
+                self.register_fields(node)
             elif isinstance(node, (Function, Extern)):
                 self.declaration_attempt(self.register_function, node)
         for node in nodes:

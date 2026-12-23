@@ -1,12 +1,19 @@
-"""Executable examples for the Mini 2.15 specification."""
+"""Executable examples for the Mini 2.16 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.15"
+SPEC_VERSION = "2.16"
 CASES = [
+    ('struct P[T] { xs: list[T] = []; fn mais(p, x: T) -> P[T] { append(p.xs, x); return p } }; let p: P[int] = P(); print(p.mais(1)); '
+     'print(P(["a"]))', ["P(xs=[1])", "P(xs=['a'])"], None),
+    ("struct P[T] { x: T }; let p = P(1); p.x = 1.5", None, "esperado int, recebido float"),
+    ("struct P[T] { xs: list[T] = [] }; let p = P()", None, "declare o tipo"),
+    ("struct P[T] { x: T }; print(P(1) == P(1.5))", None, "não é possível comparar"),
+    ("enum E[T] { A(x: T), B }; let e: E[int] = E.B; print(match e { A(x) { x } B { 0 } })", ["0"], None),
+    ("struct S[T] { x: Option[S[list[T]]] }", None, "tipos cada vez maiores"),
     ("let xs = [\n  1,\n  2,\n]\nprint(max(\n  xs[0]\n  + 5,\n  xs[1],\n))", ["6"], None),
     ("let d = {\n  1: 2,\nprint(d)", None, "'{' foi aberto na linha 1"),
     ("let x = 1\n+ 1", None, "esperado valor"),

@@ -78,7 +78,7 @@ class NativeFunctions:
             kind = self.checker.called_variable(node, scope)
             if kind is None:
                 return None
-        args = [self.expr(arg, scope, symbols, expected) for arg, expected in zip(node.args, split_type(kind)[1])]
+        args = [self.expr(arg, scope, symbols) for arg in node.args]
         if not isinstance(node, CallValue):
             function = self.expr(at(node.token, Variable(node.variable)), scope, symbols)
         return self.call_function(kind, function, args)

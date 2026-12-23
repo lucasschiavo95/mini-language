@@ -45,7 +45,7 @@ def nested_values(value, annotation):
     if isinstance(value, FunctionValue):
         return zip(value.captures, repeat(None))
     if isinstance(value, Record):
-        types = value.field_types or {}
+        types = value.types(annotation)
         return [(element, types.get(name)) for name, element in value.values.items()]
     if isinstance(value, Variant):
         inner = None
@@ -149,7 +149,7 @@ def validate_acyclic(target, item):
         for child in children:
             visit(child)
         if kind is Record:
-            for name, annotation in (value.field_types or {}).items():
+            for name, annotation in value.types().items():
                 check_type(name, value.values[name], annotation)
         visiting.remove(ident)
         visited.add(ident)

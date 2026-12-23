@@ -5,7 +5,7 @@ from dataclasses import fields as dataclass_fields, is_dataclass
 
 from mini_runtime.frontend.ast_nodes import Assign, Enum, Extern, Function, FunctionName, Lambda, NodeVisitor, Struct, Unpack
 from mini_runtime.semantics.checker import Checker, Scope
-from mini_runtime.semantics.typesystem import bind_type, substitute
+from mini_runtime.semantics.typesystem import bind_type, split_type, substitute, type_variables
 from mini_runtime.native.build import build  # noqa: F401 (part of this module's interface)
 from mini_runtime.native.clone import CloneHelpers
 from mini_runtime.native.equality import EqualityHelpers
@@ -16,8 +16,15 @@ from mini_runtime.native.statements import NativeStatements
 from mini_runtime.native.types import box, c_name, c_string, ctype, each_pending, unbox
 
 
+# A generic function that calls itself with ever larger types would need endless copies.
+MAX_SPECIALIZATIONS = 5000
+MAX_TYPE_LENGTH = 1000
+
+
 def substitute_annotations(value, bindings):
     """Replace type parameters in the declarations of a copied function body."""
+    if hasattr(value, "full_type"):
+        value.full_type = substitute(value.full_type, bindings)
     if isinstance(value, (Assign, FunctionName, Unpack)):
         value.type_name = substitute(value.type_name, bindings)
     if isinstance(value, Lambda):
@@ -59,7 +66,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             if self.checker.global_scope.types[name] not in ("int", "float", "bool"))}
         self.root_slots = {}
         self.root_header = None
-        self.equality = EqualityHelpers(self.checker.structs, ctype, unbox, self.checker.enums)
+        self.equality = EqualityHelpers(self.checker, self.read_field, ctype, unbox)
         self.clones = CloneHelpers(ctype, box, unbox)
 
     def specialize(self, name, arg_types, result_type=None):
@@ -72,10 +79,12 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             if not bind_type(actual, expected, fn.type_params, bindings):
                 raise ValueError(f"Tipos incompatíveis em {name}")
         for param in fn.type_params:
-            if param not in bindings or "?" in bindings[param]:
-                raise ValueError(f"Tipo genérico não inferido em {name}: {param}")
+            bindings[param] = self.type_argument(fn, param, bindings.get(param, "?"))
         key = (name, tuple(sorted(bindings.items())))
         if key not in self.specializations:
+            if len(self.specializations) >= MAX_SPECIALIZATIONS or any(
+                    len(kind) > MAX_TYPE_LENGTH for kind in bindings.values()):
+                raise ValueError(f"{name} chama a si mesma com tipos cada vez maiores, o que o backend C não suporta")
             cname = f"spec_{len(self.specializations)}"
             self.specializations[key] = cname
             concrete = deepcopy(fn)
@@ -85,6 +94,21 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             substitute_annotations(concrete.body, bindings)
             self.pending.append((cname, concrete))
         return self.specializations[key]
+
+    def type_argument(self, fn, param, kind):
+        """Return the type for a parameter that no argument determined, whose values cannot exist."""
+        if "?" not in kind:
+            return kind
+        pending, seen = [fn.result_type or ""], set()
+        while pending:
+            current = pending.pop()
+            if split_type(current)[0] == "fn" and type_variables(current, [param]):
+                # The signature of a function changes with its types, unlike how other values are kept.
+                raise ValueError(f"Tipo genérico não inferido em {fn.name}: {param}")
+            if current not in seen:
+                seen.add(current)
+                pending.extend(self.checker.held_types(current))
+        return kind.replace("?", "int")
 
     def begin_roots(self):
         self.root_slots = {}
@@ -181,10 +205,13 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         for name, variants in self.checker.enums.items():
             self.emit_enum(name, variants)
 
+    def field_ctype(self, owner, kind):
+        return "MiniValue" if self.is_generic(owner) else ctype(kind)
+
     def emit_struct(self, name, fields):
         self.line(f"struct type{c_name(name)} {{")
         for field, kind in fields.items():
-            self.line(f"    {ctype(kind)} f_{field};")
+            self.line(f"    {self.field_ctype(name, kind)} f_{field};")
         self.line("};")
         self.emit_constructor(name, f"new{c_name(name)}", fields, "v->")
 
@@ -193,14 +220,14 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         self.line(f"struct type{c_name(name)} {{ int64_t tag; union {{ int64_t none;")
         for tag, fields in enumerate(variants.values()):
             if fields:
-                members = " ".join(f"{ctype(kind)} f_{field};" for field, kind in fields.items())
+                members = " ".join(f"{self.field_ctype(name, kind)} f_{field};" for field, kind in fields.items())
                 self.line(f"    struct {{ {members} }} v_{tag};")
         self.line("} as; };")
         for tag, fields in enumerate(variants.values()):
             self.emit_constructor(name, f"variant{c_name(name)}_{tag}", fields, f"v->as.v_{tag}.", tag)
 
     def emit_constructor(self, name, function, fields, place, tag=None):
-        params = ", ".join(f"{ctype(kind)} p_{i}" for i, kind in enumerate(fields.values())) or "void"
+        params = ", ".join(f"{self.field_ctype(name, kind)} p_{i}" for i, kind in enumerate(fields.values())) or "void"
         self.line(f"static {ctype(name)}{function}({params}) {{")
         self.line(f"    {ctype(name)}v = mini_alloc(sizeof(*v));")
         if tag is not None:
@@ -212,12 +239,13 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
     def emit_printer(self, name, kind):
         with self.braces(f"static void {name}({ctype(kind)} value) {{"):
             self.begin_roots()
-            if kind in self.checker.structs:
-                self.display_fields(kind.rpartition(".")[2], self.checker.structs[kind], "value->")
+            owner = self.checker.declared_type(kind)
+            if owner in self.checker.structs:
+                self.display_fields(kind, owner.rpartition(".")[2], self.checker.fields_of(kind), "value->")
             else:
-                for tag, (variant, fields) in enumerate(self.checker.enums[kind].items()):
+                for tag, (variant, fields) in enumerate(self.checker.variants_of(kind).items()):
                     with self.braces(f"if (value->tag == {tag}) {{"):
-                        self.display_fields(variant, fields, f"value->as.v_{tag}.", bare=True)
+                        self.display_fields(kind, variant, fields, f"value->as.v_{tag}.", bare=True)
             self.line("mini_roots = root_frame.prev;")
             self.end_roots()
 

@@ -1,11 +1,13 @@
 """Scopes with typed variables and constants."""
-from mini_runtime.semantics.typesystem import matches, value_type
+from mini_runtime.semantics.typesystem import Record, matches, value_type
 
 
 def check_type(name, value, annotation):
     """Refuse a value of another type. Its numbers were already checked where they appeared."""
     if annotation and not matches(value, annotation):
         raise ValueError(f"'{name}' exige {annotation}, recebeu {received(value)}")
+    if annotation and type(value) is Record and value.bindings:
+        value.settle(annotation)
 
 
 def received(value):

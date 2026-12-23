@@ -113,7 +113,7 @@ def set_field(args, stack, environments, max_items):
     name = args[0]
     if not isinstance(record, Record) or name not in record.values:
         raise ValueError(f"Campo não encontrado: {name}")
-    check_type(name, value, (record.field_types or {}).get(name))
+    check_type(name, value, record.types().get(name))
     if type(value) not in SCALARS:
         validate_acyclic(record, value)
     record.values[name] = value

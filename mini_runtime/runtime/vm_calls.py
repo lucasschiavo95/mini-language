@@ -97,12 +97,26 @@ class CallDispatcher:
         return result
 
     def create_record(self, name, values):
-        type_name, variant, fields = self.structures[name]
+        type_name, variant, fields, *type_params = self.structures[name]
         if len(values) != len(fields):
             raise ValueError(f"{name} espera {len(fields)} campos")
+        if type_params:
+            return self.create_generic(name, type_name, variant, dict(fields), type_params[0], values)
         for (field, annotation), value in zip(fields, values):
             check_type(field, value, annotation)
         return Record(type_name, {field: value for (field, _), value in zip(fields, values)}, dict(fields), variant)
+
+    def create_generic(self, name, type_name, variant, fields, type_params, values):
+        """Create a value of a generic type, whose type arguments come from the fields."""
+        bindings = {}
+        for (field, annotation), value in zip(fields.items(), values):
+            if not bind_type(value_type(value), annotation, type_params, bindings):
+                check_type(field, value, substitute(annotation, bindings))
+        bindings = {param: bindings.get(param, "?") for param in type_params}
+        record = Record(type_name, dict(zip(fields, values)), fields, variant, bindings)
+        for field, annotation in record.types().items():
+            check_type(field, record.values[field], annotation)
+        return record
 
     def function_value(self, name):
         function = self.functions.get(name)

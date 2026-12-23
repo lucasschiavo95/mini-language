@@ -1,5 +1,14 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- `struct` e `enum` podem ser genéricos, como em `struct Pilha[T] { itens: list[T] = [] }`, usado como `Pilha[int]`.
+- O erro de um tipo incompleto mostra como escrevê-lo, como em `let xs: list[int]`.
+- Em C, `print([])`, `[] == []`, `map([], funcao)` e chamadas de funções genéricas que não informam o tipo passam a
+  funcionar. Uma função genérica que chama a si mesma com tipos cada vez maiores gera um erro em vez de não terminar.
+- `let [a, b]: Frozen = valor` gera um erro comum em vez de um erro interno.
+- O formato do bytecode é a versão 13. As anteriores continuam sendo lidas.
+
 ## 2.23.0
 
 - `struct` e `enum` podem ter métodos, como em `conta.depositar(10)`. O primeiro parâmetro, sem tipo, recebe o

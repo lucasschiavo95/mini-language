@@ -1,0 +1,61 @@
+# Estruturas e enums genéricos: um tipo em aberto, escolhido por quem usa.
+struct Par[A, B] {
+    primeiro: A
+    segundo: B
+
+    fn trocar(par) -> Par[B, A] {
+        return Par(par.segundo, par.primeiro)
+    }
+}
+
+struct Fila[T] {
+    itens: list[T] = []
+
+    fn entrar(fila, item: T) -> Fila[T] {
+        append(fila.itens, item)
+        return fila
+    }
+
+    fn sair(fila) -> Option[T] {
+        if len(fila.itens) == 0 { return Nothing() }
+        return Some(remove(fila.itens, 0))
+    }
+}
+
+enum Arvore[T] {
+    Folha
+    No(esquerda: Arvore[T], valor: T, direita: Arvore[T])
+
+    fn inserir(arvore, novo: T, antes: fn(T, T) -> bool) -> Arvore[T] {
+        return match arvore {
+            Folha { Arvore.No(Arvore.Folha, novo, Arvore.Folha) }
+            No(esquerda, valor, direita) {
+                if antes(novo, valor) {
+                    Arvore.No(esquerda.inserir(novo, antes), valor, direita)
+                } else {
+                    Arvore.No(esquerda, valor, direita.inserir(novo, antes))
+                }
+            }
+        }
+    }
+
+    fn em_ordem(arvore) -> list[T] {
+        return match arvore {
+            Folha { [] }
+            No(esquerda, valor, direita) { esquerda.em_ordem() + [valor] + direita.em_ordem() }
+        }
+    }
+}
+
+print(Par("idade", 30).trocar())
+
+let fila: Fila[Par[string, int]] = Fila()
+fila.entrar(Par("Ana", 1)).entrar(Par("Bia", 2))
+print(fila.sair())
+print(fila)
+
+let nomes: Arvore[string] = Arvore.Folha
+for nome in ["Caio", "Ana", "Bia"] {
+    nomes = nomes.inserir(nome, fn(a, b) => a < b)
+}
+print(nomes.em_ordem())

@@ -35,3 +35,6 @@ da versão 2.19.0 publicada. O formato gerado é a versão 10, com os formatos d
 
 `mini-2.22.0.mbc` foi gerado de `mini-2.22.0.mini` pelo comando `mini build`
 da versão 2.22.0 publicada. O formato gerado é a versão 11, com listas em variáveis e uma função em um campo.
+
+`mini-2.23.0.mbc` foi gerado de `mini-2.23.0.mini` pelo comando `mini build`
+da versão 2.23.0 publicada. O formato gerado é a versão 12, com métodos em uma estrutura e em um enum.

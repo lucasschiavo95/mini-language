@@ -1,7 +1,9 @@
 """Static type checker."""
 import re
 
-from mini_runtime.frontend.ast_nodes import Binary, Call, DictLiteral, FunctionName, If, Lambda, ListLiteral, Match, NodeVisitor
+from mini_runtime.frontend.ast_nodes import (
+    Binary, Call, CallValue, DictLiteral, FunctionName, If, Lambda, ListLiteral, Match, Member, NodeVisitor,
+)
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import suggestion
 from mini_runtime.semantics.checker_calls import CallChecks
@@ -10,17 +12,20 @@ from mini_runtime.semantics.checker_expressions import ExpressionChecks
 from mini_runtime.semantics.checker_functions import FunctionChecks
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
+from mini_runtime.semantics.checker_types import DeclaredTypes
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, split_type, merge_types, freezable
 
 # The type argument that says what each variant holds.
 VARIANT_TYPES = {"Some": 0, "Ok": 0, "Err": -1}
 
 
-class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, StatementChecks, DeclarationChecks):
+class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, StatementChecks, DeclarationChecks, DeclaredTypes):
     def __init__(self):
         self.functions = {}
         self.structs = {}
         self.enums = {}
+        self.type_params = {}  # Those of each generic structure and enum.
+        self.valid_types = set()  # The types whose dictionaries were already checked.
         self.defaults = {}  # Parameters and fields of each function and structure that calls may leave out.
         self.global_scope = Scope()
         self.branches = None  # What the blocks of the if or match used as a value have in common.
@@ -74,7 +79,15 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
                 self.error(node, "Frozen exige coleção de valores primitivos")
             for arg in args:
                 self.validate_type(node, arg, variables)
-        elif args or base not in {"int", "float", "bool", "string", "json", *self.structs, *self.enums, *variables}:
+        elif self.declared_type(name):
+            params = self.type_params.get(base, ())
+            if len(args) != len(params):
+                hint = f"exige {len(params)} tipo{'s' * (len(params) != 1)}, como em {base}[{', '.join(['int'] * len(params))}]"
+                self.error(node, f"{base} {hint if params else 'não recebe tipos'}")
+            for arg in args:
+                self.validate_type(node, arg, variables)
+            self.refuse_keys(node, name)
+        elif args or base not in {"int", "float", "bool", "string", "json", *variables}:
             candidates = {"int", "float", "bool", "string", "json", *TYPE_ARITIES, *self.structs, *self.enums, *variables}
             self.error(node, f"tipo desconhecido: {name}" + self.suggestion(node, name, candidates))
 
@@ -94,7 +107,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         if isinstance(node, (If, Match)):
             return self.branches_type(node, scope, expected)
         base, args = split_type(expected) if expected else ("", ())
-        if len(args) != TYPE_ARITIES.get(base, 0):
+        if base != "fn" and len(args) != self.arity(base):
             # The declaration already reported this annotation.
             return self.expression(node, scope)
         if isinstance(node, Call) and node.name in VARIANT_TYPES and base in ("Option", "Result") and len(node.args) == 1:
@@ -103,7 +116,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         if isinstance(node, ListLiteral) and base == "list":
             for item in node.items:
                 self.require(item, self.contextual(item, scope, args[0]), args[0])
-            return expected
+            return self.completed(node, expected, expected)
         if isinstance(node, Binary) and node.op == "+" and base == "list":
             left, right = (self.contextual(side, scope, expected) for side in (node.left, node.right))
             return expected if compatible(left, expected) and compatible(right, expected) else self.expression(node, scope)
@@ -111,8 +124,19 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
             for key, value in node.items:
                 self.require(key, self.expression(key, scope), args[0])
                 self.require(value, self.contextual(value, scope, args[1]), args[1])
-            return expected
-        return self.expression(node, scope)
+            return self.completed(node, expected, expected)
+        if isinstance(node, Call) and base in self.type_params:
+            return self.completed(node, self.type_of_Call(node, scope, expected), expected)
+        return self.completed(node, self.expression(node, scope), expected)
+
+    def completed(self, node, actual, expected):
+        """Return the type of an expression with what its context tells and keep it in the nodes that lack a part of it."""
+        merged = merge_types(actual, expected) if expected and "?" not in expected else None
+        if merged is None:
+            return actual
+        if isinstance(node, (Call, CallValue, Member, ListLiteral, DictLiteral)):
+            node.full_type = merged
+        return merged
 
 
 def check(nodes):

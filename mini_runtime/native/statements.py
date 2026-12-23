@@ -39,7 +39,7 @@ class NativeStatements:
 
     def emit_Unpack(self, node, scope, symbols):
         kind = node.type_name or self.kind(node.value, scope)
-        value = self.expr(node.value, scope, symbols, node.type_name)
+        value = self.expr(node.value, scope, symbols)
         item = collection(kind)[1][0]
         self.line(f'if ({value}->len != {len(node.targets)}) fail("wrong list size");')
         # A target may change the list, so every element is read first.
@@ -50,9 +50,10 @@ class NativeStatements:
 
     def emit_SetField(self, node, scope, symbols):
         record = self.expr(node.target.value, scope, symbols)
-        value = self.expr(node.value, scope, symbols, self.kind(node.target, scope))
-        self.refuse_cycle(self.kind(node.target.value, scope), record, value)
-        self.line(f"{record}->f_{node.target.name} = {value};")
+        value = self.expr(node.value, scope, symbols)
+        owner = self.kind(node.target.value, scope)
+        self.refuse_cycle(owner, record, value)
+        self.line(f"{record}->f_{node.target.name} = {self.field_value(owner, self.kind(node.target, scope), value)};")
 
     def emit_SetIndex(self, node, scope, symbols):
         container = self.expr(node.target.value, scope, symbols)
@@ -71,8 +72,7 @@ class NativeStatements:
         """Fail if a new element or field holds its own container, which only recursive structures allow."""
         reached, pending = set(), [kind]
         while pending:
-            base, args = split_type(pending.pop())
-            for inner in args or self.checker.field_types(base):
+            for inner in self.checker.held_types(pending.pop()):
                 if inner == kind:
                     self.line(f'if (mini_holds({value}, {container})) fail("cyclic values are not allowed");')
                     return
@@ -82,7 +82,7 @@ class NativeStatements:
 
     def emit_Assign(self, node, scope, symbols):
         kind = node.type_name or self.kind(node.value, scope)
-        value = self.expr(node.value, scope, symbols, node.type_name)
+        value = self.expr(node.value, scope, symbols)
         if node.declared:
             scope.types[node.name] = kind
             if scope is self.main_scope:
@@ -121,8 +121,7 @@ class NativeStatements:
         if self.checker.ends_program(node.value, scope):
             self.emit_ExpressionStatement(node, scope, symbols)
             return
-        name, kind = symbols[BLOCK_VALUE]
-        self.line(f"{name} = {self.expr(node.value, scope, symbols, kind)};")
+        self.line(f"{symbols[BLOCK_VALUE]} = {self.expr(node.value, scope, symbols)};")
 
     def emit_Match(self, node, scope, symbols):
         inner, symbols = Scope(scope), symbols.copy()

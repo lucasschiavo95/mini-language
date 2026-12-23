@@ -22,6 +22,20 @@ class GenerationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             emit_c(parse_source('print(json_parse("{}"))'))
 
+    def test_task_and_endless_types_are_refused(self):
+        for source, message in {
+            "fn f(x: int) -> int { return x }; fn g(t: Task[int]) { print(1) }; g(spawn(\"f\", 1))": r"Task\[int\]",
+            "fn f[T](x: T, n: int) -> int { return if n == 0 { 0 } else { f([x], n - 1) } }; print(f(1, 2))": "tipos cada vez maiores",
+            "fn f[T]() -> fn(T) -> T { return fn(x: T) => x }; f()": "Tipo genérico não inferido em f: T",
+        }.items():
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
+                emit_c(parse_source(source))
+
+    def test_generic_types_share_one_structure(self):
+        code = emit_c(parse_source("struct P[T] { x: T }; print(P(1)); print(P(\"a\")); print(P(1) == P(2))"))
+        self.assertEqual(code.count("struct type_P {"), 1)
+        self.assertIn("MiniValue f_x;", code)
+
     def test_loops_and_named_arguments(self):
         code = emit_c(parse_source("fn f(a: int, b: int) -> int { return a + b }; "
                                    "for n in range(3) { if n == 1 { continue }; print(f(b: n, a: 1)) }"))

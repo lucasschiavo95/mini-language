@@ -1,5 +1,5 @@
 """C type and value conversion helpers."""
-from mini_runtime.semantics.typesystem import split_type
+from mini_runtime.semantics.typesystem import RESERVED_TYPES, split_type
 
 
 def c_string(value):
@@ -25,7 +25,8 @@ def c_name(name):
 def ctype(name):
     if name == "any":
         raise ValueError("Tipo desconhecido: any")
-    types = {"int": "int64_t", "float": "double", "bool": "bool", "string": "const char *"}
+    # No value has an unknown type, so its code only has to compile.
+    types = {"?": "int64_t", "int": "int64_t", "float": "double", "bool": "bool", "string": "const char *"}
     base, args = split_type(name)
     if base == "Frozen" and len(args) == 1:
         return ctype(args[0])
@@ -37,7 +38,7 @@ def ctype(name):
         return "MiniVariant *"
     if base == "fn":
         return "MiniFunction *"
-    if not args and base.replace(".", "_").isidentifier() and base not in types and base not in ("json",):
+    if base.replace(".", "_").isidentifier() and base not in types and base not in RESERVED_TYPES:
         return f"type{c_name(base)} *"
     if name not in types:
         raise ValueError(f"Tipo não suportado pelo backend C: {name}")

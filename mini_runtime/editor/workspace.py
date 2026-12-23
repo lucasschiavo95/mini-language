@@ -149,7 +149,7 @@ class Workspace:
         found = {}
         for path in paths:
             for owner, kind, names, token in recorded_members(path, files):
-                symbol = indexes[owner].member(kind, names) if owner in indexes else None
+                symbol = indexes[owner].named(kind, names) if owner in indexes else None
                 if symbol:
                     found[Path(token.source), key(token)] = (owner, symbol, token)
         return found
@@ -172,7 +172,7 @@ class Workspace:
                 continue
             symbol = index.visible((line, column)).get(owner[1])
             kinds = ("variant",) if symbol and symbol.kind == "enum" else ("field", "method")
-            members = index.members.get(index.root.lookup(symbol.type_name), {}) if symbol else {}
+            members = index.members.get(index.declared(symbol.type_name), {}) if symbol else {}
             return [name for name, member in members.items() if member.kind in kinds]
         return []
 
