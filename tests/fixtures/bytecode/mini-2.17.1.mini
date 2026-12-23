@@ -1,0 +1,4 @@
+import listas
+print(listas.dobro(21))
+print(map([1, 2], listas.dobro))
+try { print(listas.quinto([1])) } catch erro { print(erro) }

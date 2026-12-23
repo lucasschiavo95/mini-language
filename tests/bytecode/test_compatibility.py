@@ -20,7 +20,9 @@ class CompatibilityTests(unittest.TestCase):
                  "mini-2.10.0": (6, ["só há 3", "true"]),
                  "mini-2.11.0": (7, ["aberto com 3", "fechado", "Aberto(itens=1)"]),
                  "mini-2.14.0": (8, ["5", "9", "x"]),
-                 "mini-2.15.0": (9, ["['n1b', 'n2c']", "4", "4"])}
+                 "mini-2.15.0": (9, ["['n1b', 'n2c']", "4", "4"]),
+                 "mini-2.17.1": (10, ["42", "[2, 4]", "Linha 1, coluna 47: Índice fora do intervalo",
+                                      "  em quinto (linha 4, coluna 13)"])}
         for name, (version, expected) in cases.items():
             with self.subTest(name=name):
                 fixture = FIXTURES / f"{name}.mbc"
