@@ -7,6 +7,7 @@ from mini_runtime.frontend.cursor import KEYWORDS, TokenCursor
 from mini_runtime.frontend.declarations import DeclarationParser
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
+from mini_runtime.frontend.lowering import ELEMENT
 from mini_runtime.frontend.matching import VARIANTS, literal, validate_cases
 from mini_runtime.semantics.type_algebra import collection
 
@@ -77,7 +78,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         constant = self.accept("const")
         declared = constant or self.accept("let")
         if declared and self.accept("["):
-            return self.unpacking(self.items("]", self.identifier), constant)
+            return self.unpacking(self.bracketed_names(), constant)
         name = self.identifier()
         annotation = self.type_name() if declared and self.accept(":") else None
         self.expect("=")
@@ -87,23 +88,33 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
 
     def unpacking(self, names, constant):
         """Parse the rest of let [a, b] = list."""
-        if not names:
-            raise SourceError("esperado ao menos um nome entre colchetes", self.previous)
         start, annotation = self.current, None
         if self.accept(":"):
             start, annotation = self.current, self.type_name()
         base, args = collection(annotation or "list[?]")
         if base != "list" or len(args) != 1:
             raise SourceError("o tipo depois de [a, b] é o da lista inteira, como list[int]", start)
+        targets = self.declared_targets(names, annotation and args[0], constant)
+        self.expect("=")
+        return Unpack(self.expression(), targets, annotation)
+
+    def bracketed_names(self):
+        """Parse the names of [a, b] after the first bracket."""
+        names = self.items("]", self.identifier)
+        if not names:
+            raise SourceError("esperado ao menos um nome entre colchetes", self.previous)
+        return names
+
+    def declared_targets(self, names, annotation=None, constant=False):
+        """Return the statements that declare a variable for each element of a list."""
         targets = []
         for position, name in enumerate(names):
             item = self.mark(Item(position), name)
             # The name _ stands for an element that the program does not use.
-            node = ExpressionStatement(item) if name.value == "_" else Assign(name.value, item, True, annotation and args[0], constant)
+            node = ExpressionStatement(item) if name.value == "_" else Assign(name.value, item, True, annotation, constant)
             node.name_token = name
             targets.append(self.mark(node, name))
-        self.expect("=")
-        return Unpack(self.expression(), targets, annotation)
+        return targets
 
     def unpack_target(self, position, target):
         item = self.mark(Item(position), target.token)
@@ -299,15 +310,30 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return literal(self.factor(), token)
 
     def for_statement(self):
-        names = [self.identifier()]
-        if self.accept(","):
-            names.append(self.identifier())
-            if names[0].value == names[1].value:
-                raise SourceError(f"nome repetido no for: {names[1].value}", names[1])
+        names = [] if self.current.value == "[" else [self.identifier()]
+        bracket, parts = self.current, []
+        if not names or self.accept(","):
+            bracket = self.current
+            if self.accept("["):
+                parts = self.bracketed_names()
+            else:
+                names.append(self.identifier())
+        seen = set()
+        for name in [*names, *(name for name in parts if name.value != "_")]:
+            if name.value in seen:
+                raise SourceError(f"nome repetido no for: {name.value}", name)
+            seen.add(name.value)
         self.expect("in")
         iterable = self.subject()
         self.separators()
-        node = For(names[0].value, iterable, self.block(), names[1].value if len(names) == 2 else None)
+        body = self.block()
+        variables = [name.value for name in names]
+        if parts:
+            # The body starts by taking apart the element, as let [a, b] does.
+            variables.append(ELEMENT)
+            element = self.mark(Variable(ELEMENT), bracket)
+            body.insert(0, self.mark(Unpack(element, self.declared_targets(parts)), bracket))
+        node = For(variables[0], iterable, body, variables[1] if len(variables) == 2 else None)
         node.name_tokens = names
         return node
 

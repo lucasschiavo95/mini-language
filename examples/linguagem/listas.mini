@@ -23,6 +23,13 @@ while len(fibonacci) < 10 {
 }
 print(fibonacci)
 
+# O for separa os elementos de cada lista.
+let trechos = [[1, 3], [2, 5]]
+for i, [inicio, fim] in trechos {
+    print($"trecho {i}")
+    print(dia[inicio:fim])
+}
+
 # O nome _ ignora um elemento.
 const [ano, _, dia_do_mes] = unwrap(split_text("2026-12-23", "-"))
 print($"{dia_do_mes}/{ano}")

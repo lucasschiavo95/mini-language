@@ -32,6 +32,42 @@ fn key(d: dict[string, int], n: int) -> string { for k, v in d { try { if v == n
 print(key(d, 2))
 """, ["a1", "b2", "1q", "0ç", "1ã", "7", "5", "f", "f", "b"])
 
+    def test_loops_with_lists_of_names(self):
+        self.assert_output("""
+let xs = [["Ana", "9"], ["Bia", "7"]]
+for [nome, nota] in xs { print($"{nome} {nota}") }
+for i, [_, nota] in xs { print($"{i} {nota}") }
+for k, [
+    a,
+    b
+] in {"x": [1, 2], "y": [3, 4]} { if a == 1 { continue }; for [a] in [[b]] { print($"{k} {a}") }; a = 0; print(a + b) }
+let fs: list[fn() -> int] = []
+for [a, b] in freeze([[1, 2], [3, 4]]) { append(fs, fn() => a * b) }
+for f in fs { print(f()) }
+fn find(xs: list[list[int]]) -> int { for [a, b] in xs { if a == b { return a } }; return -1 }
+print(find([[1, 2], [5, 5]]))
+""", ["Ana 9", "Bia 7", "0 9", "1 7", "y 4", "4", "2", "12", "5"])
+
+    def test_errors_of_loops_with_lists_of_names(self):
+        self.assert_refused({
+            "for [a, b] in [1] { }": r"Linha 1, coluna 5: atribuir a \[a, b\] exige lista, recebido int",
+            "for [a, a] in [[1, 2]] { }": "Linha 1, coluna 9: nome repetido no for: a",
+            "for i, [i, b] in [[1, 2]] { }": "Linha 1, coluna 9: nome repetido no for: i",
+            "for [] in [[1]] { }": "ao menos um nome",
+            "for [a], b in [[1]] { }": "esperado 'in'",
+            "for [a] in [[]] { }": "declare o tipo da coleção",
+            "for [a] in [[1]] { let a = 2 }": "variável já declarada: a",
+            "enum E { A }; for [E] in [[1]] { }": "E já é o nome de um enum",
+            "for [a] in [[1]] { }; print(a)": "variável não declarada: a",
+        })
+        with self.assertRaisesRegex(ValueError, "Linha 1, coluna 8: tamanho de lista incompatível: esperado 2, recebido 1"):
+            run_typed("for i, [a, b] in [[1]] { }")
+
+    def test_names_in_lists_can_be_found(self):
+        symbols = Symbols("let xs = [[1, 2]]\nfor i, [a, _] in xs { print(a + i) }\nfor [i] in [[1]] { print(i) }\n")
+        self.assertEqual([(t.line, t.col) for t in symbols.at((2, 9)).uses], [(2, 9), (2, 29)])
+        self.assertEqual([(t.line, t.col) for t in symbols.at((2, 5)).uses], [(2, 5), (2, 33)])
+
     def test_loop_errors(self):
         self.assert_refused({
             "for a, a in [1] { }": "Linha 1, coluna 8: nome repetido no for: a",

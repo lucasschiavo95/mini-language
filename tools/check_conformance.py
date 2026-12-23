@@ -142,6 +142,13 @@ CASES = {
                          'fn f(a: int = -K, s: string = S, o: Option[int] = N, c: C = A, g: fn(int) -> int = F, xs: list[int] = [K, M], t: float = T) '
                          '{ append(xs, 1); print(a); print(s); print(o); print(c); print(g(4)); print(xs); print(t) }; '
                          'fn hidden() { let K = 0; let M = 0; f(); f(5, c: V); print(P("a")); print(P(1).up()); print(P(1, K).up(2)) }; hidden()',
+    "loops_over_lists": 'let xs = [[1, 2], [3, 4], [5, 6]]; let fs: list[fn() -> int] = []; '
+                        'for [a, b] in xs { if a == 3 { continue }; append(xs[0], a); append(fs, fn() => a * b); print(a + b) }; print(xs); '
+                        'for f in fs { print(f()) }; for i, [_, b] in [["x", "y"], ["z", "é"]] { print($"{i}{b}") }; '
+                        'for k, [a, b] in {"p": [0.5, 1.5]} { for [c, d] in [[b, a], [a, b]] { if c < d { break }; print($"{k} {c}") } }; '
+                        'fn f(xs: list[list[int]]) -> int { for [a, b] in xs { try { if b == 4 { return a } } finally { print(b) } }; return 0 }; '
+                        'print(f([[1, 2], [3, 4]])); for [o] in [[Some(1)], [Nothing()]] { print(o) }; '
+                        'try { for [a, b] in [[1, 2], [3]] { print(a) } } catch e { print("size") }',
     "line_breaks": 'struct P {\n x: int\n f: fn(\n int,\n ) -> int\n}\nlet ps = [\n P(\n 1,\n fn(n) {\n let m = n\n return m\n },\n ),\n]\n'
                    'print(\n ps[\n 0\n ]\n .f(\n 2,\n )\n + 1,\n)\nlet d = {\n "a": 1,\n "b": 2,\n}\nprint(d)\n',
     "functional": 'let xs = [5, 3, 8, 1]; print(filter(xs, fn(x) => x > 2)); print(sort_by(xs, fn(x) => -x)); '

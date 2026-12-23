@@ -1,5 +1,9 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- `for [a, b] in listas` separa cada elemento em variáveis, e `for i, [a, b] in listas` também dá a posição ou a chave.
+
 ## 2.25.0
 
 - O valor padrão de um parâmetro ou campo pode usar constantes, inclusive de módulos, como em
