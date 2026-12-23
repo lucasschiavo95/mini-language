@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.20.0
 
 - `+` junta duas listas em uma nova, e `+=` faz o mesmo com a variável à esquerda.
 - `let [a, b] = lista` declara uma variável para cada elemento, com `_` para ignorar um deles. Sem `let`, a
