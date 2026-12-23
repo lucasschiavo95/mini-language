@@ -160,6 +160,22 @@ class Workspace:
         index = self.indexes({target: self.files(path, documents)[target]}).get(target) if target else None
         return [name for name, symbol in index.root.names.items() if symbol.exported or symbol.kind != "variable"] if index else []
 
+    def members(self, source, line, owner):
+        """Return the names that can follow the variable before a dot, given the match of owner.name in its line."""
+        lines = source.split("\n")
+        text, start = lines[line - 1], owner.start(1)
+        # Without what follows the dot the line may be complete. If not, only the variable stays in it.
+        for lines[line - 1], column in ((text[:owner.end(1)] + text[owner.end():], start + 1), (owner[1], 1)):
+            try:
+                index = Symbols("\n".join(lines))
+            except ValueError:
+                continue
+            symbol = index.visible((line, column)).get(owner[1])
+            kinds = ("variant",) if symbol and symbol.kind == "enum" else ("field", "method")
+            members = index.members.get(index.root.lookup(symbol.type_name), {}) if symbol else {}
+            return [name for name, member in members.items() if member.kind in kinds]
+        return []
+
     def resolve(self, path, source, position, documents):
         """Find the symbol at a position and its uses, or None."""
         try:
@@ -181,7 +197,7 @@ class Workspace:
         # A text with the name of the function would keep the old one.
         doubtful = any(name == symbol.name and symbol.scope is indexes[target].root and self.module(p, module) == target
                        for p, index in indexes.items() for module, name in index.quoted)
-        if symbol.kind in ("field", "variant"):
+        if symbol.member:
             members = self.member_uses(files, indexes, [p for p in indexes if symbol.name in files[p]])
             elsewhere.update(members)
             doubtful = any(t.value == symbol.name and (p, key(t)) not in elsewhere
@@ -199,7 +215,7 @@ def find(path, position, uses):
 
 
 class Recorder(Checker):
-    """Checker that keeps the tokens of fields and variants with their types."""
+    """Checker that keeps the tokens of fields, variants and methods with their types."""
 
     def __init__(self):
         super().__init__()

@@ -1,0 +1,40 @@
+# Métodos: funções que pertencem a uma estrutura ou a um enum.
+enum Movimento {
+    Entrada(valor: int)
+    Saida(valor: int, motivo: string)
+
+    fn efeito(movimento) -> int {
+        return match movimento {
+            Entrada(valor) { valor }
+            Saida(valor, _) { -valor }
+        }
+    }
+}
+
+struct Conta {
+    dono: string
+    movimentos: list[Movimento] = []
+
+    fn saldo(conta) -> int {
+        return reduce(conta.movimentos, 0, fn(total, item) => total + item.efeito())
+    }
+
+    fn depositar(conta, valor: int) -> Conta {
+        append(conta.movimentos, Movimento.Entrada(valor))
+        return conta
+    }
+
+    fn sacar(conta, valor: int, motivo: string = "saque") -> Result[int, string] {
+        if valor > conta.saldo() {
+            return Err($"{conta.dono} só tem {conta.saldo()}")
+        }
+        append(conta.movimentos, Movimento.Saida(valor, motivo))
+        return Ok(conta.saldo())
+    }
+}
+
+let conta = Conta("Ana").depositar(100).depositar(50)
+print(conta.sacar(30, motivo: "mercado"))
+print(conta.sacar(500))
+print(conta.saldo())
+print(map(conta.movimentos, fn(item) => item.efeito()))

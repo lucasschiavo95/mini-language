@@ -5,8 +5,9 @@ from mini_runtime.frontend.ast_nodes import (
     Assign, BlockValue, Call, CallValue, Enum, Extern, Function, If, Import, ListLiteral, Literal, Match,
     Member, Struct, Variable,
 )
-from mini_runtime.frontend.closures import member_of
+from mini_runtime.frontend.closures import member_call
 from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.frontend.methods import owner, short_name
 from mini_runtime.semantics.type_algebra import collection, list_type, split_type
 
 
@@ -31,6 +32,7 @@ class Symbol:
     dynamic: bool = False
     type_name: str | None = None
     exported: bool = False  # A constant that other files can use.
+    member: bool = False  # Only the type of a value tells which one is meant, as with fields and methods.
 
 
 class Scope:
@@ -70,6 +72,9 @@ class Symbols:
                 self.struct_fields(node)
             elif isinstance(node, Enum):
                 self.variants(node)
+        for node in nodes:
+            if isinstance(node, Function) and node.method:
+                self.method(node)
         # Functions see global names even when they are declared later.
         for node in nodes:
             if not isinstance(node, Function):
@@ -93,7 +98,7 @@ class Symbols:
                 self.define(node.name_token, "struct", self.root)
             elif isinstance(node, Enum):
                 self.define(node.name_token, "enum", self.root).type_name = node.name
-            elif isinstance(node, (Function, Extern)):
+            elif isinstance(node, Extern) or isinstance(node, Function) and not node.method:
                 symbol = self.define(node.name_token, "function", self.root)
                 symbol.type_name = node.result_type
                 symbol.dynamic = symbol.dynamic or isinstance(node, Extern)
@@ -103,7 +108,7 @@ class Symbols:
         scope = Scope()
         members = self.members[owner] = self.parameters[owner] = {}
         for token, (name, kind) in zip(node.field_tokens, node.fields):
-            members[name] = self.define(token, "field", scope)
+            members[name] = self.define(token, "field", scope, member=True)
             members[name].type_name = kind
 
     def variants(self, node):
@@ -111,11 +116,17 @@ class Symbols:
         members = self.members[self.root.lookup(node.name)] = {}
         scope = Scope()
         for (token, *field_tokens), (name, _) in zip(node.variant_tokens, node.variants):
-            members[name] = self.define(token, "variant", scope)
+            members[name] = self.define(token, "variant", scope, member=True)
             members[name].type_name = node.name
             inner = Scope()
             self.parameters.setdefault(members[name], {}).update(
-                {field.value: self.define(field, "field", inner) for field in field_tokens})
+                {field.value: self.define(field, "field", inner, member=True) for field in field_tokens})
+
+    def method(self, node):
+        """Define a method among the fields or variants of its type."""
+        members = self.members[self.root.lookup(owner(node))]
+        symbol = members[short_name(node)] = self.define(node.name_token, "method", Scope(), member=True)
+        symbol.type_name = node.result_type
 
     def labels(self):
         for callee, call in self.named_calls:
@@ -153,30 +164,44 @@ class Symbols:
             kind = self.type_of(node.items[0], scope)
             return kind and list_type(kind)
         if isinstance(node, CallValue):
-            return self.result_of(self.type_of(node.callee, scope))
+            if not isinstance(node.callee, Member):
+                return self.result_of(self.type_of(node.callee, scope))
+            symbol = self.member_symbol(node.callee, scope)
+            if symbol is None or symbol.kind == "method":
+                return symbol and symbol.type_name
+            return self.result_of(symbol.type_name)
         if isinstance(node, Call):
             head, *names = node.name.split(".")
             symbol = scope.lookup(head)
+            if names and self.starts_at_value(symbol, names):
+                return self.type_of(member_call(node), scope)
             if symbol and symbol.kind in ("variable", "parameter"):
-                return self.result_of(self.type_of(member_of(node), scope) if names else symbol.type_name)
+                return self.result_of(symbol.type_name)
             symbol = self.root.lookup(head)
             return node.name if symbol and symbol.kind == "struct" else symbol.type_name if symbol else None
         if isinstance(node, Member):
-            owner = self.root.lookup(self.type_of(node.value, scope))
-            field = self.members.get(owner, {}).get(node.name)
-            return field.type_name if field else None
+            symbol = self.member_symbol(node, scope)
+            return symbol.type_name if symbol and symbol.kind != "method" else None
         return None
+
+    def member_symbol(self, node, scope):
+        """Return the symbol of the name after a dot, if this file alone tells the type of the value before it."""
+        return self.members.get(self.root.lookup(self.type_of(node.value, scope)), {}).get(node.name)
+
+    def starts_at_value(self, symbol, names):
+        """Tell whether a dotted call starts at a variable or at a variant, as in Color.Red.name()."""
+        return symbol and (symbol.kind in ("variable", "parameter") or symbol.kind == "enum" and len(names) > 1)
 
     def result_of(self, kind):
         """Return the type of the result of a function type."""
         base, args = split_type(kind or "")
         return args[-1] if base == "fn" else None
 
-    def define(self, token, kind, scope):
+    def define(self, token, kind, scope, member=False):
         if token.value in scope.names:
             self.ambiguous.add(scope.names[token.value])
             return scope.names[token.value]
-        symbol = Symbol(token.value, kind, token, scope, [token])
+        symbol = Symbol(token.value, kind, token, scope, [token], member=member)
         scope.names[token.value] = symbol
         self.all.append(symbol)
         self.references[key(token)] = symbol
@@ -204,9 +229,11 @@ class Symbols:
     def function(self, node, parent):
         body = node.body
         scope = Scope(parent, body.start, body.end)
-        callee = parent.lookup(node.name)
-        params = self.parameters.setdefault(callee, {})
+        method = self.members[self.root.lookup(owner(node))][short_name(node)] if node.method else None
+        params = self.parameters.setdefault(method or parent.lookup(node.name), {})
         params.update(self.parameter_symbols(node, scope))
+        for symbol in list(params.values())[1:] if method else ():
+            symbol.member = True  # Calls may write its name before the argument.
         self.visit(node.defaults, self.root)
         for child in body:
             self.visit(child, scope)
@@ -256,16 +283,17 @@ class Symbols:
         self.use(node.token, scope)
 
     def visit_Call(self, node, scope):
-        owner, _, variant = node.name.partition(".")
-        enum = scope.lookup(owner)
-        if variant and enum and enum.kind == "enum":
+        name, _, variant = node.name.partition(".")
+        enum = scope.lookup(name)
+        if variant and enum and enum.kind == "enum" and "." not in variant:
             self.use(node.token, scope)
             symbol = self.members[enum].get(variant)
             if symbol:
                 self.refer(symbol, node.part_tokens[1])
                 self.named_calls.append((symbol, node))
-        elif variant and enum and enum.kind in ("variable", "parameter"):
-            self.visit(member_of(node), scope)
+        elif variant and self.starts_at_value(enum, variant.split(".")):
+            self.visit(member_call(node), scope)
+            return
         elif variant:
             self.qualify(node.token, node.part_tokens[1], None if "." in variant else node)
         else:
@@ -282,12 +310,19 @@ class Symbols:
         for arg in node.args:
             self.visit(arg, scope)
 
+    def visit_CallValue(self, node, scope):
+        self.children(node, scope)
+        symbol = self.member_symbol(node.callee, scope) if isinstance(node.callee, Member) else None
+        if symbol:
+            self.named_calls.append((symbol, node))
+        else:
+            self.doubts.extend(filter(None, node.label_tokens))
+
     def visit_Member(self, node, scope):
         self.visit(node.value, scope)
-        owner = self.root.lookup(self.type_of(node.value, scope))
-        field = self.members.get(owner, {}).get(node.name)
-        if field:
-            self.refer(field, node.name_token)
+        symbol = self.member_symbol(node, scope)
+        if symbol:
+            self.refer(symbol, node.name_token)
             return
         self.doubts.append(node.name_token)
         if isinstance(node.value, Variable) and scope.lookup(node.value.name) is None:

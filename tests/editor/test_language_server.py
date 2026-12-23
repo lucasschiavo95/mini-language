@@ -254,6 +254,45 @@ print(value)
                 self.assertEqual(sum(map(len, changes.values())), uses)
                 self.check_renamed(folder, {"main": source}, changes)
 
+    def test_names_of_methods_in_every_file(self):
+        files = {"contas": """struct Conta { dono: string; saldo: int = 0
+fn mais(conta, valor: int, nota: string = "x") -> Conta { conta.saldo += valor; return conta }
+fn ver(conta) -> string { return conta.mais(0).dono + conta.mais(valor: 1, nota: "k").dono }
+}
+enum Cor { Verde, Azul(tom: int); fn nome(cor) -> string { return "c" }; fn eu(cor) -> Cor { return cor } }
+struct Outra { x: int; fn ver(o) -> int { return o.x } }
+""", "main": """import contas as m
+let c = m.Conta("b")
+print(c.mais(1).mais(valor: 3).ver())
+print(m.Cor.Verde.eu().nome() + m.Cor.Azul(1).nome())
+struct O { ver: int; fn mais(o, valor: int) -> int { return o.ver + valor } }
+print(O(1).mais(valor: 2))
+let cs = [c, m.Conta("z")]
+print(map(cs, fn(q) => q.mais(1, nota: "s").ver()))
+print(m.Outra(1).ver())
+"""}
+        # The position of each name in the module and how many times it appears in each file.
+        for name, (line, column, *uses) in {
+            "method": (2, 4, 3, 3), "used once": (3, 4, 1, 2), "same name": (6, 27, 1, 1), "method of an enum": (5, 38, 1, 2),
+            "argument": (2, 16, 3, 1), "optional argument": (2, 28, 2, 1), "receiver": (2, 9, 3, 0), "field": (1, 30, 2, 0),
+        }.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                folder = Path(directory).resolve()
+                for file, text in files.items():
+                    (folder / f"{file}.mini").write_text(text, encoding="utf-8")
+                changes = self.rename(folder / "contas.mini", files["contas"], line, column)
+                self.assertEqual([len(changes.get(folder / f"{file}.mini", ())) for file in files], uses)
+                self.check_renamed(folder, files, changes)
+
+    def test_completion_after_a_dot(self):
+        source = ("struct P { x: int; fn soma(p, n: int) -> int { return p.x + n } }\nenum E { A, B; fn nome(e) -> int { return 1 } }\n"
+                  "let p = P(1)\nlet e = E.A\n")
+        path = Path(tempfile.gettempdir()).resolve() / "vazio-mini" / "main.mini"
+        for end, names in {"p.": ["soma", "x"], "print(p.so": ["soma", "x"], "let z = E.": ["A", "B"], "e.": ["nome"],
+                           "nada.": [], "P.": [], "fn f(q: P) { print(q.x) }; p.": ["soma", "x"]}.items():
+            with self.subTest(end=end):
+                self.assertEqual(self.complete(path, source + end), names)
+
     def test_uncertain_field_is_not_renamed(self):
         source = "struct P { x: int }\nlet p = nada(1)\nprint(p.x)\n"
         with self.assertRaisesRegex(ValueError, "não pode ser renomeado com segurança"):

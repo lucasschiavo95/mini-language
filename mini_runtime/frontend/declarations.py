@@ -1,6 +1,7 @@
 """Grammar for types, parameters and declarations."""
 from mini_runtime.frontend.ast_nodes import Enum, Extern, Function, Import, Struct
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.methods import short_name
 from mini_runtime.semantics.type_algebra import generic
 
 
@@ -55,18 +56,45 @@ class DeclarationParser:
         elif defaults:
             raise SourceError(f"{token.value} precisa de um valor padrão, como o {label} anterior", token)
 
-    def members(self, parse_item, label):
-        """Parse the body of a declaration, separated by line breaks, commas or semicolons."""
+    def members(self, owner, parse_item, label, used):
+        """Parse the body of a type and return its items, separated by line breaks, commas or semicolons, and its methods.
+
+        The items add their names to those used, which no method can repeat.
+        """
         self.separators()
         self.expect("{")
-        result = []
+        result, methods = [], []
         self.separators()
         while not self.accept("}"):
-            result.append(parse_item())
-            if not self.accept(",") and self.current.value not in ("}", ";") and self.current.kind != "NEWLINE":
-                self.error(f"esperada separação de {label}")
+            if self.accept("fn"):
+                methods.append(self.method(owner))
+                self.accept(",")
+            else:
+                result.append(parse_item())
+                if not self.accept(",") and self.current.value not in ("}", ";") and self.current.kind != "NEWLINE":
+                    self.error(f"esperada separação de {label}")
             self.separators()
-        return result
+        for method in methods:
+            name = short_name(method)
+            if name in used:
+                raise SourceError(f"{owner} já tem {name}; escolha outro nome para o método", method.name_token)
+            used.add(name)
+        return result, methods
+
+    def method(self, owner):
+        """Parse a method as a function whose first parameter has the type that it belongs to."""
+        token = self.tokens[self.index - 1]
+        node = self.mark(self.function_statement(), token)
+        if not node.params:
+            raise SourceError(f"o método {node.name} precisa de um primeiro parâmetro, sem tipo, que recebe o valor antes "
+                              f"do ponto, como em fn {node.name}({owner[0].lower()})", node.name_token)
+        receiver, kind = node.params[0]
+        if kind or receiver in dict(node.defaults):
+            raise SourceError(f"{receiver} recebe o valor antes do ponto; escreva só o nome, sem tipo nem valor padrão",
+                              node.param_tokens[0])
+        node.params[0] = receiver, owner
+        node.name, node.method = f"{owner}.{node.name}", True
+        return node
 
     def function_statement(self):
         name = self.identifier()
@@ -102,20 +130,22 @@ class DeclarationParser:
         return node
 
     def struct_statement(self):
-        name, tokens, defaults = self.identifier(), [], []
+        name, tokens, defaults, used = self.identifier(), [], [], set()
 
         def field():
             tokens.append(self.current)
             pair = self.typed_name()
             self.default(tokens[-1], defaults, "campo")
+            used.add(pair[0])
             return pair
 
-        node = Struct(name.value, self.members(field, "campos"), defaults)
-        node.name_token, node.field_tokens = name, tokens
+        items, methods = self.members(name.value, field, "campos", used)
+        node = Struct(name.value, items, defaults)
+        node.name_token, node.field_tokens, node.methods = name, tokens, methods
         return node
 
     def enum_statement(self):
-        name, tokens = self.identifier(), []
+        name, tokens, used = self.identifier(), [], set()
 
         def field():
             tokens[-1].append(self.current)
@@ -123,12 +153,13 @@ class DeclarationParser:
 
         def variant():
             tokens.append([self.current])
+            used.add(self.current.value)
             return self.name(), self.items(")", field) if self.accept("(") else []
 
-        variants = self.members(variant, "variantes")
+        variants, methods = self.members(name.value, variant, "variantes", used)
         if not variants:
             self.error("enum exige ao menos uma variante")
         node = Enum(name.value, variants)
-        node.name_token = name
+        node.name_token, node.methods = name, methods
         node.variant_tokens = tokens  # For each variant, its name and those of its fields.
         return node

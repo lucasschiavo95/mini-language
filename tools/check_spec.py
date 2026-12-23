@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.14 specification."""
+"""Executable examples for the Mini 2.15 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.14"
+SPEC_VERSION = "2.15"
 CASES = [
     ("let xs = [\n  1,\n  2,\n]\nprint(max(\n  xs[0]\n  + 5,\n  xs[1],\n))", ["6"], None),
     ("let d = {\n  1: 2,\nprint(d)", None, "'{' foi aberto na linha 1"),
@@ -65,6 +65,11 @@ CASES = [
     (r'print(regex_find("a12", "([a-z])(\\d+?)")); print(regex_find_all("a1b22", "\\d+"))', ["Some(['a1', 'a', '1'])", "['1', '22']"], None),
     ('print(regex_replace("abxd", "x*", "-"))', ["-a-b--d-"], None),
     ('print(regex_test("a", "(a"))', None, "Expressão regular inválida na posição 1"),
+    ('struct C { n: int; fn mais(c, v: int = 1) -> C { c.n += v; return c } }; let c = C(1); print(c.mais().mais(v: 5).n); print(c.n)', ["7", "7"], None),
+    ("enum E { A, B(n: int); fn valor(e) -> int { return match e { A { 0 } B(n) { n } } } }; print(E.A.valor() + E.B(3).valor())", ["3"], None),
+    ("struct C { n: int; fn n(c) { } }", None, "C já tem n"),
+    ("struct C { n: int; fn f() { } }", None, "precisa de um primeiro parâmetro"),
+    ("struct C { n: int; fn f(c) { } }; let g = C(1).f", None, "é um método de C"),
     ('let xs = [1]; let f = freeze(xs); xs[0] = 2; print(f[0])', ["1"], None),
     ('let f = freeze([1]); f[0] = 2', None, "atribuição por índice"),
     ('print(unwrap(to_int("42")))', ["42"], None),

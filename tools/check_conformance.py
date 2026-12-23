@@ -116,6 +116,14 @@ CASES = {
                        'let t: dict[string, fn(int, int) -> int] = {"+": fn(a, b) => a + b, "max": max}; for k, f in t { print(f(3, 4)) }; '
                        'let all: list[fn() -> int] = []; for i in range(3) { append(all, fn() => i * i) }; print(map(all, fn(f) => f())); '
                        'let n = 0; let c = fn(x: int) { n += x }; c(2); c(3); print(n); let o: Option[fn(int) -> int] = Some(d); print(unwrap(o)(1))',
+    "methods": 'struct A { n: int; op: fn(int) -> int; fn add(a, x: int = 1, y: int = 10) -> A { a.n += x * y; return a } '
+               'fn run[T](a, f: fn(int) -> T, xs: list[T] = []) -> list[T] { append(xs, f(a.op(a.n))); return xs } '
+               'fn name(a) -> string { return $"A{a.n}" }; fn fact(a, k: int) -> int { return if k < 2 { a.n } else { k * a.fact(k - 1) } } }; '
+               'enum E { P, Q(a: A); fn name(e) -> string { return match e { P { "P" } Q(a) { "Q" + a.name() } } }; fn same(e) -> E { return e } }; '
+               'fn d(x: int) -> int { return x * 2 }; fn log(s: string, x: int) -> int { print(s); return x }; '
+               'let a = A(1, d); print(a.add().add(2).add(y: log("y", 3), x: log("x", 4)).n); print(a.run(fn(x) => $"<{x}>")); print(a.run(fn(x) => x, [7])); '
+               'print(a.op(5)); print(E.P.same().name()); print(E.Q(a).same().name()); print(map([a, A(2, d)], fn(b) => b.name())); print(a.fact(5)); '
+               'let xs = [E.P, E.Q(a)]; for x in xs { print(x.name()) }; a.add(); try { a.add(9223372036854775807) } catch e { print(a.name()) }',
     "line_breaks": 'struct P {\n x: int\n f: fn(\n int,\n ) -> int\n}\nlet ps = [\n P(\n 1,\n fn(n) {\n let m = n\n return m\n },\n ),\n]\n'
                    'print(\n ps[\n 0\n ]\n .f(\n 2,\n )\n + 1,\n)\nlet d = {\n "a": 1,\n "b": 2,\n}\nprint(d)\n',
     "functional": 'let xs = [5, 3, 8, 1]; print(filter(xs, fn(x) => x > 2)); print(sort_by(xs, fn(x) => -x)); '

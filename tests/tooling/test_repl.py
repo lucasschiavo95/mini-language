@@ -37,6 +37,15 @@ class ReplTests(unittest.TestCase):
             interact(typed=True)
         self.assertEqual(output.getvalue().splitlines()[1:], ["11", "3", "15", "[11]", "fn", "9"])
 
+    def test_methods_show_only_what_they_return(self):
+        lines = ["struct P { x: int; fn soma(p, n: int = 1) -> int { p.x += n; return p.x }; fn zera(p) { p.x = 0 } }", "let p = P(3)",
+                 "p.soma()", "p.soma(n: 4)", "p.zera()", "p", ":quit"]
+        for typed in (True, False):
+            output = io.StringIO()
+            with patch("builtins.input", side_effect=lines), contextlib.redirect_stdout(output):
+                interact(typed=typed)
+            self.assertEqual(output.getvalue().splitlines()[1:], ["4", "8", "P(x=0)"])
+
     def test_entry_continues_while_a_bracket_is_open(self):
         output = io.StringIO()
         lines = ["let xs = [", "1,", "2,", "]", "max(", "xs[0], xs[1]", ")", 'print($"({xs[0]}")', ":quit"]

@@ -9,6 +9,7 @@ from mini_runtime.frontend.ast_nodes import (
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.diagnostics import describe
 from mini_runtime.frontend.lexer import UnfinishedString, tokenize
+from mini_runtime.frontend.methods import chosen_at_run_time, short_name
 from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.optimizer import fold
 from mini_runtime.runtime.limits import Budget
@@ -34,6 +35,9 @@ def show_result(nodes):
     if not isinstance(last, ExpressionStatement):
         return
     if isinstance(last.value, (Call, CallValue)) and not getattr(last, "gives_value", True):
+        return
+    called = [node for node in nodes if isinstance(node, Function) and node.method and chosen_at_run_time(last.value, [short_name(node)])]
+    if called and not any(map(returns_value, called)):
         return
     if isinstance(last.value, Call) and not getattr(last.value, "calls_value", False):
         function = next((node for node in nodes if isinstance(node, Function) and node.name == last.value.name), None)

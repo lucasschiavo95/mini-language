@@ -1,5 +1,9 @@
 """Dispatch Mini calls while preserving the VM's shared execution state."""
+from collections import namedtuple
+
 from mini_runtime.frontend.callargs import argument_order
+from mini_runtime.frontend.defaults import missing_arguments
+from mini_runtime.frontend.methods import default_function
 from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import append, insert
 from mini_runtime.runtime.runtime_tasks import task_action
@@ -11,6 +15,7 @@ from mini_runtime.semantics.typesystem import (
 
 
 SORT_KEYS = (int, float, str)
+Method = namedtuple("Method", "name value")
 
 
 def function_type(params, result, bindings):
@@ -120,6 +125,33 @@ class CallDispatcher:
         if not isinstance(value, FunctionValue):
             raise ValueError(f"A chamada exige uma função, recebeu {value_type(value)}")
         return self.run_function(value.code, value, values, depth, value.captures, value.bindings)
+
+    def method(self, value, name):
+        """Return a method with the value that it receives, or the function in a field with this name."""
+        if not isinstance(value, Record):
+            raise ValueError(f"{value_type(value)} não tem o método {name}")
+        if f"{value.type_name}.{name}" in self.functions:
+            return Method(f"{value.type_name}.{name}", value)
+        if name not in value.values:
+            raise ValueError(f"{value.type_name} não tem o método {name}")
+        return value.values[name]
+
+    def call_method(self, target, values, labels, depth):
+        """Call what the method above returned, with the defaults of the arguments that are missing."""
+        if not isinstance(target, Method):
+            if labels:
+                raise ValueError("Argumentos nomeados exigem função ou estrutura declarada")
+            return self.call_value(target, values, depth)
+        name, function = target.name, self.functions[target.name]
+        params = function.params[1:]
+        missing = missing_arguments(len(values), labels, params)
+        defaults = [self.functions.get(default_function(name, item)) for item in missing]
+        if missing and all(defaults) and len(values) + len(missing) == len(params):
+            values = values + [self.run_function(code, name, [], depth) for code in defaults]
+            labels = [*labels, *missing] if labels else labels
+        if labels:
+            values = [values[i] for i in argument_order(params, labels)]
+        return self.run_function(function, name, [target.value, *values], depth)
 
     def call_functional(self, name, values, depth, token):
         """Run a built-in that calls a function for each element of a list."""

@@ -2,7 +2,8 @@
 from mini_runtime.frontend.ast_nodes import CallValue, Function, FunctionName, Lambda, Literal, Member, dotted
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.defaults import missing_arguments
-from mini_runtime.frontend.enums import suggestion
+from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.enums import constant_variant, suggestion
 from mini_runtime.runtime.regex import compile_pattern
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
 from mini_runtime.semantics.builtin_catalog import FORMAT
@@ -24,12 +25,14 @@ class CallChecks:
     def type_of_CallValue(self, node, scope):
         result = self.call_type(node, scope)
         if result is None:
-            self.error(node, "a função não retorna valor")
+            self.error(node, f"{node.function or 'a função'} não retorna valor")
         return result
 
     def call_type(self, node, scope):
         """Return the type of a call, or None if the function returns no value."""
-        kind = self.callee_type(node, scope) if isinstance(node, CallValue) else self.called_variable(node, scope)
+        if isinstance(node, CallValue):
+            return self.callee_type(node, scope)
+        kind = self.called_variable(node, scope)
         if kind:
             return self.value_call_type(node, kind, scope)
         constructor = self.constructor(node, node.name)
@@ -55,18 +58,43 @@ class CallChecks:
         return self.function_type(node, scope)
 
     def callee_type(self, node, scope):
+        """Return the type of a call of a method or of the function that an expression gives."""
         callee = node.callee
-        if isinstance(callee, Member):
-            owner, text = self.expression(callee.value, scope), dotted(callee.value)
-            fields = self.structs.get(owner, {})
-            if text and callee.name not in fields:
-                known = callee.name in self.functions or callee.name in BUILTINS
-                hint = f"; escreva {callee.name}({text}, ...)" if known else suggestion(callee.name, fields)
-                self.error(node, f"função não definida: {text}.{callee.name}{hint}")
-        kind = self.expression(callee, scope)
+        if isinstance(callee, Member) and not constant_variant(callee, self.enums):
+            owner = self.expression(callee.value, scope)
+            if owner in self.structs or owner in self.enums:
+                method = self.functions.get(f"{owner}.{callee.name}")
+                if method:
+                    return self.method_type(node, owner, method, scope)
+            if callee.name not in self.structs.get(owner, ()):
+                self.unknown_method(node, owner)
+            node.function = ""
+            kind = self.field_type(callee, owner)
+        else:
+            kind = self.expression(callee, scope)
+        if node.labels:
+            self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
         if not is_function(kind):
             self.error(node, f"a chamada exige uma função, recebido {kind}")
-        return kind
+        return self.value_call_type(node, kind, scope)
+
+    def method_type(self, node, owner, method, scope):
+        name = node.callee.name
+        self.used(owner, (name,), node.callee.name_token)
+        for label in filter(None, node.label_tokens if node.labels else ()):
+            self.used(owner, (name, label.value), label)
+        node.function = method.name
+        self.completion.fill(node, method.name)
+        return self.declared_call_type(node, method, method.params[1:], scope)
+
+    def unknown_method(self, node, owner):
+        name = node.callee.name
+        if name in self.functions or name in BUILTINS:
+            hint = f"; escreva {name}({dotted(node.callee.value) or 'valor'}, ...)"
+        else:
+            methods = [item.rpartition(".")[2] for item in self.functions if item.rpartition(".")[0] == owner]
+            hint = suggestion(name, [*methods, *self.structs.get(owner, ())])
+        raise SourceError(self.written(node, f"{owner} não tem o método {name}{hint}"), node.callee.name_token)
 
     def called_variable(self, node, scope):
         """Return the type of the function in the variable that a call names, or None if it names something else.
@@ -136,11 +164,15 @@ class CallChecks:
             hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else (
                 self.recursion_hint(node.name) or self.suggestion(node, node.name, candidates))
             self.error(node, f"função não definida: {node.name}{hint}")
-        if len(node.args) != len(fn.params):
-            self.wrong_count(node, fn.params, f"quantidade incorreta de argumentos em {node.name}")
+        return self.declared_call_type(node, fn, fn.params, scope)
+
+    def declared_call_type(self, node, fn, params, scope):
+        """Check the arguments that a function or method declares and return the type of its result."""
+        if len(node.args) != len(params):
+            self.wrong_count(node, params, f"quantidade incorreta de argumentos em {fn.name}")
         bindings, unknown = {}, dict.fromkeys(fn.type_params, "?")
         # The other arguments tell the types that an anonymous function leaves out.
-        pairs = sorted(zip(self.ordered(node, fn.params), fn.params), key=lambda pair: isinstance(pair[0], (FunctionName, Lambda)))
+        pairs = sorted(zip(self.ordered(node, params), params), key=lambda pair: isinstance(pair[0], (FunctionName, Lambda)))
         for arg, (_, expected) in pairs:
             # An annotation with undetermined type parameters says nothing about a literal.
             known = (isinstance(arg, (FunctionName, Lambda))
@@ -163,8 +195,8 @@ class CallChecks:
         unknown = next((label for label in node.labels if label and label not in dict(params)), None)
         if unknown:
             self.error(node, f"Argumento desconhecido: {unknown}")
-        optional = self.defaults.get(node.name, ())
-        missing = [name for name in missing_arguments(node, params) if name not in optional]
+        optional = self.defaults.get(node.function if isinstance(node, CallValue) else node.name, ())
+        missing = [name for name in missing_arguments(len(node.args), node.labels, params) if name not in optional]
         self.error(node, message + (f"; falta {' e '.join(missing)}" if missing else ""))
 
     def argument_types(self, node, scope):

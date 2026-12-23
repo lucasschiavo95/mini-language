@@ -64,8 +64,14 @@ class ExpressionChecks:
                 self.error(node, f"{node.name} tem campos; escreva {name}({', '.join(fields)})")
             return kind
         value = self.expression(node.value, scope)
+        if f"{value}.{node.name}" in self.functions and (value in self.structs or value in self.enums):
+            self.error(node, f"{node.name} é um método de {value}; para chamá-lo, escreva {node.name}(...)")
         if value in self.enums:
             self.error(node, f"{value} é um enum; use match para ler os campos de cada variante")
+        return self.field_type(node, value)
+
+    def field_type(self, node, value):
+        """Return the type of a field, given that of the structure that has it."""
         fields = self.structs.get(value)
         if fields is None or node.name not in fields:
             self.error(node, f"campo {node.name} não existe em {value}" + suggestion(node.name, fields or ()))

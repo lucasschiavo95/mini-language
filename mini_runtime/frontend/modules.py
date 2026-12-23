@@ -11,6 +11,7 @@ from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import refuse_hidden
 from mini_runtime.frontend.lowering import at
+from mini_runtime.frontend.methods import owner
 from mini_runtime.frontend.source import read_source
 from mini_runtime.semantics.typesystem import BUILTINS, REPLACEABLE_BUILTINS, RESERVED_TYPES, TASK_STARTERS, generic, split_type
 
@@ -34,14 +35,11 @@ def belongs_to_module(node, names):
             and not names_variable(node))
 
 
-def field_call(node):
-    """Return the call of the function in a field of a constant, as in module.constant.field(...)."""
-    call = member_call(node)
-    module = call.callee
-    while isinstance(module, Member):
-        module = module.value
-    module.bound = False
-    return call
+def value_in_module(name, names):
+    """Tell whether a call like module.name.method(...) starts at a constant or variant of a module."""
+    parts = name.split(".")
+    value = ".".join(parts[:2])
+    return value in names.constants or len(parts) > 3 and value in names.enums
 
 
 def check_module(nodes, name):
@@ -116,6 +114,7 @@ class Linker:
         self.prefixes = set()
         self.missing = []
         self.type_params = ()  # Those of the function being rewritten.
+        self.methods = set()  # Internal names, which no call can use.
 
     def rewrite(self, value, names):
         """Replace the names that the file uses by the internal ones and return the node."""
@@ -210,14 +209,15 @@ class Linker:
                 node.args[0] = at(target.token, Literal(names.functions[dotted(target)]))
             elif isinstance(target, Literal) and type(target.value) is str:
                 target.value = names.functions.get(target.value) or self.unknown(target.value, names, target.token)
+                self.refuse_method(target.value, target.token)
         if hasattr(node, "variable"):
             if node.top_level:
                 node.variable = names.constants.get(node.variable, node.variable)
         elif node.name in names.constants:
             node.name = node.variable = names.constants[node.name]
             node.calls_value = True
-        elif ".".join(node.name.split(".")[:2]) in names.constants:
-            return self.rewrite(field_call(node), names)
+        elif value_in_module(node.name, names):
+            return self.rewrite(member_call(node), names)
         internal = names.functions.get(node.name) or names.constructor(node.name)
         if internal:
             node.name = internal
@@ -226,7 +226,13 @@ class Linker:
                 self.builtins_used.setdefault(node.name, node.token)
         elif not hasattr(node, "variable"):
             node.name = self.unknown(node.name, names, node.token)
+        self.refuse_method(node.name, node.token)
         return None
+
+    def refuse_method(self, name, token):
+        if name in self.methods:
+            method = name.rpartition(".")[2]
+            raise SourceError(f"{method} é um método; escreva valor.{method}(...)", token)
 
     def unknown(self, name, names, token):
         """Return the internal form of a name that the file does not have."""
@@ -363,14 +369,19 @@ class Linker:
                 label = "função duplicada ou reservada" if isinstance(node, Function) else "nome repetido no módulo"
                 raise SourceError(f"{label}: {node.name}", node.token)
         group[node.name] = exports.prefix + node.name
+        if isinstance(node, Function) and node.method:
+            self.methods.add(exports.prefix + node.name)
         self.origins[exports.prefix + node.name] = path, node.name
         if isinstance(node, Enum):
             exports.enums.add(node.name)
 
     def link(self, nodes, directory):
         self.root = project_root(directory)
-        # The types of a module must not look like the variants of an enum.
+        methods = [node for node in nodes if isinstance(node, Function) and node.method]
+        self.methods.update(node.name for node in methods)
+        # What belongs to a module must not look like the variants of an enum or like a method.
         self.prefixes.update(node.name for node in nodes if isinstance(node, Enum))
+        self.prefixes.update(map(owner, methods))
         names = self.imports(nodes, Path(directory))
         root = [node for node in nodes if not isinstance(node, Import)]
         for node in root:

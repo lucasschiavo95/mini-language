@@ -32,3 +32,6 @@ funções de um módulo têm um nome interno que não pode aparecer nos erros.
 
 `mini-2.19.0.mbc` foi gerado de `mini-2.19.0.mini` pelo comando `mini build`
 da versão 2.19.0 publicada. O formato gerado é a versão 10, com os formatos de `$"..."`.
+
+`mini-2.22.0.mbc` foi gerado de `mini-2.22.0.mini` pelo comando `mini build`
+da versão 2.22.0 publicada. O formato gerado é a versão 11, com listas em variáveis e uma função em um campo.

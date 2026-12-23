@@ -14,7 +14,7 @@ def member_of(node):
     """Return the expression that gives the function called in value.field(...)."""
     head, *names = node.name.split(".")
     result = at(node.token, Variable(head))
-    result.bound, result.top_level = True, getattr(node, "top_level", False)
+    result.bound, result.top_level = getattr(node, "bound", False), getattr(node, "top_level", False)
     for name, token in zip(names, node.part_tokens[1:]):
         result = at(node.token, Member(result, name))
         result.name_token = token
@@ -22,10 +22,10 @@ def member_of(node):
 
 
 def member_call(node):
-    """Turn a call like value.field(...) into the call of the function that the field holds."""
-    if node.labels:
-        raise SourceError("argumentos nomeados exigem função ou estrutura declarada", node.token)
-    return at(node.token, CallValue(member_of(node), node.args))
+    """Turn a call like value.name(...) into the call of a method or of the function that a field holds."""
+    result = at(node.token, CallValue(member_of(node), node.args, node.labels))
+    result.label_tokens = node.label_tokens
+    return result
 
 
 @dataclass(eq=False)
@@ -65,6 +65,7 @@ class Resolver:
         self.modules = set(modules)
         self.functions = {node.name for node in nodes if isinstance(node, Function)}
         self.types = {node.name for node in nodes if isinstance(node, (Struct, Enum))}
+        self.enums = {node.name for node in nodes if isinstance(node, Enum)}
         self.globals = {}
         for node in (each for top in nodes for each in (top.targets if isinstance(top, Unpack) else [top])):
             if isinstance(node, Assign):
@@ -135,7 +136,7 @@ class Resolver:
         self.visit(node.args, frame)
         head, *members = node.name.split(".")
         binding = None if members and head in self.modules else self.locate(node, head, frame)
-        if binding and members:
+        if members and binding or len(members) > 1 and head in self.enums:  # As in Color.Red.name().
             return member_call(node)
         if binding:
             node.variable = head

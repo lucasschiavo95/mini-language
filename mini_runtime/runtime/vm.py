@@ -8,7 +8,7 @@ from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.limits import Budget, Limits
 from mini_runtime.runtime.operations import OPERATOR_OPS, direct, execute_operator
 from mini_runtime.runtime.runtime_tasks import TaskRuntime
-from mini_runtime.runtime.vm_calls import CallDispatcher, closure
+from mini_runtime.runtime.vm_calls import CallDispatcher, Method, closure
 from mini_runtime.semantics.typesystem import Variant, substitute
 
 
@@ -175,6 +175,12 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                 elif op == "LAMBDA":
                     captures = take(stack, instruction[2])
                     stack.append(closure(instruction[1], captures, type_bindings))
+                elif op == "METHOD":
+                    stack.append(calls.method(stack.pop(), instruction[1]))
+                elif op == "CALL_METHOD":
+                    values = take(stack, instruction[1])
+                    target = stack.pop()
+                    stack.append(calls.call_method(target, values, instruction[2], depth))
                 elif op == "POP":
                     stack.pop()
                 elif op == "PRINT":
@@ -231,8 +237,9 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
             except MiniRuntimeError as error:
                 if op in ("CALL", "CALL_NAMED", "CALL_VARIABLE"):
                     error.add_frame(instruction[1], code.locations[index])
-                elif op == "CALL_VALUE":
-                    error.add_frame("fn", code.locations[index])
+                elif op in ("CALL_VALUE", "CALL_METHOD"):
+                    method = op == "CALL_METHOD" and isinstance(target, Method)
+                    error.add_frame(target.name if method else "fn", code.locations[index])
                 raise
             except (ValueError, ArithmeticError, IndexError, RecursionError) as error:
                 raise located(error, code.locations[index]) from None

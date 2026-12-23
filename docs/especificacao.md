@@ -1,4 +1,4 @@
-# Especificação do Mini 2.14
+# Especificação do Mini 2.15
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -49,6 +49,12 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   recipiente e o índice do destino são avaliados uma vez.
 - Campos de estruturas são mutáveis e compartilhados, como listas e dicionários.
   Um valor não pode conter a si mesmo.
+- Um método é uma função declarada em uma estrutura ou enum. O primeiro parâmetro, escrito sem tipo e sem valor
+  padrão, recebe o valor antes do ponto, avaliado antes dos argumentos. O tipo desse valor escolhe o método. O nome
+  de um método não se repete na estrutura ou enum, nem é igual ao de um campo ou variante. Um método só pode ser
+  chamado, como em `valor.metodo(...)`, e não serve de valor.
+- `valor.nome(...)` chama o método ou, se não houver um, a função guardada no campo `nome`, que não aceita
+  argumentos nomeados.
 - `in` exige `string`, `list`, `dict` ou `Frozen` à direita e retorna `bool`.
 - Strings são ordenadas pelos pontos de código Unicode.
 - Em `$"..."`, cada expressão deve ter tipo primitivo e vira texto como em `to_string`.
@@ -96,9 +102,11 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     declaracao   = funcao | estrutura | enumeracao | externo | importacao ;
     funcao       = "fn" nome [ tipos_genericos ] "(" [ parametros ] ")"
                    [ "->" tipo ] bloco ;
-    estrutura    = "struct" nome "{" { parametro separador } [ parametro ] "}" ;
+    estrutura    = "struct" nome "{" { metodo | parametro separador } [ parametro ] "}" ;
+    metodo       = "fn" nome [ tipos_genericos ] "(" nome { "," parametro } ")"
+                   [ "->" tipo ] bloco ;
     campo        = nome ":" tipo ;
-    enumeracao   = "enum" nome "{" variante { separador variante } "}" ;
+    enumeracao   = "enum" nome "{" { metodo | variante separador } [ variante ] "}" ;
     variante     = nome [ "(" [ campo { "," campo } ] ")" ] ;
     externo      = "extern" "fn" nome "(" [ parametros ] ")" "->" tipo
                    "from" string [ "as" string ] ;
@@ -131,6 +139,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
                    | nome "(" [ nome { "," nome } ] ")" | nome { "," nome } ;
     constante    = [ "-" ] inteiro | string | "true" | "false" ;
     chamada      = nome_qualificado "(" [ argumentos ] ")"
+                   | expressao "." nome "(" [ argumentos ] ")"
                    | expressao "(" [ expressao { "," expressao } ] ")" ;
     valor_de_bloco = "if" expressao bloco_com_valor "else" ( bloco_com_valor | valor_de_bloco )
                    | "match" expressao "{" padrao bloco_com_valor { padrao bloco_com_valor } "}" ;
@@ -143,7 +152,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
 ```
 
 Os campos de uma estrutura e as variantes de um enum também podem ser separados
-por vírgula.
+por vírgula, que também pode vir depois de um método. Um enum exige ao menos uma variante.
 
 Toda sequência separada por vírgulas entre parênteses, colchetes ou chaves aceita uma vírgula depois do
 último item, assim como `print`. Ela não é aceita em uma sequência vazia, em uma expressão entre parênteses
@@ -178,7 +187,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 11 e grava na versão 11.
+O runtime lê bytecode nas versões 1 a 12 e grava na versão 12.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

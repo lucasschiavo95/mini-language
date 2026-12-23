@@ -140,7 +140,8 @@ class Server:
         owner = re.search(r"(\w+)\.\w*$", source.split("\n")[line - 1][:column - 1])
         if owner:
             module = imported_modules(source).get(owner[1])
-            names = self.workspace.exports(path, module, self.overlays()) if module else []
+            names = (self.workspace.exports(path, module, self.overlays()) if module
+                     else self.workspace.members(source, line, owner))
             return [{"label": name} for name in sorted(names)]
         try:
             names = self.workspace.index(path, source).visible((line, column))
