@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.21.0
 
 - `if` e `match` podem ser usados como valores, como em `let nivel = if nota >= 7.0 { "alto" } else { "baixo" }`.
   O resultado é o último valor do bloco executado.
