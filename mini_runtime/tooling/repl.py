@@ -8,7 +8,7 @@ from mini_runtime.frontend.ast_nodes import (
 )
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.diagnostics import describe
-from mini_runtime.frontend.lexer import tokenize
+from mini_runtime.frontend.lexer import UnfinishedString, tokenize
 from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.optimizer import fold
 from mini_runtime.runtime.limits import Budget
@@ -86,10 +86,13 @@ class Session:
 
 
 def read_entry():
-    """Read a line and its continuation while a bracket is open."""
+    """Read a line and its continuation while a bracket or a multi-line string is open."""
     source = input("Mini> ")
     while not source.strip().startswith(":"):
-        values = [token.value for token in tokenize(source) if token.kind == "OP"]
+        try:
+            values = [token.value for token in tokenize(source) if token.kind == "OP"]
+        except UnfinishedString:
+            values = ["("]
         if sum(value in ("{", "(", "[") for value in values) <= sum(value in ("}", ")", "]") for value in values):
             break
         source += "\n" + input("... ")

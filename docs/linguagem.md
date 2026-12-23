@@ -37,6 +37,37 @@ let notas = [7.5, 9.0]
 print($"{nome} tem {len(notas)} notas, a maior é {max(notas[0], notas[1])}")
 ```
 
+Depois do valor, `:` e um formato definem as casas decimais e a largura:
+
+| Formato | Resultado | Significado |
+| --- | --- | --- |
+| `{12.5:.2}` | `12.50` | Duas casas decimais, só para `float` |
+| `{7:5}` | `    7` | Ao menos 5 caracteres, com números à direita |
+| `{"chá":5}` | `chá  ` | Ao menos 5 caracteres, com textos à esquerda |
+| `{"chá":>5}` | `  chá` | Alinhado à direita; `<` alinha à esquerda e `^` centraliza |
+| `{7:03}` | `007` | Completado com zeros |
+| `{12.5:8.2}` | `   12.50` | Largura e casas decimais |
+
+O formato é escrito no próprio texto e não aceita variáveis. Para casas decimais de um `int`, converta-o
+com `as_float`.
+
+Um texto de várias linhas fica entre `"""`, também com `$` na frente:
+
+```mini
+fn recibo(nome: string, total: float) -> string {
+    return $"""
+        Cliente: {nome}
+          Total: {total:.2}
+        Volte "sempre"!
+        """
+}
+print(recibo("Ana", 12.5))
+```
+
+O texto começa na linha seguinte à da abertura e termina na anterior à do fechamento. A indentação do
+`"""` final é retirada de todas as linhas, então o texto acompanha o código sem ganhar espaços: aqui, só a
+linha do total mantém dois. Aspas não precisam de `\`, e `mini fmt` move o texto junto com o código.
+
 `in` e `not in` procuram um elemento em uma lista, uma chave em um dicionário
 ou um trecho em uma string. `<`, `<=`, `>` e `>=` também comparam strings, pela
 ordem dos caracteres Unicode: maiúsculas vêm antes de minúsculas e letras

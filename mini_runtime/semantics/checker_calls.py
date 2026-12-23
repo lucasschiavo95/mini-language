@@ -3,6 +3,7 @@ from mini_runtime.frontend.ast_nodes import CallValue, Function, FunctionName, L
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.defaults import missing_arguments
 from mini_runtime.frontend.enums import suggestion
+from mini_runtime.semantics.builtin_catalog import FORMAT
 from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_functions import is_function
 from mini_runtime.semantics.typesystem import (
@@ -30,7 +31,7 @@ class CallChecks:
         if kind:
             return self.value_call_type(node, kind, scope)
         constructor = self.constructor(node, node.name)
-        builtin = node.name in BUILTINS and node.name not in self.functions and not constructor
+        builtin = (node.name in BUILTINS or node.name == FORMAT) and node.name not in self.functions and not constructor
         if node.labels and builtin:
             self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
         if node.name == "spawn":

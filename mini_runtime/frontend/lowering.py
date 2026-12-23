@@ -1,8 +1,9 @@
 """Translate match, compound assignment and $"..." strings to simpler nodes for the checker, the VM and the C backend."""
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Binary, Call, Index, IsVariant, Literal, Member, SetField, SetIndex, Unary, Variable, VariantField,
+    Assign, Binary, Call, Formatted, Index, IsVariant, Literal, Member, SetField, SetIndex, Unary, Variable, VariantField,
 )
 from mini_runtime.frontend.matching import VARIANTS
+from mini_runtime.semantics.builtin_catalog import FORMAT
 
 # These names keep a value that is evaluated once. No program can use them.
 SUBJECT, CONTAINER, POSITION = "(match)", "(container)", "(position)"
@@ -83,7 +84,10 @@ def joined(node):
     """Return the expression that builds the text of a $"..." string."""
     pieces = []
     for part in node.parts:
-        if not isinstance(part, Literal) or type(part.value) is not str:
+        if isinstance(part, Formatted):
+            options = (part.align, part.width, -1 if part.places is None else part.places)
+            part = at(part.token, Call(FORMAT, [part.value, *(at(part.token, Literal(option)) for option in options)]))
+        elif not isinstance(part, Literal) or type(part.value) is not str:
             text = at(part.token, Call("to_string", [part]))
             part = at(part.token, Call("unwrap", [text]))
         pieces.append(part)

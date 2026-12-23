@@ -100,6 +100,7 @@ terceiros, leia [segurança](docs/seguranca.md).
 ## Recursos
 
 - Tipos genéricos, estruturas, módulos, `Option`, `Result` e `try`/`catch`
+- Textos com valores formatados, como `$"{preco:.2}"`, e de várias linhas
 - Arquivos, processos, HTTP, CSV, JSON e datas na biblioteca padrão
 - Tarefas e `parallel_map`, com limites de instruções, tarefas e tamanho de dados
 - Pacotes com lockfile, hashes e assinaturas opcionais

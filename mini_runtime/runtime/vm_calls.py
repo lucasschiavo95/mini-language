@@ -4,6 +4,7 @@ from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import append, insert
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.environment import Environment, check_type
+from mini_runtime.semantics.builtin_catalog import FORMAT
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, FunctionValue, Record, bind_type, complete_bindings, generic, substitute, value_type,
 )
@@ -63,7 +64,7 @@ class CallDispatcher:
             return True
         if name in FUNCTIONAL:
             return self.call_functional(name, values, depth)
-        if name in BUILTINS:
+        if name in BUILTINS or name == FORMAT:
             result = builtin_call(name, values, self.context)
             self.budget.check_value(result)
             return result

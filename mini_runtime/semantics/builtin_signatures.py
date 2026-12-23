@@ -1,6 +1,6 @@
 """Static type checking for built-in functions."""
 from mini_runtime.runtime.stdlib import typecheck as script_type
-from mini_runtime.semantics.builtin_catalog import AUTOMATION, SCRIPT_NAMES, TASK_ACTIONS, automation_type, check_arity
+from mini_runtime.semantics.builtin_catalog import AUTOMATION, FORMAT, SCRIPT_NAMES, TASK_ACTIONS, automation_type, check_arity
 from mini_runtime.semantics.type_algebra import PRIMITIVES, compatible, freezable, generic, json_type, list_type, split_type
 
 RULES = {}
@@ -105,6 +105,11 @@ def conversion_type(name, value):
     if value not in PRIMITIVES:
         raise ValueError(f"{name} exige um valor primitivo")
     return generic("Result", CONVERSIONS[name], "string")
+
+
+@rule(FORMAT)
+def format_type(name, value, align, width, places):
+    return "string"
 
 
 @rule("len")

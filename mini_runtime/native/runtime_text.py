@@ -163,6 +163,32 @@ static const char *float_text(double value) {
     char buffer[64]; format_float(value, buffer);
     return text_piece(buffer, strlen(buffer));
 }
+static const char *places_text(double value, int64_t places) {
+    char buffer[400];
+    if (places < 0) return float_text(value);
+    int count = snprintf(buffer, sizeof(buffer), "%.*f", (int)places, value);
+    if (count < 0 || (size_t)count >= sizeof(buffer)) fail("float formatting error");
+    /* A value that rounds to zero has no sign. */
+    const char *text = buffer + (buffer[strspn(buffer, "-0.")] == 0 && *buffer == '-');
+    return text_piece(text, strlen(text));
+}
+static const char *format_text(const char *text, const char *align, int64_t width, bool number) {
+    size_t size = strlen(text);
+    int64_t length = text_len(text);
+    if (length >= width) return text;
+    size_t missing = (size_t)(width - length), before = 0, sign = 0;
+    if (*align == '0') { before = missing; sign = *text == '-'; }
+    else if (*align == '>' || (!*align && number)) before = missing;
+    else if (*align == '^') before = missing / 2;
+    char *result = mini_alloc(size + missing + 1);
+    (((MiniAllocation *)result) - 1)->info.scan = false;
+    memcpy(result, text, sign);
+    memset(result + sign, *align == '0' ? '0' : ' ', before);
+    memcpy(result + sign + before, text + sign, size - sign);
+    memset(result + size + before, ' ', missing - before);
+    result[size + missing] = 0;
+    return result;
+}
 static void print_float_inline(double value) {
     char buffer[64]; format_float(value, buffer); fputs(buffer, stdout);
 }

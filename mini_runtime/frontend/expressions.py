@@ -1,11 +1,10 @@
 """Expression grammar for the Mini parser."""
-import json
-
 from mini_runtime.frontend.ast_nodes import (
-    Binary, Block, Call, CallValue, DictLiteral, Index, Interpolation, Lambda, ListLiteral, Literal, Member, Return, Slice,
-    Unary, Variable,
+    Binary, Block, Call, CallValue, DictLiteral, Formatted, Index, Interpolation, Lambda, ListLiteral, Literal, Member, Return,
+    Slice, Unary, Variable,
 )
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.strings import unescape, unindent, value_format
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 
 
@@ -87,28 +86,42 @@ class ExpressionParser:
         if token.kind != "STRING":
             self.error("esperada string")
         self.advance()
-        return self.unescape(token, token.value)
+        if token.value.startswith('"""'):
+            return unescape(token, unindent(token, [token.value[3:-3]])[0], multiline=True)
+        return unescape(token, token.value[1:-1], multiline=False)
 
-    def unescape(self, token, quoted):
-        try:
-            return json.loads(quoted)
-        except ValueError:
-            raise SourceError("escape inválido", token) from None
-
-    def interpolation(self):
+    def interpolation(self, start):
         """Parse the pieces of a $"..." string, whose start was already read."""
-        parts = []
+        tokens, parts = [], []
         while self.current.kind != "CLOSE":
             token = self.advance()
+            tokens.append(token)
             if token.kind == "TEXT":
-                text = token.value.replace("{{", "{").replace("}}", "}")
-                parts.append(self.mark(Literal(self.unescape(token, f'"{text}"')), token))
+                parts.append(token.value)
             else:
                 outer = self.open()
-                parts.append(self.expression())
+                parts.append(self.formatted(self.expression()))
                 self.close("}", outer)
         self.advance()
+        multiline = len(start.value) > 2
+        if multiline:
+            texts = unindent(start, [part if isinstance(part, str) else None for part in parts])
+            parts = [part if text is None else text for part, text in zip(parts, texts)]
+        for index, (token, part) in enumerate(zip(tokens, parts)):
+            if isinstance(part, str):
+                text = part.replace("{{", "{").replace("}}", "}")
+                parts[index] = self.mark(Literal(unescape(token, text, multiline)), token)
         return Interpolation(parts)
+
+    def formatted(self, value):
+        """Read the format that may follow a value between braces, as in {value:.2}."""
+        token = self.current
+        if token.kind != "FORMAT":
+            return value
+        self.advance()
+        node = self.mark(Formatted(value, *value_format(token)), value.token)
+        node.format_token = token
+        return node
 
     def primary(self):
         token = self.current
@@ -123,7 +136,7 @@ class ExpressionParser:
             return self.mark(Literal(self.string_value()), token)
         if token.kind == "OPEN":
             self.advance()
-            return self.mark(self.interpolation(), token)
+            return self.mark(self.interpolation(token), token)
         if self.accept("true") or self.accept("false"):
             return self.mark(Literal(token.value == "true"), token)
         if self.accept("("):

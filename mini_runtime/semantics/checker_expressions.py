@@ -1,5 +1,8 @@
 """Static checks for expressions."""
+from mini_runtime.frontend.ast_nodes import Formatted
+from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant, suggestion
+from mini_runtime.runtime.conversions import format_problem
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.typesystem import (
     BUILTINS, PRIMITIVES, collection, compatible, generic, is_list, list_type, split_type, value_type,
@@ -141,7 +144,11 @@ class ExpressionChecks:
 
     def type_of_Interpolation(self, node, scope):
         for part in node.parts:
-            kind = self.expression(part, scope)
+            formatted = isinstance(part, Formatted)
+            kind = self.expression(part.value if formatted else part, scope)
             if kind not in PRIMITIVES:
                 self.error(part, f"texto aceita int, float, bool e string entre chaves, recebido {kind}")
+            problem = format_problem(kind, part.align, part.places) if formatted else None
+            if problem:
+                raise SourceError(self.written(part, problem), part.format_token)
         return "string"

@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Os valores em `$"..."` aceitam um formato, como `{preco:.2}` para duas casas decimais, `{nome:10}` e
+  `{valor:>8}` para largura e alinhamento e `{n:05}` para completar com zeros.
+- Textos de várias linhas ficam entre `"""`, com ou sem `$`. A indentação do código não entra no texto.
+- O erro de um escape inválido aponta o escape, não o começo do texto.
+
 ## 2.18.0
 
 - Módulos podem ter constantes, como `const taxa = 2`, usadas como `modulo.taxa`.

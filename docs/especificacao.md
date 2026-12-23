@@ -1,4 +1,4 @@
-# Especificação do Mini 2.10
+# Especificação do Mini 2.11
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -35,6 +35,13 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - `in` exige `string`, `list`, `dict` ou `Frozen` à direita e retorna `bool`.
 - Strings são ordenadas pelos pontos de código Unicode.
 - Em `$"..."`, cada expressão deve ter tipo primitivo e vira texto como em `to_string`.
+  Depois de `:` vem um formato: alinhamento `<`, `>` ou `^`, ou um zero para completar números com
+  zeros depois do sinal; largura mínima em caracteres, até 1000; e `.` com 0 a 15 casas decimais, só
+  para `float`, arredondadas como em `round`. Sem alinhamento, números ficam à direita e o resto à
+  esquerda. Um valor que as casas pedidas reduzem a zero não tem sinal.
+- Um texto entre `"""` começa na linha seguinte à da abertura e termina antes da linha do fechamento, sem a
+  última quebra de linha. A indentação do fechamento é retirada de cada linha, que deve começar com ela;
+  linhas em branco ficam vazias. Aspas são livres, os escapes são os mesmos e as quebras viram `\n`.
 - Uma função sem tipo de retorno não produz valor e não pode ser usada em expressões.
 - O tipo de uma função é `fn(tipos) -> tipo`, ou `fn(tipos)` sem retorno. Dois tipos de função
   são compatíveis se têm os mesmos parâmetros e o mesmo resultado. Funções não podem ser comparadas.
@@ -63,7 +70,7 @@ Strings usam aspas duplas e escapes JSON. Números decimais usam ponto, aceitam
 
 Quebras de linha são ignoradas entre parênteses, entre colchetes e entre as chaves de um dicionário.
 Dentro dos blocos `{ ... }` elas separam comandos, mesmo que o bloco esteja entre parênteses.
-Uma string, inclusive as expressões de uma string com `$`, ocupa uma só linha.
+Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma string com `$` ocupa uma só linha.
 
 ## Gramática resumida
 
@@ -94,7 +101,9 @@ Uma string, inclusive as expressões de uma string com `$`, ocupa uma só linha.
                  | "break" | "continue" | "return" [ expressao ] | expressao ;
     atribuicao   = "=" | "+=" | "-=" | "*=" | "/=" | "//=" | "%=" ;
     destino      = nome | expressao "[" expressao "]" | expressao "." nome ;
-    interpolada  = "$" '"' { texto | "{" expressao "}" } '"' ;
+    interpolada  = "$" aspas { texto | "{" expressao [ ":" formato ] "}" } aspas ;
+    aspas        = '"' | '"""' ;
+    formato      = [ "<" | ">" | "^" | "0" ] largura [ "." casas ] | "." casas ;
     condicional  = "if" expressao bloco [ "else" ( bloco | condicional ) ] ;
     selecao      = "match" expressao "{" caso { caso } "}" ;
     caso         = padrao bloco ;
