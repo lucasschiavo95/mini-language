@@ -32,7 +32,7 @@ class MutationTests(unittest.TestCase):
         for key in ("existing", "new"):
             with self.subTest(key=key):
                 target = {"existing": 1}
-                stack = [target, key, 2]
+                stack = [target, key, [2]]
                 with patch("mini_runtime.runtime.collections_ops.validate_update",
                            side_effect=ValueError("limite")):
                     with self.assertRaisesRegex(ValueError, "limite"):

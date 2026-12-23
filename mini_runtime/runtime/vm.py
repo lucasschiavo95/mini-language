@@ -1,10 +1,12 @@
 """Execute Mini bytecode."""
+import math
+
 from mini_runtime.runtime.collections_ops import COLLECTION_OPS, Pairs, current_item, take
 from mini_runtime.runtime.environment import Environment, boolean
 from mini_runtime.runtime.errors import MiniRuntimeError, located
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.limits import Budget, Limits
-from mini_runtime.runtime.operations import OPERATOR_OPS, execute_operator
+from mini_runtime.runtime.operations import OPERATOR_OPS, direct, execute_operator
 from mini_runtime.runtime.runtime_tasks import TaskRuntime
 from mini_runtime.runtime.vm_calls import CallDispatcher, closure
 from mini_runtime.semantics.typesystem import Variant, substitute
@@ -27,6 +29,18 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
     # Bind the names used by every instruction once.
     limits = budget.limits
     tick, check_value, before_operator = budget.tick, budget.check_value, budget.before_operator
+    max_steps = math.inf if budget.max_steps is None else budget.max_steps
+    safe_int, max_text = budget.safe_int, limits.max_string_length
+
+    prepared = {}
+
+    def prepare(code):
+        """Return the instructions of a code, with the constants within the limits checked only once."""
+        if id(code) not in prepared:
+            # The code stays with its instructions so that no other object receives its id.
+            prepared[id(code)] = code, [
+                ("CONSTANT", args[0]) if op == "PUSH" and budget.accepts(args[0]) else (op, *args) for op, *args in code]
+        return prepared[id(code)][1]
 
     def run(code, env, depth=0, type_bindings=None):
         active_envs[depth] = env
@@ -81,25 +95,41 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
         loop_signal = None
         pc = 0
         size = len(code)
+        instructions = prepare(code)
         while pc < size:
             index = pc
             op = None
             try:
                 if cancel_event is not None and cancel_event.is_set():
                     raise ValueError("Tarefa cancelada")
-                tick()
-                instruction = code[pc]
+                if budget.local and budget.steps < max_steps:
+                    budget.steps += 1
+                else:
+                    tick()
+                instruction = instructions[pc]
                 op = instruction[0]
                 if trace is not None:
                     trace(code.locations[index], op, env, depth, id(code), index)
                 pc += 1
                 # The most frequent instructions come first.
                 if op == "LOAD":
-                    stack.append(env.load(instruction[1]))
+                    name, scope = instruction[1], env
+                    while name not in scope.values:
+                        scope = scope.parent
+                        if scope is None:
+                            raise ValueError(f"Variável não definida: {name}")
+                    stack.append(scope.values[name])
+                elif op == "CONSTANT":
+                    stack.append(instruction[1])
                 elif op == "PUSH":
                     check_value(instruction[1])
                     stack.append(instruction[1])
                 elif op in OPERATOR_OPS:
+                    result = direct(op, stack, safe_int, max_text)
+                    if result is not None:
+                        stack.pop()
+                        stack[-1] = result
+                        continue
                     before_operator(op, stack)
                     execute_operator(op, stack)
                     check_value(stack[-1])

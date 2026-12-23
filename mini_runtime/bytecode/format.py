@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from mini_runtime.bytecode.verifier import jump_targets, verify
-from mini_runtime.frontend.compiler import Code, FunctionCode
+from mini_runtime.frontend.compiler import Code, FunctionCode, repeated
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, generic, split_type
 
@@ -130,7 +130,7 @@ def encode(code):
 def decode_function(data):
     if not valid_type(data["result"]):
         raise ValueError("Função inválida")
-    if not pairs(valid_type)(data["params"]):
+    if not pairs(valid_type)(data["params"]) or repeated(data["params"]):
         raise ValueError("Parâmetros inválidos")
     type_params = data.get("types", [])
     if not isinstance(type_params, list) or not all(map(text, type_params)):

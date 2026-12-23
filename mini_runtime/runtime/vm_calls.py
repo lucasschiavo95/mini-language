@@ -6,7 +6,7 @@ from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.environment import Environment, check_type
 from mini_runtime.semantics.builtin_catalog import FORMAT
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, FUNCTIONAL, FunctionValue, Record, bind_type, complete_bindings, generic, substitute, value_type,
+    BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, bind_type, complete_bindings, generic, substitute, value_type,
 )
 
 
@@ -35,6 +35,14 @@ class CallDispatcher:
         self.tasks = tasks
         self.run = run
         self.active_envs = active_envs
+        # Built-ins that need the state of the program.
+        self.actions = {
+            "append": self.append, "insert": self.insert,
+            "spawn": lambda name, values, depth, token: tasks.spawn(values, token),
+            "parallel_map": lambda name, values, depth, token: tasks.parallel_map(values, token),
+            **dict.fromkeys(("join_task", "cancel_task"), lambda name, values, depth, token: task_action(name, values)),
+            **dict.fromkeys(FUNCTIONAL, self.call_functional),
+        }
 
     def invoke(self, name, values, labels, depth, token):
         if labels is not None:
@@ -42,33 +50,29 @@ class CallDispatcher:
         # The compiler rejects functions with the name of a built-in or structure.
         if name in self.functions:
             return self.run_function(self.functions[name], name, values, depth)
-        if name == "append":
-            if len(values) != 2 or type(values[0]) is not list:
-                raise ValueError("append exige lista e elemento")
-            append(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
-            return True
-        if name == "spawn":
-            return self.tasks.spawn(values, token)
-        if name == "parallel_map":
-            return self.tasks.parallel_map(values, token)
-        if name in ("join_task", "cancel_task"):
-            return task_action(name, values)
         if name in self.externals:
             return self.call_external(name, values)
         if name in self.structures:
             return self.create_record(name, values)
-        if name == "insert":
-            if len(values) != 3 or type(values[0]) is not list or type(values[1]) is not int:
-                raise ValueError("insert exige lista, posição e elemento")
-            insert(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
-            return True
-        if name in FUNCTIONAL:
-            return self.call_functional(name, values, depth)
+        if name in self.actions:
+            return self.actions[name](name, values, depth, token)
         if name in BUILTINS or name == FORMAT:
             result = builtin_call(name, values, self.context)
             self.budget.check_value(result)
             return result
         raise ValueError(f"Função não definida: {name}")
+
+    def append(self, name, values, depth, token):
+        if len(values) != 2 or type(values[0]) is not list:
+            raise ValueError("append exige lista e elemento")
+        append(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
+        return True
+
+    def insert(self, name, values, depth, token):
+        if len(values) != 3 or type(values[0]) is not list or type(values[1]) is not int:
+            raise ValueError("insert exige lista, posição e elemento")
+        insert(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
+        return True
 
     def parameters(self, name):
         if name in self.functions:
@@ -117,7 +121,7 @@ class CallDispatcher:
             raise ValueError(f"A chamada exige uma função, recebeu {value_type(value)}")
         return self.run_function(value.code, value, values, depth, value.captures, value.bindings)
 
-    def call_functional(self, name, values, depth):
+    def call_functional(self, name, values, depth, token):
         """Run a built-in that calls a function for each element of a list."""
         if len(values) != FUNCTIONAL[name] or type(values[0]) is not list or not isinstance(values[-1], FunctionValue):
             raise ValueError(f"{name} exige {'lista, valor inicial e função' if name == 'reduce' else 'lista e função'}")
@@ -145,14 +149,20 @@ class CallDispatcher:
         if len(values) != expected:
             raise ValueError(f"'{name}' espera {expected} argumentos, recebeu {len(values)}")
         values, bindings = [*captures, *values], dict(outer or ())
-        for (_, annotation), value in zip(function.params, values):
+        local = Environment(self.globals)
+        for (param, annotation), value in zip(function.params, values):
+            if type(value) is PRIMITIVES.get(annotation):
+                local.values[param], local.types[param] = value, annotation
+                continue
             annotation = substitute(annotation, outer)
             if annotation and not bind_type(value_type(value), annotation, function.type_params, bindings):
                 raise ValueError(f"Argumento exige {substitute(annotation, bindings)}, recebeu {value_type(value)}")
         complete_bindings(function.type_params, bindings)
-        local = Environment(self.globals)
         for (param, annotation), value in zip(function.params, values):
-            local.declare(param, value, substitute(annotation, bindings))
+            if param not in local.values:
+                local.declare(param, value, substitute(annotation, bindings))
         result = self.run(function.code, local, depth + 1, bindings)
-        check_type(f"retorno de {name}", result, substitute(function.result_type, bindings))
+        kind = substitute(function.result_type, bindings)
+        if type(result) is not PRIMITIVES.get(kind):
+            check_type(f"retorno de {name}", result, kind)
         return result

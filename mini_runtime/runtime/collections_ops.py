@@ -22,10 +22,17 @@ def take(stack, count):
     return values
 
 
+def suits(item, other):
+    """Tell whether an item is a scalar like another of the same collection, so that every type that fits one fits both."""
+    return type(item) is type(other) and type(item) in SCALARS
+
+
 def append(environments, values, item, max_items):
     if len(values) >= max_items:
         raise ValueError(LIMIT_MESSAGE)
     values.append(item)
+    if suits(item, values[0]) and len(values) > 1:
+        return
     try:
         validate_update(environments, values, item)
     except (ValueError, RecursionError):
@@ -41,6 +48,8 @@ def insert(environments, values, position, item, max_items):
     if position < 0:
         position += len(values)
     values.insert(position, item)
+    if len(values) > 1 and suits(item, values[-1 if position == 0 else 0]):
+        return
     try:
         validate_update(environments, values, item)
     except (ValueError, RecursionError):
@@ -53,6 +62,8 @@ def set_item(environments, values, position, item):
         raise ValueError("Índice de lista exige int")
     old = values[position]
     values[position] = item
+    if suits(item, old):
+        return
     try:
         validate_update(environments, values, item)
     except (ValueError, RecursionError):
@@ -68,6 +79,8 @@ def set_key(environments, values, key, item, max_items):
         raise ValueError(LIMIT_MESSAGE)
     old = values.get(key)
     values[key] = item
+    if exists and suits(item, old):
+        return
     try:
         validate_update(environments, values, item, key)
     except (ValueError, RecursionError):

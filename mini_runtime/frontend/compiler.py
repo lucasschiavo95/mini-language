@@ -335,36 +335,42 @@ class Compiler(NodeVisitor):
         self.enums = collect(nodes)
         resolve(nodes)
         fill_defaults(nodes)
-        for node in nodes:
-            if isinstance(node, Enum):
-                self.token = node.token
-                if node.name in names:
-                    raise ValueError(f"Enum duplicado ou reservado: {node.name}")
-                names.add(node.name)
-                self.emit("ENUM", node.name, node.variants)
-            if isinstance(node, Struct):
-                self.token = node.token
-                if node.name in names or len({name for name, _ in node.fields}) != len(node.fields):
-                    raise ValueError(f"Estrutura ou campo duplicado: {node.name}")
-                names.add(node.name)
-                self.emit("STRUCT", node.name, node.fields)
-        for node in nodes:
-            if isinstance(node, (Function, Extern)):
-                self.token = node.token
-                if node.name in names:
-                    raise ValueError(f"Função duplicada ou reservada: {node.name}")
-                names.add(node.name)
-                params = [name for name, _ in node.params]
-                if len(set(params)) != len(params):
-                    raise ValueError(f"Parâmetro duplicado em {node.name}")
-                if isinstance(node, Extern):
-                    self.emit("EXTERN", node.name, node.params, node.result_type, node.library, node.symbol)
-                    continue
-                child = Compiler(in_function=True, enums=self.enums)
-                child.statements(node.body)
-                self.emit("DEF", node.name, FunctionCode(node.params, node.result_type, child.code, node.type_params))
+        # Types come first, then functions, and only then what the program runs.
+        for kinds, declare in (((Struct, Enum), self.declare_type), ((Function, Extern), self.declare_function)):
+            for node in nodes:
+                if isinstance(node, kinds):
+                    self.token = node.token
+                    declare(node, names)
+                    names.add(node.name)
         self.statements([node for node in nodes if not isinstance(node, (Function, Extern, Struct, Enum))])
         return self.code
+
+    def declare_type(self, node, names):
+        if isinstance(node, Enum):
+            if node.name in names:
+                raise ValueError(f"Enum duplicado ou reservado: {node.name}")
+            self.emit("ENUM", node.name, node.variants)
+            return
+        if node.name in names or repeated(node.fields):
+            raise ValueError(f"Estrutura ou campo duplicado: {node.name}")
+        self.emit("STRUCT", node.name, node.fields)
+
+    def declare_function(self, node, names):
+        if node.name in names:
+            raise ValueError(f"Função duplicada ou reservada: {node.name}")
+        if repeated(node.params):
+            raise ValueError(f"Parâmetro duplicado em {node.name}")
+        if isinstance(node, Extern):
+            self.emit("EXTERN", node.name, node.params, node.result_type, node.library, node.symbol)
+            return
+        child = Compiler(in_function=True, enums=self.enums)
+        child.statements(node.body)
+        self.emit("DEF", node.name, FunctionCode(node.params, node.result_type, child.code, node.type_params))
+
+
+def repeated(pairs):
+    """Tell whether two parameters or fields have the same name."""
+    return len({name for name, _ in pairs}) != len(pairs)
 
 
 def parse_source(source, source_name=None, type_names=None):
