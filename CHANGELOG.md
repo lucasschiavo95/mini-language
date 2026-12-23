@@ -1,6 +1,6 @@
 # Alterações do Mini
 
-## Em desenvolvimento
+## 2.27.0
 
 - `let Nota(nome, valor) = nota` cria uma variável para cada campo de uma estrutura, também com `const` e em
   `for Nota(nome, valor) in notas`.
