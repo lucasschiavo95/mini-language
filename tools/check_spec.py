@@ -1,12 +1,21 @@
-"""Executable examples for the Mini 2.7 specification."""
+"""Executable examples for the Mini 2.8 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.7"
+SPEC_VERSION = "2.8"
 CASES = [
+    ("fn f(x: int) -> int { return x }; let g: fn(int) -> int = f; print(g(1)); print(map([1, 2], fn(x) => x + g(1)))",
+     ["1", "[2, 3]"], None),
+    ("fn f(n: int) -> fn(int) -> int { return fn(x) => x + n }; print(f(1)(2))", ["3"], None),
+    ("fn f() { let n = 0; let g = fn() => n; n = 1 }", None, "guarda o valor de n"),
+    ("let f = fn(x) => x", None, "declare o tipo do parâmetro x"),
+    ("let f = fn(x: int) => x; print(f == f)", None, "não podem ser comparadas"),
+    ("fn f() -> int { return 1 }; fn g(f: fn() -> int) -> int { return f() }; print(g(fn() => 2))", ["2"], None),
+    ("print(sort_by([3, 1, 2], fn(n) => 0)); print(reduce([1, 2], 0, fn(a, n) => a - n)); print(filter([1, 2], fn(n) => n > 1))",
+     ["[3, 1, 2]", "-3", "[2]"], None),
     ('const n = 4; print(n + 1)', ["5"], None),
     ('const n = 4; n = 5', None, "constante"),
     ('print(1 + 2.0)', None, "conversão explícita"),

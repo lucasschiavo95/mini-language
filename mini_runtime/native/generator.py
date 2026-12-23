@@ -3,13 +3,14 @@ from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import fields as dataclass_fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Assign, Enum, Extern, Function, NodeVisitor, Struct
+from mini_runtime.frontend.ast_nodes import Assign, Enum, Extern, Function, FunctionName, Lambda, NodeVisitor, Struct
 from mini_runtime.semantics.checker import Checker, Scope
 from mini_runtime.semantics.typesystem import bind_type, substitute
 from mini_runtime.native.build import build  # noqa: F401 (part of this module's interface)
 from mini_runtime.native.clone import CloneHelpers
 from mini_runtime.native.equality import EqualityHelpers
 from mini_runtime.native.expressions import NativeExpressions
+from mini_runtime.native.functions import Closure, NativeFunctions, Reference, parameters, reference_object, signature
 from mini_runtime.native.runtime import PRELUDE, FFI_PRELUDE
 from mini_runtime.native.statements import NativeStatements
 from mini_runtime.native.types import box, c_name, c_string, ctype, each_pending, unbox
@@ -17,8 +18,11 @@ from mini_runtime.native.types import box, c_name, c_string, ctype, each_pending
 
 def substitute_annotations(value, bindings):
     """Replace type parameters in the declarations of a copied function body."""
-    if isinstance(value, Assign):
+    if isinstance(value, (Assign, FunctionName)):
         value.type_name = substitute(value.type_name, bindings)
+    if isinstance(value, Lambda):
+        value.params = [(name, substitute(kind, bindings)) for name, kind in value.params]
+        value.result_type = substitute(value.result_type, bindings)
     if isinstance(value, (list, tuple)):
         for item in value:
             substitute_annotations(item, bindings)
@@ -27,16 +31,18 @@ def substitute_annotations(value, bindings):
             substitute_annotations(getattr(value, field.name), bindings)
 
 
-class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
+class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeStatements):
     def __init__(self, nodes):
         self.checker = Checker()
         self.checker.check(nodes)
+        self.checker.trusted = True
         self.nodes = nodes
         self.functions = {name: f"fn_{i}" for i, (name, fn) in enumerate(self.checker.functions.items())
                           if not fn.type_params}
         self.pending = [(self.functions[name], fn) for name, fn in self.checker.functions.items()
                         if name in self.functions]
         self.specializations = {}
+        self.references = {}  # Objects of the functions of the program used as values.
         self.globals = {name: (f"g_{i}", f"init_{i}")
                         for i, name in enumerate(self.checker.global_scope.types)}
         self.lines = []
@@ -56,10 +62,13 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
         self.equality = EqualityHelpers(self.checker.structs, ctype, unbox, self.checker.enums)
         self.clones = CloneHelpers(ctype, box, unbox)
 
-    def specialize(self, name, arg_types):
+    def specialize(self, name, arg_types, result_type=None):
         fn = self.checker.functions[name]
         bindings = {}
-        for actual, (_, expected) in zip(arg_types, fn.params):
+        formal = [kind for _, kind in fn.params]
+        if result_type:
+            arg_types, formal = [*arg_types, result_type], [*formal, fn.result_type]
+        for actual, expected in zip(arg_types, formal):
             if not bind_type(actual, expected, fn.type_params, bindings):
                 raise ValueError(f"Tipos incompatíveis em {name}")
         for param in fn.type_params:
@@ -150,8 +159,10 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
         main = self.capture(self.emit_main)
         functions = []
         for name, fn in self.pending:
-            functions += self.capture(self.emit_extern if isinstance(fn, Extern) else self.emit_function, name, fn)
+            emit = {Extern: self.emit_extern, Reference: self.emit_reference}.get(type(fn), self.emit_function)
+            functions += self.capture(emit, name, fn)
         prototypes = [f"static {signature(name, fn)};" for name, fn in self.pending]
+        prototypes += [reference_object(name, fn) for name, fn in self.pending if isinstance(fn, Reference)]
         for kind, name in each_pending(self.printers):
             functions += self.capture(self.emit_printer, name, kind)
         prototypes += [f"static void {name}({ctype(kind)} value);" for kind, name in self.printers.items()]
@@ -232,9 +243,12 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
             for i, (_, kind) in enumerate(fn.params):
                 self.root_pointer(f"p_{i}", kind)
             self.line("mini_collect();")
-            scope = Scope(self.checker.global_scope)
+            scope, symbols = Scope(self.checker.global_scope), dict(self.globals)
+            if isinstance(fn, Closure):
+                scope.types.update(fn.captures)
+                symbols.update(self.emit_captures(fn))
             scope.types.update(fn.params)
-            symbols = {**self.globals, **{param: (f"p_{i}", None) for i, (param, _) in enumerate(fn.params)}}
+            symbols = {**symbols, **{param: (f"p_{i}", None) for i, (param, _) in enumerate(fn.params)}}
             self.checker.return_type = fn.result_type
             self.statements(fn.body, scope, symbols)
             self.checker.return_type = None
@@ -257,15 +271,6 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeStatements):
                 self.line(f"return checked_f(function({args}));")
             else:
                 self.line(f"return function({args});")
-
-
-def parameters(fn, named=False):
-    names = [f" volatile p_{i}" if named else "" for i in range(len(fn.params))]
-    return ", ".join(ctype(kind) + name for (_, kind), name in zip(fn.params, names)) or "void"
-
-
-def signature(name, fn, named=False):
-    return f"{ctype(fn.result_type) if fn.result_type else 'void'} {name}({parameters(fn, named)})"
 
 
 def emit_c(nodes):

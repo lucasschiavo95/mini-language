@@ -1,7 +1,8 @@
 """Default values of parameters and fields, which calls receive as if they had been written there."""
+from copy import deepcopy
 from dataclasses import fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Call, Enum, Function, Struct, Unary, Variable
+from mini_runtime.frontend.ast_nodes import Call, CallValue, Enum, Function, Lambda, Literal, Struct, Unary, Variable
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.matching import VARIANTS
@@ -26,7 +27,7 @@ def missing_arguments(call, params):
     return [name for name, _ in params if name not in known]
 
 
-def fill(call, target):
+def fill(call, target, copy=lambda value: value):
     """Add the missing arguments if all of them have a default and return their names."""
     params, defaults = parameters(target), dict(target.defaults)
     missing = missing_arguments(call, params)
@@ -35,8 +36,13 @@ def fill(call, target):
         return []
     if call.labels:
         call.labels.extend(missing)
-    call.args.extend(defaults[name] for name in missing)
+    call.args.extend(copy(defaults[name]) for name in missing)
     return missing
+
+
+def copy_functions(value):
+    """Copy a default that is not a literal, since each call may use a generic function with other types."""
+    return value if isinstance(value, Literal) else deepcopy(value)
 
 
 class Defaults:
@@ -85,6 +91,8 @@ class Defaults:
         if isinstance(node, Call) and not (
                 node.name in VARIANTS or node.name in self.structs or node.name.rpartition(".")[0] in self.enums):
             raise SourceError(f"valor padrão não pode chamar funções: {node.name}", node.token)
+        if isinstance(node, (CallValue, Lambda)):
+            raise SourceError("valor padrão não pode ter função anônima nem chamar um valor; use o nome de uma função", node.token)
         if isinstance(node, Unary) and node.op == "?":
             raise SourceError("valor padrão não pode usar ?", node.token)
 
@@ -101,8 +109,8 @@ def fill_defaults(nodes):
     while pending:
         node = pending.pop()
         pending.extend(children(node))
-        if isinstance(node, Call) and node.name in defaults.targets:
+        if isinstance(node, Call) and node.name in defaults.targets and not getattr(node, "calls_value", False):
             target = defaults.targets[node.name]
-            added += sum(defaults.size(target, name) for name in fill(node, target))
+            added += sum(defaults.size(target, name) for name in fill(node, target, copy_functions))
             if added > MAX_TREE_NODES:
                 raise ValueError("Os valores padrão excedem o limite de nós")

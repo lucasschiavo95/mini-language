@@ -51,6 +51,29 @@ class Call:
 
 
 @dataclass
+class CallValue:
+    """A call of the function that an expression gives, as in handlers[0](1)."""
+    callee: object
+    args: list
+
+
+@dataclass
+class FunctionName:
+    """A function of the program used as a value."""
+    name: str
+
+
+@dataclass
+class Lambda:
+    """An anonymous function. After => it has a single return statement."""
+    params: list
+    result_type: str | None
+    body: list
+    captures: list = field(default_factory=list)  # Local variables around it whose values it keeps.
+    arrow: bool = False
+
+
+@dataclass
 class ListLiteral:
     items: list
 

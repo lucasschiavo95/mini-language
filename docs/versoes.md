@@ -10,12 +10,12 @@ O Mini usa versões `MAJOR.MINOR.PATCH`. A versão do pacote
   nas notas da versão.
 
 O formato de bytecode tem versão independente. O runtime atual lê versões
-1 a 9 e grava a versão 9. A leitura de um arquivo antigo não garante
+1 a 10 e grava a versão 10. A leitura de um arquivo antigo não garante
 compatibilidade com regras numéricas ou de segurança posteriores.
 Novas instruções exigem incremento da versão do formato.
 
 Os testes de compatibilidade incluem arquivos gerados pelas versões 1.2.0, 2.7.1,
-2.9.0, 2.10.0, 2.11.0 e 2.14.0 e exemplos sintéticos do subconjunto comum.
+2.9.0, 2.10.0, 2.11.0, 2.14.0 e 2.15.0 e exemplos sintéticos do subconjunto comum.
 Antes de cada release, acrescente casos reais de versões anteriores quando
 houver mudanças no formato ou na semântica.
 

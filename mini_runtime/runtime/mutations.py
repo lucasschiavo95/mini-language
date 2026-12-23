@@ -3,7 +3,7 @@ from functools import lru_cache
 from itertools import islice, repeat
 
 from mini_runtime.runtime.environment import check_type
-from mini_runtime.semantics.typesystem import Record, Variant, matches, split_type
+from mini_runtime.semantics.typesystem import FunctionValue, Record, Variant, matches, split_type
 
 SCALARS = frozenset((int, float, bool, str))
 SCALAR_NAMES = frozenset(("int", "float", "bool", "string"))
@@ -42,6 +42,8 @@ def nested_values(value, annotation):
         if inner in SCALAR_NAMES or only_scalars(elements):
             return ()
         return zip(elements, repeat(inner))
+    if isinstance(value, FunctionValue):
+        return zip(value.captures, repeat(None))
     if isinstance(value, Record):
         types = value.field_types or {}
         return [(element, types.get(name)) for name, element in value.values.items()]
@@ -134,6 +136,8 @@ def validate_acyclic(target, item):
             children = value.values.values()
         elif kind is Variant:
             children = (value.value,)
+        elif kind is FunctionValue:
+            children = value.captures
         else:
             return
         ident = id(value)

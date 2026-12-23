@@ -186,7 +186,7 @@ try {
         programs = []
         for index in range(24):
             source = generated_program(rng, index)
-            source = re.sub(r"\b(xs|d|calc|divide|identity|x|y)\b", lambda match: f"{match[0]}_{index}", source)
+            source = re.sub(r"\b(xs|d|f|add|calc|divide|identity|x|y)\b", lambda match: f"{match[0]}_{index}", source)
             programs.append(source)
         self.compare("; ".join(programs))
 

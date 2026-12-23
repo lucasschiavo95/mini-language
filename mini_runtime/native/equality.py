@@ -19,6 +19,8 @@ class EqualityHelpers:
             return f"(strcmp({left}, {right}) == 0)"
         if kind in ("int", "float", "bool"):
             return f"({left} == {right})"
+        if base == "fn":
+            raise ValueError("funções não podem ser comparadas")
         if kind == "?":
             raise ValueError("Comparação nativa exige tipos completos")
         name = self.names.setdefault(kind, f"mini_equal_{len(self.names)}")

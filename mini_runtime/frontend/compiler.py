@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 
 from mini_runtime.frontend.ast_nodes import Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, Struct, Variable
+from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.defaults import fill_defaults
 from mini_runtime.frontend.enums import check_untyped_cases, collect, constant_variant
@@ -149,10 +150,30 @@ class Compiler(NodeVisitor):
     def expression_Call(self, node):
         for arg in node.args:
             self.expression(arg)
-        if node.labels:
+        if hasattr(node, "variable") and not node.labels:
+            self.emit("CALL_VARIABLE", node.variable, node.name, len(node.args))
+        elif node.labels:
             self.emit("CALL_NAMED", node.name, len(node.args), node.labels)
         else:
             self.emit("CALL", node.name, len(node.args))
+
+    def expression_CallValue(self, node):
+        self.expression(node.callee)
+        for arg in node.args:
+            self.expression(arg)
+        self.emit("CALL_VALUE", len(node.args))
+
+    def expression_FunctionName(self, node):
+        self.emit("FUNCTION", node.name)
+
+    def expression_Lambda(self, node):
+        """Emit a function whose first parameters receive the values that it keeps."""
+        for name in node.captures:
+            self.emit("LOAD", name)
+        child = Compiler(in_function=True, enums=self.enums)
+        child.statements(node.body)
+        params = [*((name, None) for name in node.captures), *node.params]
+        self.emit("LAMBDA", FunctionCode(params, node.result_type or None, child.code), len(node.captures))
 
     def statements(self, nodes):
         for node in nodes:
@@ -295,6 +316,7 @@ class Compiler(NodeVisitor):
     def program(self, nodes):
         names = set(RESERVED_BUILTINS)
         self.enums = collect(nodes)
+        resolve(nodes)
         fill_defaults(nodes)
         for node in nodes:
             if isinstance(node, Enum):

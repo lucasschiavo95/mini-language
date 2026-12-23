@@ -85,6 +85,21 @@ CASES = {
                           'print(values({"a": [1], "b": []})); print(round(2.5)); print(floor(-2.1)); print(ceil(-0.5)); print(round(2.675, 2)); '
                           'print(as_float(-3)); try { print(ceil(1.0e300)) } catch e { print("grande") }; '
                           "struct N { all: list[N] }; let n = N([]); try { insert(n.all, 0, n) } catch e { print(\"ciclo\") }",
+    "function_values": 'fn d(x: int) -> int { return x * 2 }; fn id[T](x: T) -> T { return x }; fn add(n: int) -> fn(int) -> int { '
+                       'return fn(x) => x + n }; let g = d; print(g(3)); print(g); print(add(2)(3)); print(map([1, 2], id)); '
+                       'fn both[A, B, C](f: fn(A) -> B, g: fn(B) -> C) -> fn(A) -> C { return fn(x: A) => g(f(x)) }; '
+                       'print(both(d, fn(x) => $"<{x}>")(4)); struct S { name: string; f: fn(int) -> int }; let s = S("a", add(1)); '
+                       'print(s.f(1)); print(s); enum Act { U(f: fn(int) -> int); N }; match Act.U(d) { U(f) { print(f(5)) } N { } }; '
+                       'let t: dict[string, fn(int, int) -> int] = {"+": fn(a, b) => a + b, "max": max}; for k, f in t { print(f(3, 4)) }; '
+                       'let all: list[fn() -> int] = []; for i in range(3) { append(all, fn() => i * i) }; print(map(all, fn(f) => f())); '
+                       'let n = 0; let c = fn(x: int) { n += x }; c(2); c(3); print(n); let o: Option[fn(int) -> int] = Some(d); print(unwrap(o)(1))',
+    "functional": 'let xs = [5, 3, 8, 1]; print(filter(xs, fn(x) => x > 2)); print(sort_by(xs, fn(x) => -x)); '
+                  'print(sort_by(["bb", "a", "ab"], fn(s) => len(s))); print(sort_by(["b", "é", "a"], fn(s) => s)); '
+                  'print(sort_by([1, 2, 3], fn(x) => 1.0 / as_float(x))); print(reduce(xs, "", fn(s, x) => $"{s}{x}")); '
+                  'let e: list[int] = []; print(map(e, fn(x) => x)); print(reduce(e, 7, fn(a, x) => x)); '
+                  'print(map(xs, fn(x) { append(xs, x); return len(xs) })); print(len(xs)); '
+                  'fn f(x: int) -> int { if x > 3 { fail($"n{x}") }; return x }; try { print(map(xs, f)) } catch e { print(e) }; '
+                  'print(len(reduce(range(300), "", fn(s, x) => s + join_text(map(range(20), fn(y) => $"{x * y}"), ","))))',
     "runtime_names": "struct alloc { x: int }; struct bucket { x: int }; enum collect { value }; print(alloc(1)); "
                      "print(bucket(2)); print(collect.value)",
     "range_step": "for i in range(10, -5, -4) { print(i) }; print(range(0, 10, 3)); print(range(1, 0, 2)); "

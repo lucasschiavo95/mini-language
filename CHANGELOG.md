@@ -1,5 +1,17 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- Funções são valores: podem ficar em variáveis, coleções e campos, ser recebidas e retornadas.
+  O tipo é escrito como `fn(int) -> int`.
+- Funções anônimas, como `fn(n) => n + 1` e `fn(n: int) -> int { ... }`, que guardam o valor das
+  variáveis em volta delas.
+- Novas funções `map`, `filter`, `sort_by` e `reduce`. Programas que já declaram funções com esses
+  nomes continuam usando as deles.
+- `spawn` e `parallel_map` aceitam o nome da função sem aspas, inclusive de um módulo.
+- O backend C e o editor aceitam funções como valores.
+- O bytecode passa para a versão 10 e lê as anteriores.
+
 ## 2.15.0
 
 - `for` com dois nomes, como em `for chave, valor in dicionario` e `for posicao, item in lista`.

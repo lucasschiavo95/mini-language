@@ -4,7 +4,23 @@ from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import append, insert
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.environment import Environment, check_type
-from mini_runtime.semantics.typesystem import BUILTINS, Record, bind_type, complete_bindings, substitute, value_type
+from mini_runtime.semantics.typesystem import (
+    BUILTINS, FUNCTIONAL, FunctionValue, Record, bind_type, complete_bindings, generic, substitute, value_type,
+)
+
+
+SORT_KEYS = (int, float, str)
+
+
+def function_type(params, result, bindings):
+    """Return the type of a function at run time, where a missing annotation accepts any value."""
+    return generic("fn", *(substitute(kind, bindings) or "?" for _, kind in params), substitute(result, bindings) or "?")
+
+
+def closure(code, captures, bindings):
+    """Create an anonymous function that keeps the values of variables around it."""
+    kind = function_type(code.params[len(captures):], code.result_type, bindings)
+    return FunctionValue(None, code, kind, tuple(captures), bindings)
 
 
 class CallDispatcher:
@@ -24,7 +40,7 @@ class CallDispatcher:
             values = [values[i] for i in argument_order(self.parameters(name), labels)]
         # The compiler rejects functions with the name of a built-in or structure.
         if name in self.functions:
-            return self.call_function(name, values, depth)
+            return self.run_function(self.functions[name], name, values, depth)
         if name == "append":
             if len(values) != 2 or type(values[0]) is not list:
                 raise ValueError("append exige lista e elemento")
@@ -45,6 +61,8 @@ class CallDispatcher:
                 raise ValueError("insert exige lista, posição e elemento")
             insert(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
             return True
+        if name in FUNCTIONAL:
+            return self.call_functional(name, values, depth)
         if name in BUILTINS:
             result = builtin_call(name, values, self.context)
             self.budget.check_value(result)
@@ -76,12 +94,58 @@ class CallDispatcher:
             check_type(field, value, annotation)
         return Record(type_name, {field: value for (field, _), value in zip(fields, values)}, dict(fields), variant)
 
-    def call_function(self, name, values, depth):
-        function = self.functions[name]
-        if len(values) != len(function.params):
-            raise ValueError(f"'{name}' espera {len(function.params)} argumentos, recebeu {len(values)}")
-        bindings = {}
+    def function_value(self, name):
+        function = self.functions.get(name)
+        if function is None:
+            raise ValueError(f"Função não definida: {name}")
+        unknown = dict.fromkeys(function.type_params, "?")
+        return FunctionValue(name, function, function_type(function.params, function.result_type, unknown))
+
+    def call_variable(self, env, variable, name, values, depth, token):
+        """Call the function in a variable, which does not hide a declared function if it holds anything else."""
+        owner = env.owner(variable)
+        value = owner.values[variable] if owner else None
+        if isinstance(value, FunctionValue):
+            return self.run_function(value.code, value, values, depth, value.captures, value.bindings)
+        if owner is None or name in self.functions or name in BUILTINS or name in self.externals or name in self.structures:
+            return self.invoke(name, values, None, depth, token)
+        raise ValueError(f"{variable} não é uma função, é {value_type(value)}")
+
+    def call_value(self, value, values, depth):
+        if not isinstance(value, FunctionValue):
+            raise ValueError(f"A chamada exige uma função, recebeu {value_type(value)}")
+        return self.run_function(value.code, value, values, depth, value.captures, value.bindings)
+
+    def call_functional(self, name, values, depth):
+        """Run a built-in that calls a function for each element of a list."""
+        if len(values) != FUNCTIONAL[name] or type(values[0]) is not list or not isinstance(values[-1], FunctionValue):
+            raise ValueError(f"{name} exige {'lista, valor inicial e função' if name == 'reduce' else 'lista e função'}")
+        items, function = list(values[0]), values[-1]
+        if name == "reduce":
+            result = values[1]
+            for item in items:
+                result = self.call_value(function, [result, item], depth)
+            return result
+        results = [self.call_value(function, [item], depth) for item in items]
+        if name == "map":
+            return results
+        kinds = set(map(type, results))
+        if name == "filter":
+            if not kinds <= {bool}:
+                raise ValueError("filter exige função que retorne bool")
+            return [item for item, kept in zip(items, results) if kept]
+        if len(kinds) > 1 or not kinds.issubset(SORT_KEYS):
+            raise ValueError("sort_by exige função que retorne int, float ou string")
+        return [items[i] for i in sorted(range(len(items)), key=results.__getitem__)]
+
+    def run_function(self, function, name, values, depth, captures=(), outer=None):
+        """Run a function with the values that it keeps and the types that the function around it already knows."""
+        expected = len(function.params) - len(captures)
+        if len(values) != expected:
+            raise ValueError(f"'{name}' espera {expected} argumentos, recebeu {len(values)}")
+        values, bindings = [*captures, *values], dict(outer or ())
         for (_, annotation), value in zip(function.params, values):
+            annotation = substitute(annotation, outer)
             if annotation and not bind_type(value_type(value), annotation, function.type_params, bindings):
                 raise ValueError(f"Argumento exige {substitute(annotation, bindings)}, recebeu {value_type(value)}")
         complete_bindings(function.type_params, bindings)

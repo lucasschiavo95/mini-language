@@ -1,0 +1,41 @@
+# Funções guardadas em variáveis, recebidas por parâmetros e criadas no lugar em que são usadas.
+struct Produto {
+    nome: string
+    preco: float
+    estoque: int
+}
+
+fn dobro(valor: int) -> int { return valor * 2 }
+
+fn repetir(vezes: int, acao: fn(int)) {
+    for i in range(vezes) { acao(i) }
+}
+
+fn somar_com(parcela: int) -> fn(int) -> int {
+    return fn(valor) => valor + parcela
+}
+
+fn compor[A, B, C](primeira: fn(A) -> B, segunda: fn(B) -> C) -> fn(A) -> C {
+    return fn(valor: A) => segunda(primeira(valor))
+}
+
+let operacao = dobro
+print(operacao(21))
+print(map([1, 2, 3], dobro))
+print(filter([1, 2, 3, 4], fn(n) => n % 2 == 0))
+print(reduce([1, 2, 3, 4], 0, fn(soma, n) => soma + n))
+
+let produtos = [Produto("chá", 8.5, 3), Produto("café", 12.0, 0), Produto("açúcar", 5.25, 10)]
+for produto in sort_by(produtos, fn(p) => p.preco) {
+    print($"{produto.nome}: {produto.preco}")
+}
+print(map(filter(produtos, fn(p) => p.estoque > 0), fn(p) => p.nome))
+
+let calcular = compor(somar_com(10), dobro)
+print(calcular(1))
+repetir(2, fn(i) => print($"volta {i + 1}"))
+
+let operacoes: dict[string, fn(int, int) -> int] = {"soma": fn(a, b) => a + b, "maior": max}
+for nome, funcao in operacoes {
+    print($"{nome}: {funcao(3, 4)}")
+}

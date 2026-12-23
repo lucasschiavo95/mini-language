@@ -6,7 +6,7 @@ from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.limits import Budget, Limits
 from mini_runtime.runtime.operations import OPERATOR_OPS, execute_operator
 from mini_runtime.runtime.runtime_tasks import TaskRuntime
-from mini_runtime.runtime.vm_calls import CallDispatcher
+from mini_runtime.runtime.vm_calls import CallDispatcher, closure
 from mini_runtime.semantics.typesystem import Variant, substitute
 
 
@@ -120,6 +120,12 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                     values = take(stack, instruction[2])
                     labels = instruction[3] if op == "CALL_NAMED" else None
                     stack.append(calls.invoke(instruction[1], values, labels, depth, code.locations[index]))
+                elif op == "CALL_VARIABLE":
+                    values = take(stack, instruction[3])
+                    stack.append(calls.call_variable(env, *instruction[1:3], values, depth, code.locations[index]))
+                elif op == "CALL_VALUE":
+                    values = take(stack, instruction[1])
+                    stack.append(calls.call_value(stack.pop(), values, depth))
                 elif op == "RETURN":
                     return "return", stack.pop()
                 elif op == "RETURN_NOTHING":
@@ -134,6 +140,11 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                         stack.append(next(iterators[-1]))
                     except StopIteration:
                         pc = instruction[1]
+                elif op == "FUNCTION":
+                    stack.append(calls.function_value(instruction[1]))
+                elif op == "LAMBDA":
+                    captures = take(stack, instruction[2])
+                    stack.append(closure(instruction[1], captures, type_bindings))
                 elif op == "POP":
                     stack.pop()
                 elif op == "PRINT":
@@ -188,8 +199,10 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                 else:
                     raise ValueError(f"Instrução desconhecida: {op}")
             except MiniRuntimeError as error:
-                if op in ("CALL", "CALL_NAMED"):
+                if op in ("CALL", "CALL_NAMED", "CALL_VARIABLE"):
                     error.add_frame(instruction[1], code.locations[index])
+                elif op == "CALL_VALUE":
+                    error.add_frame("fn", code.locations[index])
                 raise
             except (ValueError, ArithmeticError, IndexError, RecursionError) as error:
                 raise located(error, code.locations[index]) from None

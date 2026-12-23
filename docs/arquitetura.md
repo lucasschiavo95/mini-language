@@ -28,7 +28,7 @@ O checker verifica tipos antes de o compiler gerar bytecode. A VM executa esse b
 
 O backend C coordena a geração em `native/generator.py`, que oferece `emit_c`
 e `build`. Expressões, comandos e conversões de tipos ficam em
-`expressions.py`, `statements.py` e `types.py`. O compilador C é chamado em
+`expressions.py`, `functions.py`, `statements.py` e `types.py`. O compilador C é chamado em
 `build.py`.
 
 As funções embutidas aceitas em C ficam na tabela de `native/builtins.py`.
@@ -44,6 +44,8 @@ escolhido por `NodeVisitor`. Para acrescentar um nó, crie o método em cada eta
 `lowering.py` traduz `match`, `+=` e `$"..."` para nós mais simples, e a VM e o
 backend C usam a mesma tradução. As regras dos casos de `match` ficam em `matching.py`,
 e as que dependem da declaração de um enum, em `enums.py`.
+`closures.py` decide se um nome é variável ou função e encontra as variáveis que cada função anônima guarda.
+O linker e o compilador a chamam antes de qualquer outra etapa.
 `defaults.py` completa as chamadas e os valores de estruturas com os valores padrão antes da verificação e da compilação.
 
 Os tipos e a compatibilidade entre eles ficam em `semantics/type_algebra.py`.
@@ -58,7 +60,7 @@ Escopos ficam em `environment.py`, a validação de mutações em `mutations.py`
 e os erros com posição e pilha de chamadas em `errors.py`.
 
 O verificador em `semantics/checker.py` coordena os módulos
-`checker_expressions.py`, `checker_statements.py` e
+`checker_expressions.py`, `checker_functions.py`, `checker_statements.py` e
 `checker_declarations.py`. Escopos estáticos e sugestões ficam em
 `checker_scope.py`. A VM delega chamadas a `runtime/vm_calls.py`.
 

@@ -22,7 +22,7 @@ def run(source, optimize, directory="."):
 
 def generated_program(rng, index):
     a, b, c = (rng.randrange(-20, 21) for _ in range(3))
-    choice = index % 5
+    choice = index % 6
     if choice == 0:
         return (f"let xs: list[int] = [{a}, {b}]; append(xs, {c}); "
                 f"xs[0] = xs[1] + xs[2]; print(xs); print(len(xs))")
@@ -32,6 +32,10 @@ def generated_program(rng, index):
     if choice == 2:
         return (f"fn calc(x: int, y: int) -> int {{ return x * y + {c} }}; "
                 f"print(calc({a}, {b})); print(calc({b}, {a}))")
+    if choice == 5:
+        return (f"fn add(n: int) -> fn(int) -> int {{ return fn(x) => x + n * {a} }}; let f = add({b}); "
+                f"print(map([{a}, {b}, {c}], f)); print(sort_by([{a}, {b}, {c}], fn(x) => x * {c})); "
+                f"print(reduce(filter([{a}, {b}, {c}], fn(x) => x > {b}), {c}, fn(s, x) => s - x * (2 + 3)))")
     if choice == 4:
         return (f"fn identity[T](x: T) -> T {{ return x }}; "
                 f'print(identity({a})); print(identity("texto")); print(identity([{b}, {c}]))')

@@ -1,0 +1,11 @@
+fn map(nomes: list[string], prefixo: string) -> list[string] {
+    let resultado: list[string] = []
+    for posicao, nome in nomes { append(resultado, $"{prefixo}{posicao}{nome}") }
+    return resultado
+}
+fn reduce(valores: list[int]) -> int { return valores[-1] // 2 }
+let soma = 3
+fn soma(a: int, b: int) -> int { return a + b }
+print(map(["a", "b", "c"], "n")[1:])
+print(reduce([4, 9]))
+print(soma(soma, 1))

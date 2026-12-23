@@ -20,3 +20,8 @@ da versão 2.11.0 publicada. O formato gerado é a versão 7.
 `mini-2.14.0.mbc` foi gerado de `mini-2.14.0.mini` pelo comando `mini build`
 da versão 2.14.0 publicada. O formato gerado é a versão 8. O programa declara as
 funções `find` e `values`, nomes que viraram funções da linguagem na versão seguinte.
+
+`mini-2.15.0.mbc` foi gerado de `mini-2.15.0.mini` pelo comando `mini build`
+da versão 2.15.0 publicada. O formato gerado é a versão 9. O programa declara as
+funções `map` e `reduce`, nomes que viraram funções da linguagem na versão seguinte, e
+tem uma variável com o nome de uma função.

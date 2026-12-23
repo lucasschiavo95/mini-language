@@ -1,9 +1,11 @@
 """Lexical symbol resolution for editor features."""
 from dataclasses import dataclass, fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Call, Enum, Extern, Function, Literal, Member, Struct, Variable
+from mini_runtime.frontend.ast_nodes import Call, CallValue, Enum, Extern, Function, Literal, Member, Struct, Variable
+from mini_runtime.frontend.closures import member_of
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.lexer import tokenize
+from mini_runtime.semantics.type_algebra import split_type
 
 
 def key(token):
@@ -131,6 +133,8 @@ class Symbols:
             if i >= len(self.tokens) or self.tokens[i].kind != "NAME":
                 return i
             token = self.tokens[i]
+            if token.value == "fn" and self.tokens[i + 1].value == "(":
+                return visit_function(i + 2)
             symbol = self.root.lookup(token.value)
             if symbol and symbol.kind in ("struct", "enum"):
                 self.refer(symbol, token)
@@ -143,6 +147,16 @@ class Symbols:
                 while i < len(self.tokens) and self.tokens[i].value == ",":
                     i = visit_type(i + 1)
             return i + 1 if i < len(self.tokens) and self.tokens[i].value == "]" else i
+
+        def visit_function(i):
+            """Visit the types of the parameters and of the result of a function type."""
+            i = visit_type(i)
+            while self.tokens[i].value == ",":
+                i = visit_type(i + 1)
+            i += self.tokens[i].value == ")"
+            following = [token.value for token in self.tokens[i:i + 2]]
+            return visit_type(i + 2) if following == ["-", ">"] else i
+
         for i, token in enumerate(self.tokens[:-1]):
             if token.value == ":" or (token.value == ">" and i and self.tokens[i - 1].value == "-"):
                 visit_type(i + 1)
@@ -150,15 +164,26 @@ class Symbols:
     def type_of(self, node, scope):
         if isinstance(node, Variable):
             symbol = scope.lookup(node.name)
-            return symbol.type_name if symbol else None
+            return symbol.type_name if symbol and symbol.kind != "function" else None
+        if isinstance(node, CallValue):
+            return self.result_of(self.type_of(node.callee, scope))
         if isinstance(node, Call):
-            symbol = self.root.lookup(node.name.partition(".")[0])
+            head, *names = node.name.split(".")
+            symbol = scope.lookup(head)
+            if symbol and symbol.kind in ("variable", "parameter"):
+                return self.result_of(self.type_of(member_of(node), scope) if names else symbol.type_name)
+            symbol = self.root.lookup(head)
             return node.name if symbol and symbol.kind == "struct" else symbol.type_name if symbol else None
         if isinstance(node, Member):
             owner = self.root.lookup(self.type_of(node.value, scope))
             field = self.members.get(owner, {}).get(node.name)
             return field.type_name if field else None
         return None
+
+    def result_of(self, kind):
+        """Return the type of the result of a function type."""
+        base, args = split_type(kind or "")
+        return args[-1] if base == "fn" else None
 
     def after(self, token):
         return self.tokens[self.indices[key(token)] + 1]
@@ -197,26 +222,24 @@ class Symbols:
         scope = Scope(parent, body.start, body.end)
         callee = parent.lookup(node.name)
         params = self.parameters.setdefault(callee, {})
-        i = self.find(self.indices[key(node.token)] + 2, "(") + 1
-        depth, expect_name = 0, True
-        while self.tokens[i].kind != "EOF":
-            token = self.tokens[i]
-            if depth == 0 and token.value == ")":
-                break
-            if depth == 0 and expect_name:
-                params[token.value] = self.define(token, "parameter", scope)
-                params[token.value].type_name = dict(node.params).get(token.value)
-                expect_name = False
-            elif token.value in ("(", "[", "{"):
-                depth += 1
-            elif token.value in (")", "]", "}"):
-                depth -= 1
-            elif token.value == "," and depth == 0:
-                expect_name = True
-            i += 1
+        params.update(self.parameter_symbols(node, scope))
         self.visit(node.defaults, self.root)
         for child in body:
             self.visit(child, scope)
+
+    def parameter_symbols(self, node, scope):
+        """Define the parameters of a function in the scope of its body."""
+        found = {}
+        for token, (name, kind) in zip(node.param_tokens, node.params):
+            found[name] = self.define(token, "parameter", scope)
+            found[name].type_name = kind
+        return found
+
+    def visit_Lambda(self, node, scope):
+        inner = Scope(scope, node.token, node.body.end)
+        self.parameter_symbols(node, inner)
+        for child in node.body:
+            self.visit(child, inner)
 
     def visit(self, node, scope):
         getattr(self, f"visit_{type(node).__name__}", self.children)(node, scope)
@@ -249,6 +272,8 @@ class Symbols:
             if symbol:
                 self.refer(symbol, self.tokens[self.indices[key(node.token)] + 2])
                 self.named_calls.append((symbol, node))
+        elif variant and enum and enum.kind in ("variable", "parameter"):
+            self.visit(member_of(node), scope)
         elif variant:
             module, name, *rest = node.name.split(".")
             self.qualified.append(((module, name), self.tokens[self.indices[key(node.token)] + 2], None if rest else node))
