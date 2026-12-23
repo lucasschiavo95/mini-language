@@ -1,4 +1,5 @@
 """Shared bytecode operators."""
+import math
 import operator
 from mini_runtime.runtime.numeric import arithmetic, check_number
 from mini_runtime.runtime.environment import boolean
@@ -18,7 +19,32 @@ OPERATIONS = {
 ARITHMETIC = {"ADD", "SUB", "MUL", "DIV", "MOD", "IDIV"}
 TEXT = {"ADD", "LT", "LE", "GT", "GE"}
 NUMERIC = (int, float)
+DIRECT = {"ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "MOD": operator.mod}
+COMPARISONS = {op: BINARY[op] for op in ("EQ", "NE", "LT", "LE", "GT", "GE")}
 OPERATOR_OPS = {*BINARY, "NEG", "NOT", "CHECK_BOOL"}
+
+
+def direct(op, stack, safe_int, max_text):
+    """Return the result of a common operation, or None to take the general path, which reports the errors.
+
+    The values on the stack were already checked, so only the size of a new number or text matters.
+    """
+    if len(stack) < 2:
+        return None
+    left, right = stack[-2], stack[-1]
+    kind = type(left)
+    if kind is not type(right):
+        return None
+    if kind is int or kind is float:
+        if op in COMPARISONS:
+            return COMPARISONS[op](left, right)
+        if op in DIRECT and (right or op != "MOD"):
+            result = DIRECT[op](left, right)
+            if -safe_int <= result <= safe_int if kind is int else math.isfinite(result):
+                return result
+    elif kind is str and op == "ADD" and len(left) + len(right) <= max_text:
+        return left + right
+    return None
 
 
 def contains(container, item):

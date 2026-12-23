@@ -4,8 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, Enum, Extern, Function, FunctionName, Import, Lambda, Literal, Member, SetField, Struct, Unpack, Update,
-    Variable, dotted,
+    Assign, Enum, Extern, Function, FunctionName, Import, Literal, Member, Struct, Unpack, Variable, dotted,
 )
 from mini_runtime.frontend.closures import member_call, resolve
 from mini_runtime.frontend.compiler import parse_source
@@ -126,46 +125,62 @@ class Linker:
             return tuple(self.rewrite(item, names) for item in value)
         if not is_dataclass(value):
             return value
-        if isinstance(value, Variable):
-            self.rewrite_variable(value, names)
-        elif isinstance(value, Member):
-            if belongs_to_module(value, names):
-                return self.module_member(value, names)
-            if isinstance(value.value, Variable) and not names_variable(value):
-                self.missing.append((dotted(value), value.token, False))
-        elif isinstance(value, (SetField, Update)) and belongs_to_module(value.target, names):
-            name = dotted(value.target)
-            raise SourceError(f"{name} pertence ao módulo {name.partition('.')[0]} e não pode ser alterado", value.target.token)
-        elif isinstance(value, FunctionName):
-            value.name = names.functions.get(value.name, value.name)
-        elif isinstance(value, Call):
-            field_call = self.rewrite_call(value, names)
-            if field_call:
-                return self.rewrite(field_call, names)
-        elif isinstance(value, Assign):
-            if getattr(value, "top_level", False):
-                value.name = names.constants.get(value.name, value.name)
-            # Without let, the name could be a variable of the program that imports the module.
-            value.undeclared = bool(names.prefix) and not value.declared and not value.bound
-            value.type_name = self.type_name(value.type_name, names, value.token)
-        elif isinstance(value, Unpack):
-            value.type_name = self.type_name(value.type_name, names, value.token)
-        elif isinstance(value, (Function, Lambda)):
-            if isinstance(value, Function) and any(name in names.types for name in value.type_params):
-                raise SourceError("parâmetro de tipo duplicado ou reservado", value.token)
-            if isinstance(value, Function):
-                self.type_params = value.type_params
-            value.params = self.typed(value.params, names, value.token)
-            value.result_type = self.type_name(value.result_type, names, value.token)
-        elif isinstance(value, Struct):
-            value.fields = self.typed(value.fields, names, value.token)
-        elif isinstance(value, Enum):
-            value.variants = [(name, self.typed(parts, names, value.token)) for name, parts in value.variants]
+        replacement = getattr(self, f"rewrite_{type(value).__name__}", self.unchanged)(value, names)
+        if replacement is not None:
+            return replacement
         for item in fields(value):
             setattr(value, item.name, self.rewrite(getattr(value, item.name), names))
         return value
 
-    def rewrite_variable(self, node, names):
+    # Each method below changes the names that a node has, or returns another one to take its place.
+
+    def unchanged(self, node, names):
+        """The names of this node are all in the nodes inside it."""
+
+    def rewrite_Member(self, node, names):
+        if belongs_to_module(node, names):
+            return self.module_member(node, names)
+        if isinstance(node.value, Variable) and not names_variable(node):
+            self.missing.append((dotted(node), node.token, False))
+        return None
+
+    def rewrite_SetField(self, node, names):
+        if belongs_to_module(node.target, names):
+            name = dotted(node.target)
+            raise SourceError(f"{name} pertence ao módulo {name.partition('.')[0]} e não pode ser alterado", node.target.token)
+
+    rewrite_Update = rewrite_SetField
+
+    def rewrite_FunctionName(self, node, names):
+        node.name = names.functions.get(node.name, node.name)
+
+    def rewrite_Assign(self, node, names):
+        if getattr(node, "top_level", False):
+            node.name = names.constants.get(node.name, node.name)
+        # Without let, the name could be a variable of the program that imports the module.
+        node.undeclared = bool(names.prefix) and not node.declared and not node.bound
+        node.type_name = self.type_name(node.type_name, names, node.token)
+
+    def rewrite_Unpack(self, node, names):
+        node.type_name = self.type_name(node.type_name, names, node.token)
+
+    def rewrite_Function(self, node, names):
+        if any(name in names.types for name in node.type_params):
+            raise SourceError("parâmetro de tipo duplicado ou reservado", node.token)
+        self.type_params = node.type_params
+        self.rewrite_Lambda(node, names)
+
+    def rewrite_Lambda(self, node, names):
+        node.params = self.typed(node.params, names, node.token)
+        node.result_type = self.type_name(node.result_type, names, node.token)
+
+    def rewrite_Struct(self, node, names):
+        node.fields = self.typed(node.fields, names, node.token)
+
+    def rewrite_Enum(self, node, names):
+        node.variants = [(name, self.typed(parts, names, node.token)) for name, parts in node.variants]
+
+    def rewrite_Variable(self, node, names):
         name = node.name
         if getattr(node, "bound", False):
             if node.top_level:
@@ -186,8 +201,8 @@ class Linker:
         result.bound = name in names.constants
         return result
 
-    def rewrite_call(self, node, names):
-        """Rewrite the name of a call. A field of a constant gives another call to rewrite in its place."""
+    def rewrite_Call(self, node, names):
+        """A field of a constant gives another call to rewrite in the place of this one."""
         if node.name in TASK_STARTERS and node.args and not getattr(node, "calls_value", False):
             # These built-ins receive the function name as a literal string.
             target = node.args[0]
@@ -202,7 +217,7 @@ class Linker:
             node.name = node.variable = names.constants[node.name]
             node.calls_value = True
         elif ".".join(node.name.split(".")[:2]) in names.constants:
-            return field_call(node)
+            return self.rewrite(field_call(node), names)
         internal = names.functions.get(node.name) or names.constructor(node.name)
         if internal:
             node.name = internal

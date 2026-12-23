@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 from threading import BoundedSemaphore, Lock
 from time import monotonic
-from mini_runtime.runtime.numeric import check_number
+from mini_runtime.runtime.numeric import INT_MAX, check_number
 from mini_runtime.runtime.policy.capabilities import Policy
 
 
@@ -41,6 +41,8 @@ class Budget:
         self.lock = Lock()
         self.steps = 0
         self.max_steps = self.limits.max_steps
+        # Integers up to this size are within every limit.
+        self.safe_int = min(INT_MAX, (1 << self.limits.max_int_bits) - 1)
         self.local = local
         self.tasks = set()
         self.closed = False
@@ -84,6 +86,13 @@ class Budget:
                 raise ValueError("Limite de tamanho de string atingido")
         elif (kind is list or kind is dict) and len(value) > self.limits.max_collection_items:
             raise ValueError("Limite de tamanho de coleção atingido")
+
+    def accepts(self, value):
+        try:
+            self.check_value(value)
+        except ValueError:
+            return False
+        return True
 
     def before_operator(self, op, stack):
         if op == "ADD":

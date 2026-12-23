@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- A VM executa laços, contas, chamadas e mudanças em listas mais rápido, com os mesmos resultados, limites e
+  erros.
+- O erro de uma lista com elementos de tipos diferentes mostra esses tipos, e não só o do primeiro.
+- O editor conhece o tipo de uma lista escrita no código, inclusive em `let [a, b] = [...]`.
+
 ## 2.20.0
 
 - `+` junta duas listas em uma nova, e `+=` faz o mesmo com a variável à esquerda.

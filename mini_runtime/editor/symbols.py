@@ -2,11 +2,11 @@
 from dataclasses import dataclass, fields, is_dataclass
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, CallValue, Enum, Extern, Function, Import, Literal, Member, Struct, Variable,
+    Assign, Call, CallValue, Enum, Extern, Function, Import, ListLiteral, Literal, Member, Struct, Variable,
 )
 from mini_runtime.frontend.closures import member_of
 from mini_runtime.frontend.compiler import parse_source
-from mini_runtime.semantics.type_algebra import collection, split_type
+from mini_runtime.semantics.type_algebra import collection, list_type, split_type
 
 
 def key(token):
@@ -143,6 +143,9 @@ class Symbols:
         if isinstance(node, Variable):
             symbol = scope.lookup(node.name)
             return symbol.type_name if symbol and symbol.kind != "function" else None
+        if isinstance(node, ListLiteral) and node.items:
+            kind = self.type_of(node.items[0], scope)
+            return kind and list_type(kind)
         if isinstance(node, CallValue):
             return self.result_of(self.type_of(node.callee, scope))
         if isinstance(node, Call):

@@ -88,16 +88,16 @@ class DeclarationChecks:
             for name, value in getattr(node, "defaults", ()):
                 self.declaration_attempt(self.check_default, value, dict(parameters(node))[name])
         self.statements([n for n in nodes if not isinstance(n, (Function, Extern, Struct, Enum))], self.global_scope)
-        for fn in self.functions.values():
-            if isinstance(fn, Extern):
-                continue
-            self.type_vars = set(fn.type_params)
-            self.return_type = fn.result_type
-            scope = Scope(self.global_scope)
-            scope.types.update(fn.params)
-            before = len(self.errors)
-            returns = self.statements(fn.body, scope, fn.result_type or NO_VALUE)
-            if fn.result_type and not returns and len(self.errors) == before:
-                self.declaration_attempt(self.error, fn, f"a função {fn.name} precisa retornar em todos os caminhos")
-        self.type_vars = set()
-        self.return_type = None
+        for function in self.functions.values():
+            if not isinstance(function, Extern):
+                self.check_body(function)
+
+    def check_body(self, function):
+        self.type_vars, self.return_type = set(function.type_params), function.result_type
+        scope = Scope(self.global_scope)
+        scope.types.update(function.params)
+        before = len(self.errors)
+        returns = self.statements(function.body, scope, function.result_type or NO_VALUE)
+        if function.result_type and not returns and len(self.errors) == before:
+            self.declaration_attempt(self.error, function, f"a função {function.name} precisa retornar em todos os caminhos")
+        self.type_vars, self.return_type = set(), None
