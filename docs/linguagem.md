@@ -332,6 +332,31 @@ ou atribuição por índice para alterar coleções. `get` retorna uma
 de listas e dicionários com valores primitivos. `thaw` cria uma cópia
 mutável independente.
 
+`+` junta duas listas do mesmo tipo em uma nova, e `+=` faz o mesmo com a variável à esquerda. As listas
+originais não mudam. Para acrescentar um elemento à própria lista, `append` é mais rápido.
+
+```mini
+let pares = [2, 4]
+let numeros = pares + [6] + pares
+numeros += [8]
+print(numeros)
+```
+
+`let [a, b] = lista` declara uma variável para cada elemento. A lista deve ter exatamente esse tamanho, ou o
+programa para com um erro. O nome `_` ignora um elemento, e `const` e um tipo para a lista também são
+aceitos, como em `const [x, y]: list[float] = ponto`.
+
+```mini
+fn dividir(a: int, b: int) -> list[int] { return [a // b, a % b] }
+
+let [quociente, resto] = dividir(17, 5)
+print($"{quociente} e sobram {resto}")
+```
+
+Sem `let`, a forma muda o que já existe, inclusive índices e campos. O lado direito é calculado antes, então
+`[a, b] = [b, a]` troca os valores, e `[notas[0], notas[1]] = [notas[1], notas[0]]` troca dois elementos.
+Como em toda lista, os elementos têm o mesmo tipo; para tipos diferentes, use uma estrutura.
+
 | Função | Resultado |
 | --- | --- |
 | `sort(lista)` | Nova lista em ordem crescente, para `int`, `float` e `string` |

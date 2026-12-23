@@ -1,13 +1,15 @@
 """Compile the syntax tree to stack bytecode."""
 from dataclasses import dataclass, field
 
-from mini_runtime.frontend.ast_nodes import Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, Struct, Variable
+from mini_runtime.frontend.ast_nodes import (
+    Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, SetField, SetIndex, Struct, Variable,
+)
 from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.defaults import fill_defaults
 from mini_runtime.frontend.enums import check_untyped_cases, collect, constant_variant
 from mini_runtime.frontend.lexer import tokenize
-from mini_runtime.frontend.lowering import branches, joined, subject, update
+from mini_runtime.frontend.lowering import branches, joined, store, subject, update
 from mini_runtime.frontend.parser import Parser
 from mini_runtime.frontend.source import MAX_SOURCE_BYTES, validate_tree
 from mini_runtime.runtime.operations import OPERATIONS
@@ -192,6 +194,20 @@ class Compiler(NodeVisitor):
         declares = node.declared or getattr(node, "undeclared", False)
         op = "CONST" if node.constant else "DECLARE" if declares else "STORE"
         self.emit(op, node.name, node.type_name)
+
+    def statement_Unpack(self, node):
+        """Leave the elements on the stack, with the first on top, for the target of each one."""
+        self.expression(node.value)
+        self.emit("UNPACK", len(node.targets))
+        for target in node.targets:
+            if isinstance(target, (SetIndex, SetField)):
+                self.token = target.token
+                self.block(store(target))
+            else:
+                self.statements([target])
+
+    def expression_Item(self, node):
+        """The element is already on the stack."""
 
     def statement_SetIndex(self, node):
         self.expression(node.target.value)

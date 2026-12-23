@@ -29,3 +29,6 @@ tem uma variável com o nome de uma função.
 `mini-2.17.1.mbc` foi gerado de `mini-2.17.1.mini` e do módulo `listas.mini` pelo
 comando `mini build` da versão 2.17.1 publicada. O formato gerado é a versão 10. Nele, as
 funções de um módulo têm um nome interno que não pode aparecer nos erros.
+
+`mini-2.19.0.mbc` foi gerado de `mini-2.19.0.mini` pelo comando `mini build`
+da versão 2.19.0 publicada. O formato gerado é a versão 10, com os formatos de `$"..."`.

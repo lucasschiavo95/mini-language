@@ -6,6 +6,11 @@ from mini_runtime.semantics.typesystem import Record
 
 KEY_TYPES = (str, int, bool)
 LIMIT_MESSAGE = "Limite de tamanho de coleção atingido"
+NOT_A_LIST = "atribuir a [a, b] exige lista"
+
+
+def wrong_size(expected, actual):
+    return f"tamanho de lista incompatível: esperado {expected}, recebido {actual}"
 
 
 def take(stack, count):
@@ -156,6 +161,15 @@ def take_slice(args, stack, environments, max_items):
     stack.append(value[start:end])
 
 
+def unpack(args, stack, environments, max_items):
+    value = stack.pop()
+    if type(value) is not list and not (isinstance(value, Frozen) and value.kind == "list"):
+        raise ValueError(NOT_A_LIST)
+    if len(value) != args[0]:
+        raise ValueError(wrong_size(args[0], len(value)))
+    stack.extend(reversed(list(value)))
+
+
 class Pairs:
     """Iterate over the keys or positions of a value and keep the item of the current one."""
 
@@ -183,5 +197,5 @@ def current_item(iterator):
 
 COLLECTION_OPS = {
     "SET_INDEX": set_index, "FIELD": field, "SET_FIELD": set_field, "IS_VARIANT": is_variant, "VARIANT_FIELD": variant_field,
-    "DICT": build_dict, "LIST": build_list, "INDEX": index, "SLICE": take_slice,
+    "DICT": build_dict, "LIST": build_list, "INDEX": index, "SLICE": take_slice, "UNPACK": unpack,
 }

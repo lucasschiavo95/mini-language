@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## Em desenvolvimento
+
+- `+` junta duas listas em uma nova, e `+=` faz o mesmo com a variável à esquerda.
+- `let [a, b] = lista` declara uma variável para cada elemento, com `_` para ignorar um deles. Sem `let`, a
+  forma muda variáveis, índices e campos, e `[a, b] = [b, a]` troca os valores.
+- O formato do bytecode passa para a versão 11. Arquivos das versões anteriores continuam aceitos.
+
 ## 2.19.0
 
 - Os valores em `$"..."` aceitam um formato, como `{preco:.2}` para duas casas decimais, `{nome:10}` e

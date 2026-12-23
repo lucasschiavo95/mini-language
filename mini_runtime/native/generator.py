@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import fields as dataclass_fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Assign, Enum, Extern, Function, FunctionName, Lambda, NodeVisitor, Struct
+from mini_runtime.frontend.ast_nodes import Assign, Enum, Extern, Function, FunctionName, Lambda, NodeVisitor, Struct, Unpack
 from mini_runtime.semantics.checker import Checker, Scope
 from mini_runtime.semantics.typesystem import bind_type, substitute
 from mini_runtime.native.build import build  # noqa: F401 (part of this module's interface)
@@ -18,7 +18,7 @@ from mini_runtime.native.types import box, c_name, c_string, ctype, each_pending
 
 def substitute_annotations(value, bindings):
     """Replace type parameters in the declarations of a copied function body."""
-    if isinstance(value, (Assign, FunctionName)):
+    if isinstance(value, (Assign, FunctionName, Unpack)):
         value.type_name = substitute(value.type_name, bindings)
     if isinstance(value, Lambda):
         value.params = [(name, substitute(kind, bindings)) for name, kind in value.params]

@@ -12,8 +12,9 @@ from mini_runtime.semantics.typesystem import TYPE_ARITIES, generic, split_type
 
 # 5 added MOD; 6 added IN, SET_FIELD and RETURN_NOTHING; 7 added ENUM, IS_VARIANT and VARIANT_FIELD;
 # 8 added types with the name of a module, like module.Type; 9 adds IDIV, SLICE, ITER_PAIRS and ITER_VALUE;
-# 10 adds function types, FUNCTION, LAMBDA, CALL_VARIABLE and CALL_VALUE.
-VERSION = 10
+# 10 adds function types, FUNCTION, LAMBDA, CALL_VARIABLE and CALL_VALUE;
+# 11 adds UNPACK and ADD for lists.
+VERSION = 11
 MAX_BYTES = 16_000_000
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)?")
 C_TYPES = ("int", "float", "bool", "string")
@@ -83,7 +84,7 @@ OPERANDS = {
     "PUSH": ((constant,), "Constante inválida"),
     "LOAD": ((text,), "Variável inválida"),
     **{op: ((text, valid_type), "Variável inválida") for op in ("DECLARE", "CONST", "STORE")},
-    **{op: ((count,), "Tamanho inválido") for op in ("LIST", "DICT", "UNWIND")},
+    **{op: ((count,), "Tamanho inválido") for op in ("LIST", "DICT", "UNPACK", "UNWIND")},
     **{op: ((count,), "Salto inválido") for op in ("JUMP", "JUMP_IF_FALSE", "ITER_NEXT")},
     "LOOP_DISPATCH": ((count, count, count), "Destino de laço inválido"),
     "ESCAPE": ((lambda value: value in ("break", "continue"),), "Saída de laço inválida"),

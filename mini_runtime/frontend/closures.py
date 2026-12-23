@@ -2,7 +2,8 @@
 from dataclasses import dataclass, field, fields, is_dataclass
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, CallValue, Enum, Function, FunctionName, Lambda, Literal, Member, Return, Struct, Variable,
+    Assign, Call, CallValue, Enum, Function, FunctionName, Lambda, Literal, Member, Return, Struct, Unpack,
+    Variable,
 )
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.lowering import at
@@ -65,7 +66,7 @@ class Resolver:
         self.functions = {node.name for node in nodes if isinstance(node, Function)}
         self.types = {node.name for node in nodes if isinstance(node, (Struct, Enum))}
         self.globals = {}
-        for node in nodes:
+        for node in (each for top in nodes for each in (top.targets if isinstance(top, Unpack) else [top])):
             if isinstance(node, Assign):
                 binding = self.globals.setdefault(node.name, Binding(local=False))
                 binding.function = binding.function or holds_function(node)
