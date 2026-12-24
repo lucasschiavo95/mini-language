@@ -1,5 +1,15 @@
 # Alterações do Mini
 
+## 2.34.0
+
+- Tuplas: `("Ana", 30)` leva juntos de 2 a 8 valores de tipos diferentes, com o tipo `(string, int)`. Uma função pode
+  devolver mais de um valor, como em `return (quociente, resto)`, sem precisar de uma estrutura.
+- `let (a, b) = tupla`, `for (a, b) in lista` e os casos do `match` separam os valores, `(a, b) = (b, a)` troca duas
+  variáveis e `pessoa[0]` lê um valor. Uma tupla não muda depois de criada.
+- `zip(nomes, notas)` junta duas listas em uma lista de tuplas, para percorrer as duas ao mesmo tempo. Uma função do programa
+  com o nome `zip` continua valendo no lugar da nova.
+- O formato do bytecode é a versão 17. As anteriores continuam sendo lidas.
+
 ## 2.33.0
 
 - Blocos de teste: `test "soma" { assert(soma(2, 2) == 4) }` fica no mesmo arquivo da função, em um programa ou módulo.

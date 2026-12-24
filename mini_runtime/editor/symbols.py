@@ -10,7 +10,7 @@ from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.frontend.methods import owner, short_name
 from mini_runtime.semantics.builtin_catalog import COPY
-from mini_runtime.semantics.type_algebra import RESERVED_TYPES, collection, split_type
+from mini_runtime.semantics.type_algebra import RESERVED_TYPES, collection, is_tuple, split_type
 
 
 def key(token):
@@ -74,6 +74,7 @@ class Symbols(LocalTypes):
         self.type_params = {}  # Those of each generic structure and enum.
         type_names = []
         nodes = parse_source(source, type_names=type_names)
+        nodes = [node for node in nodes if not (isinstance(node, Struct) and is_tuple(node.name))]
         self.declare(nodes)
         for node in nodes:
             if isinstance(node, Struct):
@@ -251,7 +252,9 @@ class Symbols(LocalTypes):
         self.children(node, scope)
         kind = self.type_of(node.value, scope) or node.structure or ""
         base, args = collection(kind)
-        if node.structure:
+        if is_tuple(node.structure or ""):
+            types = split_type(kind)[1] if is_tuple(kind) else ()
+        elif node.structure:
             owner = self.declared(node.structure)
             types = self.inner_types(self.members.get(owner, {}), owner, split_type(kind)[1])
         else:
@@ -353,6 +356,8 @@ class Symbols(LocalTypes):
         kinds = []
         if pattern.name in VARIANTS:
             kinds = args[-1:] if pattern.name == "Err" else args[:1]
+        elif is_tuple(pattern.name):
+            kinds = args if base == pattern.name else ()
         elif symbol:
             self.refer(symbol, pattern.token)
             kinds = self.inner_types(self.parameters[symbol], owner, args)

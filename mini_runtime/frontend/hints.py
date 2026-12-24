@@ -33,7 +33,7 @@ TYPES = {
     **dict.fromkeys(("array", "Array", "List", "Vec", "vector"), "use list[tipo]"),
     **dict.fromkeys(("map", "Map", "HashMap", "Dict", "object"), "use dict[chave, valor]"),
     **dict.fromkeys(("void", "None", "null", "unit"), "uma função sem resultado não declara o tipo dele"),
-    "tuple": "use uma struct",
+    **dict.fromkeys(("tuple", "Tuple", "pair", "Pair"), "use (tipo, tipo)"),
     **dict.fromkeys(("Set", "HashSet"), "use set[tipo]"),
 }
 STATEMENTS = {
@@ -62,6 +62,8 @@ def syntax_advice(tokens, index, wanted=""):
         return "; o bloco de um caso vem logo depois dele, sem =>" if wanted == "'{'" else "; use fn(x) => valor"
     if before is None:
         return ""
+    if before.value == "." and tokens[index].kind == "NUMBER":
+        return "; para ler um valor de uma tupla, use nome[0]"
     if before.value == "case" and wanted == "'{'":
         return "; escreva o valor direto, sem case"
     if before.value == "new":
@@ -69,7 +71,7 @@ def syntax_advice(tokens, index, wanted=""):
     if token == "if" and before.line == tokens[index].line:
         return "; use if condicao { a } else { b }"
     if token == "," and wanted == "'='":
-        return "; para vários nomes, use let [a, b] = lista"
+        return "; para vários nomes, use let [a, b] = lista ou let (a, b) = tupla"
     if token == "{" and before.kind == "NAME" and wanted != "'{'":
         return f"; para criar uma estrutura, use {before.value}(campo: valor)"
     # The parser refuses the second + of i++, but only what comes after i--.

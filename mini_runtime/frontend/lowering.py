@@ -134,7 +134,7 @@ def structure_problem(node, structs):
     fields = structs.get(node.structure)
     if fields is None:
         return f"{node.structure} não é uma estrutura; para ler os valores de uma variante, use match"
-    if len(fields) != len(node.targets):
+    if len(fields) != len(node.targets):  # The name of a tuple already tells its size.
         return (f"{node.structure} tem {len(fields)} campo{'s' * (len(fields) != 1)} ({', '.join(fields)}), "
                 f"mas há {len(node.targets)} nome{'s' * (len(node.targets) != 1)}; use _ para ignorar um campo")
     return None

@@ -1,4 +1,4 @@
-# Especificação do Mini 2.25
+# Especificação do Mini 2.26
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -86,6 +86,12 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   `remove` retira um valor e retorna `true` se ele estava.
 - `union`, `intersection` e `difference` criam outro conjunto. Primeiro vêm os valores do conjunto da esquerda, na ordem dele.
 - Um conjunto não tem índices, não vira JSON e não é aceito por `freeze`.
+- `(a, b)` cria uma tupla, de 2 a 8 valores, com o tipo `(A, B)`. Os valores são avaliados da esquerda para a direita e não
+  podem ser trocados depois. `t[0]` lê um valor, e a posição é um inteiro escrito no código, a partir de zero. Duas tuplas do
+  mesmo tipo são iguais se os valores são iguais. Uma tupla não é aceita em `<`, `in`, `for`, `len`, chaves, conjuntos, JSON e `freeze`.
+- `let (a, b) = tupla`, `(a, b) = tupla` e `for (a, b) in lista` separam os valores como as formas entre colchetes fazem com
+  uma lista, com o número de nomes conferido antes da execução. Um caso `(p, q)` do `match` tem outro caso em cada posição.
+- `zip(a, b)` cria uma lista de tuplas com os elementos que estão na mesma posição de duas listas, até o fim da menor.
 - Strings são ordenadas pelos pontos de código Unicode.
 - Em `$"..."`, cada expressão deve ter tipo primitivo e vira texto como em `to_string`.
   Depois de `:` vem um formato: alinhamento `<`, `>` ou `^`, ou um zero para completar números com
@@ -159,11 +165,13 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     parametros   = parametro { "," parametro } ;
     parametro    = nome ":" tipo [ "=" expressao ] ;
     tipo         = nome [ "." nome ] [ "[" tipo { "," tipo } "]" ]
+                   | "(" tipo "," tipo { "," tipo } ")"
                    | "fn" "(" [ tipo { "," tipo } ] ")" [ "->" tipo ] ;
     bloco        = "{" { separador | comando } "}" ;
     comando      = declaracao | ("let" | "const") ( nome | nomes ) [ ":" tipo ] "=" expressao
                  | ("let" | "const") campos "=" expressao
                  | "[" destino { "," destino } "]" "=" expressao
+                 | "(" destino "," destino { "," destino } ")" "=" expressao
                  | destino atribuicao expressao | "print" "(" expressao ")"
                  | condicional | selecao
                  | "while" ( expressao | teste ) bloco
@@ -171,7 +179,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
                  | "try" bloco ( "catch" nome bloco [ "finally" bloco ]
                               | "finally" bloco )
                  | "break" | "continue" | "return" [ expressao ] | expressao ;
-    nomes        = "[" nome { "," nome } "]" ;
+    nomes        = "[" nome { "," nome } "]" | "(" nome "," nome { "," nome } ")" ;
     campos       = nome [ "." nome ] "(" nome { "," nome } ")" ;
     atribuicao   = "=" | "+=" | "-=" | "*=" | "/=" | "//=" | "%=" ;
     destino      = nome | expressao "[" expressao "]" | expressao "." nome ;
@@ -184,7 +192,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     caso         = padrao [ "if" expressao ] bloco ;
     padrao       = "else" | opcao { "," opcao } ;
     opcao        = constante | [ "-" ] inteiro ".." [ "-" ] inteiro | "Nothing" [ "(" ")" ]
-                   | ( "Some" | "Ok" | "Err" ) "(" opcao ")"
+                   | ( "Some" | "Ok" | "Err" ) "(" opcao ")" | "(" opcao "," opcao { "," opcao } ")"
                    | nome [ "." nome ] "(" [ opcao { "," opcao } ] ")" | nome ;
     constante    = [ "-" ] inteiro | string | "true" | "false" ;
     chamada      = nome_qualificado "(" [ argumentos ] ")"
@@ -196,6 +204,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     bloco_com_valor = "{" { separador | comando } ( expressao | valor_de_bloco ) { separador } "}" ;
     anonima      = "fn" "(" [ nome [ ":" tipo ] { "," nome [ ":" tipo ] } ] ")" [ "->" tipo ]
                    ( bloco | "=>" ( expressao | "print" "(" expressao ")" ) ) ;
+    tupla        = "(" expressao "," expressao { "," expressao } ")" ;
     argumentos   = argumento { "," argumento } ;
     argumento    = [ nome ":" ] expressao ;
     separador    = quebra_de_linha | ";" ;
@@ -205,10 +214,10 @@ Os campos de uma estrutura e as variantes de um enum também podem ser separados
 por vírgula, que também pode vir depois de um método. Um enum exige ao menos uma variante.
 
 Toda sequência separada por vírgulas entre parênteses, colchetes ou chaves aceita uma vírgula depois do
-último item, assim como `print`. Ela não é aceita em uma sequência vazia, em uma expressão entre parênteses
+último item, assim como `print`. Ela não é aceita em uma sequência vazia, em uma expressão sozinha entre parênteses
 nem em um índice.
 
-Expressões incluem literais, nomes, chamadas, funções anônimas, `if` e `match` como valores, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
+Expressões incluem literais, nomes, chamadas, funções anônimas, `if` e `match` como valores, listas, dicionários, tuplas, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
 
 O operador postfixo `?` tem a mesma precedência de acesso por índice e
 campo. Ele extrai um `Ok` ou `Some`, ou retorna um `Err` ou `Nothing` da função atual.
@@ -218,7 +227,7 @@ O retorno executa os blocos `finally` envolvidos.
 ## Tipos e execução
 
 Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
-Coleções usam `list[T]`, `dict[K, V]` e `set[T]`. Tarefas usam `Task[T]`.
+Coleções usam `list[T]`, `dict[K, V]` e `set[T]`. Tuplas usam `(A, B)`. Tarefas usam `Task[T]`.
 Estruturas têm tipos nominais. A CLI verifica tipos por padrão.
 Anotações explícitas também são verificadas em execução.
 
@@ -246,7 +255,7 @@ das variáveis. Só há um teste quando um texto vem depois de `test`, que conti
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 16 e grava na versão 16.
+O runtime lê bytecode nas versões 1 a 17 e grava na versão 17.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

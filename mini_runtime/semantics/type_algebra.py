@@ -12,6 +12,10 @@ from mini_runtime.runtime.tasks import Task
 TYPE_ARITIES = {"list": 1, "dict": 2, "set": 1, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
 RESERVED_TYPES = {"int", "float", "bool", "string", "json", "any", *TYPE_ARITIES}
 
+# A tuple is a value of a structure that the language declares for each size, with a type parameter for each place.
+# (int, string) is how the type of the structure (2) is written, and its fields have the positions as names.
+MAX_TUPLE = 8
+
 PRIMITIVES = {"int": int, "float": float, "bool": bool, "string": str}
 KEY_TYPES = ("int", "bool", "string")  # What the keys of a dictionary and the values of a set can be.
 PRIMITIVE_NAMES = {kind: name for name, kind in PRIMITIVES.items()}
@@ -46,6 +50,8 @@ class Record:
                 self.bindings[name] = merge_types(known, arg) or known
 
     def __str__(self):
+        if is_tuple(self.type_name):
+            return f"({', '.join(map(repr, self.values.values()))})"
         fields = ", ".join(f"{key}={value}" for key, value in self.values.items())
         name = self.variant or self.type_name.rpartition(".")[2]
         return name if self.variant and not fields else f"{name}({fields})"
@@ -98,7 +104,22 @@ def generic(name, *args):
     """Write a type with its arguments. The last one of a function is its result, or an empty text without one."""
     if name == "fn":
         return f"fn({', '.join(args[:-1])})" + (f" -> {args[-1]}" if args[-1] else "")
-    return f"{name}[{', '.join(args)}]"
+    return f"({', '.join(args)})" if is_tuple(name) else f"{name}[{', '.join(args)}]"
+
+
+def tuple_name(size):
+    """Return the name of the structure that a tuple has inside."""
+    return f"({size})"
+
+
+def is_tuple(name):
+    """Tell whether a type, with or without its arguments, is a tuple."""
+    return name.startswith("(")
+
+
+def described_type(name):
+    """Return the name of a structure or enum as messages show it."""
+    return f"uma tupla de {name[1:-1]} valores" if is_tuple(name) else name
 
 
 def unwrapping(kind):
@@ -113,6 +134,9 @@ def split_type(name):
         end = closing(name, 2)
         params = split_arguments(name[3:end]) if end > 3 else ()
         return "fn", (*params, name[end + 1:].removeprefix(" -> "))
+    if is_tuple(name):
+        args = split_arguments(name[1:-1])
+        return (tuple_name(len(args)), args) if len(args) > 1 else (name, ())
     if "[" not in name or not name.endswith("]"):
         return name, ()
     base, rest = name.split("[", 1)

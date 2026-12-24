@@ -376,6 +376,18 @@ print(m.Outra(1).ver())
         self.assertEqual(len(self.rename(path, source, 2, 8)[path]), 6)
         self.assertEqual(len(self.rename(path, source, 3, 10)[path]), 2)
 
+    def test_tuples(self):
+        source = ("struct Q { n: int }\nfn f() -> (Q, int) { return (Q(1), 2) }\nlet (a, b) = f()\nlet t = (Q(1), a)\n"
+                  "print(a.n + t[1].n)\nfor (x, _) in [(Q(1), 1)] { print(x.n) }\nmatch t { (y, _) { print(y.n) } }\n")
+        path = Path(tempfile.gettempdir()).resolve() / "vazio-mini" / "main.mini"
+        for end, names in {"a.": ["n"], "t[0].": ["n"], "f()[0].": ["n"], "t.": [], "let (c, d) = t\nd.": ["n"]}.items():
+            with self.subTest(end=end):
+                self.assertEqual(self.complete(path, source + end), names)
+        self.assertEqual(len(self.rename(path, source, 1, 12)[path]), 5)
+        self.assertEqual(len(self.rename(path, source, 1, 8)[path]), 5)
+        self.assertEqual(len(self.rename(path, source, 3, 6)[path]), 3)
+        self.assertEqual([symbol.name for symbol in Symbols(source).all if symbol.name.startswith("(")], [])
+
     def test_uncertain_field_is_not_renamed(self):
         source = "struct P { x: int }\nlet p = nada(1)\nprint(p.x)\n"
         with self.assertRaisesRegex(ValueError, "não pode ser renomeado com segurança"):

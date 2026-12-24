@@ -104,7 +104,7 @@ for posicao, nome in ["Ana", "Bia"] {
 ```
 
 `match` escolhe um bloco pelo valor. Ele aceita constantes `int`, `string` e
-`bool`, faixas de inteiros, estruturas e as variantes de `Option`, `Result` e `enum`. Um caso pode ter várias opções.
+`bool`, faixas de inteiros, estruturas, tuplas e as variantes de `Option`, `Result` e `enum`. Um caso pode ter várias opções.
 
 ```mini
 fn tipo_de_dia(dia: int) -> string {
@@ -627,7 +627,7 @@ print($"{quociente} e sobram {resto}")
 
 Sem `let`, a forma muda o que já existe, inclusive índices e campos. O lado direito é calculado antes, então
 `[a, b] = [b, a]` troca os valores, e `[notas[0], notas[1]] = [notas[1], notas[0]]` troca dois elementos.
-Como em toda lista, os elementos têm o mesmo tipo; para tipos diferentes, use uma estrutura.
+Como em toda lista, os elementos têm o mesmo tipo; para tipos diferentes, use uma [tupla](#tuplas) ou uma estrutura.
 
 Um `for` separa cada elemento da mesma forma. Com um nome antes, ele também dá a posição ou a chave.
 
@@ -657,6 +657,7 @@ for comodo, [largura, altura] in medidas {
 | `values(dicionario)` ou `values(conjunto)` | Lista com os valores |
 | `remove(lista, indice)` ou `remove(dicionario, chave)` | Retira e retorna o valor |
 | `remove(conjunto, valor)` | Retira o valor e diz se ele estava no conjunto |
+| `zip(a, b)` | Lista de [tuplas](#tuplas) com um elemento de cada lista, até o fim da menor |
 | `range(inicio, fim, passo)` | Lista de inteiros; início e passo são opcionais |
 
 ```mini
@@ -735,6 +736,58 @@ print(set([1, 2]) == set([2, 1]))
 `==` não depende da ordem. `for` e `copy` funcionam como em uma lista. Um conjunto não tem índices, e `append` é só para
 listas. Para uma lista sem repetidos, sem criar um conjunto, use `unique(lista)`. Veja
 `examples/linguagem/conjuntos.mini`.
+
+## Tuplas
+
+Uma tupla leva juntos de 2 a 8 valores, que podem ter tipos diferentes. O tipo de `("Ana", 30)` é `(string, int)`. Com ela,
+uma função devolve mais de um valor sem precisar de uma estrutura.
+
+```mini
+fn dividir(a: int, b: int) -> (int, int) { return (a // b, a % b) }
+
+let (quociente, resto) = dividir(17, 5)
+print($"{quociente} e sobram {resto}")
+
+let pessoa = ("Ana", 30)
+print(pessoa)
+print(pessoa[0])
+```
+
+`let (a, b) = tupla` declara uma variável para cada valor, e `_` ignora um deles. Sem `let`, a mesma forma muda o que já
+existe: `(a, b) = (b, a)` troca os dois valores. A posição em `pessoa[0]` é um número escrito no código, para que o
+verificador saiba o tipo do valor. Uma tupla não muda depois de criada, embora uma lista dentro dela possa mudar.
+
+`zip(a, b)` junta duas listas em uma lista de tuplas e para no fim da menor. `for` separa cada tupla.
+
+```mini
+let nomes = ["Ana", "Rui", "Bia"]
+let notas = [7.5, 4.0, 9.0]
+for (nome, nota) in zip(nomes, notas) {
+    print($"{nome}: {nota}")
+}
+for posicao, (nome, _) in zip(nomes, notas) {
+    print($"{posicao + 1}. {nome}")
+}
+print(sort_by(zip(nomes, notas), fn(par) => par[1])[0])
+```
+
+Em um `match`, uma tupla permite decidir por vários valores de uma vez.
+
+```mini
+fn entrada(idade: int, socio: bool) -> string {
+    return match (idade, socio) {
+        (0..5, _) { "grátis" }
+        (_, true) { "meia" }
+        (_, false) { "inteira" }
+    }
+}
+print(entrada(4, false))
+print(entrada(30, true))
+```
+
+Duas tuplas do mesmo tipo são iguais se todos os valores são iguais. Uma tupla não serve de chave de dicionário nem de valor
+de conjunto, não tem ordem para `<` e `sort`, não vira JSON e não é percorrida por `for`. Se os valores precisam de nomes, prefira uma
+estrutura. Veja `examples/linguagem/tuplas.mini`.
 
 ## Conversões e biblioteca
 
@@ -906,4 +959,4 @@ A exceção são as que chegaram depois da versão 2.9: `add`, `all`, `any`, `as
 `find`, `floor`, `insert`, `intersection`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
 `random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `repeat`, `replace`,
 `reverse`, `round`, `set`, `shuffle`, `slice`, `sort`, `sort_by`,
-`sum`, `union`, `unique` e `values`. Se o programa declarar uma delas, vale a dele.
+`sum`, `union`, `unique`, `values` e `zip`. Se o programa declarar uma delas, vale a dele.

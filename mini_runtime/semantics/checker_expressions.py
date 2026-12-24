@@ -1,5 +1,5 @@
 """Static checks for expressions."""
-from mini_runtime.frontend.ast_nodes import Formatted, Variable
+from mini_runtime.frontend.ast_nodes import Formatted, Literal, Variable
 from mini_runtime.frontend.diagnostics import SourceError, suggestion
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.hints import FUNCTIONS, VALUES, advice
@@ -7,7 +7,8 @@ from mini_runtime.frontend.lowering import ITEM
 from mini_runtime.runtime.conversions import format_problem
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, KEY_TYPES, PRIMITIVES, collection, compatible, generic, is_list, list_type, split_type, unwrapping, value_type,
+    BUILTINS, KEY_TYPES, PRIMITIVES, collection, compatible, generic, is_list, is_tuple, list_type, split_type, unwrapping,
+    value_type,
 )
 
 NUMBERS = ("int", "float")
@@ -95,6 +96,8 @@ class ExpressionChecks:
         if name in self.type_params and isinstance(node.value, Variable) and scope.lookup(name) is None:
             self.error(node, f"os tipos de {name} vêm dos valores ou da variável, como em let nome: {name}[...] = {name}(...)")
         value = self.expression(node.value, scope)
+        if is_tuple(value):
+            return self.tuple_item(node, value)
         index = self.expression(node.index, scope)
         base, args = collection(value)
         self.require(node.index, index, args[0] if base == "dict" else "int")
@@ -111,6 +114,14 @@ class ExpressionChecks:
 
     def type_of_Item(self, node, scope):
         return scope.lookup(ITEM)
+
+    def tuple_item(self, node, kind):
+        """Return the type of a value of a tuple, whose position must be known before the program runs."""
+        args = split_type(kind)[1]
+        position = node.index.value if isinstance(node.index, Literal) else None
+        if type(position) is not int or not 0 <= position < len(args):
+            self.error(node.index, f"a posição em {kind} é um número escrito no código, de 0 a {len(args) - 1}")
+        return args[position]
 
     def type_of_Slice(self, node, scope):
         value = self.expression(node.value, scope)

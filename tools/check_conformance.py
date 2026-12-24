@@ -105,6 +105,14 @@ CASES = {
             'print(t); print(Some(c)); print(map([[1, 1], [2]], set)); print(reduce([a, b], set([0]), union)); print(find([a, b], set([1, 3, 4]))); '
             'let d = [{}, {"a": 1}]; d[0]["b" + trim("x ")] = 2; print("bx" in d[0]); print(get(d[0], "bx")); let q: dict[int, int] = {}; for i in range(50) { q[i] = i }; for i in range(45) { remove(q, i) }; '
             'q[3] = 4; print(q); print(q == {3: 4, 45: 45, 46: 46, 47: 47, 48: 48, 49: 49}); try { print(remove(q, 5)) } catch m { print("sem") }',
+    "tuples": 'struct S { f: fn((int, int)) -> int; p: (int, string) = (0, "z") }; enum E { A(p: (int, float)); B }; fn troca[A, B](p: (A, B)) -> (B, A) { let (a, b) = p; return (b, a) }; '
+              'fn div(a: int, b: int) -> Result[(int, int), string] { if b == 0 { return Err("zero") }; return Ok((a // b, a % b)) }; let (q, r) = unwrap(div(17, 5)); print((q, r)); print(div(1, 0)); '
+              'let t: (string, list[int], Option[int]) = ("x" + trim(" y "), [], Nothing()); append(t[1], 4); print(t); print(t == ("xy", [4], Nothing())); print(t[1][0]); print(troca((("n", 2.5), [true]))); '
+              'let s = S(f: fn(p) => p[0] * p[1]); s.p = (1, s.p[1] + "w"); print(s.p); print(s.f((6, 7))); for e in [E.A((1, 0.5)), E.B] { match e { A((1, x)) { print(x) } A(p) { print(p) } B { print(e) } } }; '
+              'let a = 1; let b = 2; (a, b) = (b, a); print(a - b); let l = [1, 2]; (l[0], l[1]) = (l[1], l[0]); print(l); let ns = ["a", "b", "c"]; let z = zip(ns, map(ns, fn(n) => n + n)); print(z); '
+              'for i, (n, m) in zip(ns, range(9)) { if i == 1 { continue }; print($"{n}{m}") }; let v: list[int] = []; print(zip(v, ns)); print(zip(z, zip([1.5], [Some(1)]))); print(sort_by(z, fn(p) => p[1])[0][0]); '
+              'print(find(z, ("b", "bb"))); print(("a", "aa") in z); for n in range(-1, 3) { print(match (n, n % 2 == 0) { (0, _) { "zero" } (k, true) if k > 1 { "par" } (_, false) { "impar" } (_, _) { "outro" } }) }; '
+              'let g: list[((int, int), string)] = []; for i in range(300) { append(g, ((i, i * i), to_string_of(i))) }; fn to_string_of(i: int) -> string { return "n" + unwrap(to_string(i)) }; print(g[299]); print(reduce(g, (0, 0), fn(s, x) => (s[0] + x[0][0], s[1] + len(x[1]))))',
     "slices": 'let xs = [1, 2, 3, 4, 5]; print(xs[1:3]); print(xs[:2]); print(xs[-2:]); print(xs[4:1]); print("ação😀"[1:-1]); '
               "print(xs[1:4][1:]); print(-7 // 2); print(7 // -2); let n = 17; n //= 5; print(n); "
               'let m = -9223372036854775808; try { print(m // -1) } catch e { print("limite") }; try { print(m // 0) } catch e { print("zero") }',

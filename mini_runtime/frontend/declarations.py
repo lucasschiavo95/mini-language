@@ -2,11 +2,32 @@
 from mini_runtime.frontend.ast_nodes import Enum, Extern, Function, Import, Struct, TypeAlias
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.methods import short_name
-from mini_runtime.semantics.type_algebra import generic
+from mini_runtime.semantics.type_algebra import MAX_TUPLE, generic, tuple_name
+
+
+def tuple_structure(size, token):
+    """Declare the structure of the tuples with a size."""
+    params = [f"({chr(ord('a') + position)})" for position in range(size)]
+    node = Struct(tuple_name(size), [(str(position), param) for position, param in enumerate(params)], type_params=params)
+    node.token = node.name_token = token
+    node.field_tokens, node.methods, node.resolved = [token] * size, [], True
+    return node
 
 
 class DeclarationParser:
+    def tuple_of(self, size, token):
+        """Return the name of the structure of a tuple."""
+        if not 2 <= size <= MAX_TUPLE:
+            raise SourceError(f"uma tupla tem de 2 a {MAX_TUPLE} valores; para mais, use uma struct" if size > MAX_TUPLE
+                              else f"uma tupla tem de 2 a {MAX_TUPLE} valores", token)
+        self.tuples.setdefault(size, token)
+        return tuple_name(size)
+
     def type_name(self):
+        if self.accept("("):
+            token = self.previous
+            args = self.items(")", self.type_name)
+            return generic(self.tuple_of(len(args), token), *args)
         if self.current.kind != "NAME":
             self.expected("nome de tipo")
         token = self.advance()

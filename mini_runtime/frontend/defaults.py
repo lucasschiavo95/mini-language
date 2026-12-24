@@ -9,6 +9,7 @@ from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.frontend.source import MAX_TREE_DEPTH, MAX_TREE_NODES, validate_tree
+from mini_runtime.semantics.type_algebra import is_tuple
 
 
 SET = "set"  # The built-in that creates a set.
@@ -131,7 +132,7 @@ class Constants:
 
     def problem(self, node):
         """Tell why a constant with this node may change or cannot be known before the program runs, or None."""
-        if isinstance(node, (ListLiteral, DictLiteral)) or isinstance(node, Call) and node.name in self.structs:
+        if isinstance(node, (ListLiteral, DictLiteral)) or isinstance(node, Call) and node.name in self.structs and not is_tuple(node.name):
             return "tem uma lista, um dicionário ou uma estrutura, e estes podem mudar"
         if new_set(node, self.creates_sets):
             return "tem um conjunto, que pode mudar"
@@ -139,7 +140,7 @@ class Constants:
                 getattr(node, "top_level", False) and getattr(self.variables.get(node.name), "constant", True)):
             return f"usa a variável {node.name}"
         if isinstance(node, (CallValue, Lambda)) or isinstance(node, Unary) and node.op == "?" or isinstance(node, Call) and not (
-                node.name in VARIANTS or node.name.rpartition(".")[0] in self.enums):
+                node.name in VARIANTS or is_tuple(node.name) or node.name.rpartition(".")[0] in self.enums):
             return "chama ou cria uma função"
         return None
 

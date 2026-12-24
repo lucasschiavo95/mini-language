@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.25 specification."""
+"""Executable examples for the Mini 2.26 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.25"
+SPEC_VERSION = "2.26"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -137,6 +137,17 @@ CASES = [
     ("let s = set([1.5])", None, "devem ser string, int ou bool"),
     ("let s = set()", None, "declare o tipo da coleção"),
     ("let s = set([1]); print(s[0])", None, "índice exige"),
+    ("let t = (\"a\", (1, true)); print(t); print(t[1][0]); print(t == (\"a\", (1, true))); let (a, _) = t; print(a)",
+     ["('a', (1, True))", "1", "true", "a"], None),
+    ("let a = 1; let b = 2; (a, b) = (b, a); print((a, b)); for (x, y) in [(1, \"u\")] { print(x); print(y) }", ["(2, 1)", "1", "u"], None),
+    ("print(zip([1, 2, 3], [\"a\", \"b\"])); for i, (n, _) in zip([5], [6]) { print(i + n) }", ["[(1, 'a'), (2, 'b')]", "5"], None),
+    ("match (3, false) { (0, _) { print(0) } (n, true) { print(n) } (1..5, _), (_, false) { print(\"b\") } }", ["b"], None),
+    ("fn zip(a: int) -> int { return a }; print(zip(2))", ["2"], None),
+    ("let t = (1, 2); t[0] = 3", None, "uma tupla não muda"),
+    ("let t = (1, 2); let i = 0; print(t[i])", None, "um número escrito no código"),
+    ("let (a, b) = (1, 2, 3)", None, "esperado uma tupla de 2 valores"),
+    ("print((1, 2) < (2, 3))", None, "não aceita"),
+    ("let d = {(1, 2): 3}", None, "chaves devem ser"),
 ]
 
 

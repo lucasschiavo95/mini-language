@@ -7,19 +7,20 @@ from pathlib import Path
 from mini_runtime.bytecode.verifier import jump_targets, verify
 from mini_runtime.frontend.compiler import Code, FunctionCode, repeated
 from mini_runtime.frontend.lexer import Token
-from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, generic, split_type
+from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, generic, is_tuple, split_type
 
 
 # 5 added MOD; 6 added IN, SET_FIELD and RETURN_NOTHING; 7 added ENUM, IS_VARIANT and VARIANT_FIELD;
 # 8 added types with the name of a module, like module.Type; 9 adds IDIV, SLICE, ITER_PAIRS and ITER_VALUE;
 # 10 adds function types, FUNCTION, LAMBDA, CALL_VARIABLE and CALL_VALUE;
 # 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD; 13 adds type parameters to STRUCT and ENUM;
-# 14 adds the name of a structure to UNPACK; 15 accepts Option in PROPAGATE; 16 adds the type set.
-VERSION = 16
+# 14 adds the name of a structure to UNPACK; 15 accepts Option in PROPAGATE; 16 adds the type set; 17 adds tuples.
+VERSION = 17
 # Older files may come from type checkers that accepted more, so the VM still checks the values of their programs.
 TRUSTED_VERSION = 15
 MAX_BYTES = 16_000_000
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)?")
+TUPLE_NAME = re.compile(r"\([2-8a-h]\)")  # A structure or one of its type parameters.
 C_TYPES = ("int", "float", "bool", "string")
 
 
@@ -49,6 +50,8 @@ def valid_type(name):
     if not isinstance(name, str):
         return False
     base, args = split_type(name)
+    if is_tuple(base):
+        return TUPLE_NAME.fullmatch(base) is not None and (not args or generic(base, *args) == name) and all(map(valid_type, args))
     if base == "fn":
         return bool(args) and generic(base, *args) == name and all(valid_type(a) for a in (*args[:-1], args[-1] or None))
     if args:
