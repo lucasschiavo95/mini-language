@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.22 specification."""
+"""Executable examples for the Mini 2.23 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.22"
+SPEC_VERSION = "2.23"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -110,6 +110,20 @@ CASES = [
     ('let xs = [1]; let f = freeze(xs); xs[0] = 2; print(f[0])', ["1"], None),
     ('let f = freeze([1]); f[0] = 2', None, "atribuição por índice"),
     ('print(unwrap(to_int("42")))', ["42"], None),
+    ("if let Some(n) = find([4, 5], 5) { print(n) } else { print(9) }; if let 1..3, 7 = 8 { print(1) } else if let 8 = 8 { print(2) }", ["1", "2"], None),
+    ("let n = 0; while let Some(i) = find([4, 5][n:], 5) { n += 1; print(i) }; let v = if let Ok(x) = parse_int(\"a\") { x } else { -1 }; print(v)", ["1", "0", "-1"], None),
+    ("let v = if let Some(x) = find([1], 1) { x }", None, "precisa de else"),
+    ("if let Some(x) = find([1], 2) { } else { print(x) }", None, "variável não declarada: x"),
+    ("fn f(x: Dois) -> P { return P(x) }; type Dois = list[Um]; type Um = int; struct Q { v: Dois }; type P = Q; print(f([1])); if let P(v) = Q([2]) { print(v) }", ["Q(v=[1])", "[2]"], None),
+    ("type A = list[B]; type B = Option[A]", None, "é feito dele mesmo"),
+    ("type A = int; type A = int", None, "nome já declarado: A"),
+    ("type int = string", None, "já é um tipo da linguagem"),
+    ("let type = 1; print(type)", ["1"], None),
+    ("print(count([1, 2, 3], fn(n) => n > 1)); print(min([3, 1, 2])); print(max(\"a\", \"é\")); print(unique([2, 1, 2])); print(repeat([0], 2)); print(repeat(\"a\", -1) + \"b\")",
+     ["2", "1", "é", "[2, 1]", "[0, 0]", "b"], None),
+    ("let v: list[int] = []; print(max(v))", None, "max exige uma lista com elementos"),
+    ("print(char_code(\"é\")); print(char_from_code(128512))", ["233", "😀"], None),
+    ("print(char_from_code(55296))", None, "código Unicode"),
 ]
 
 

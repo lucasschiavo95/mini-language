@@ -45,6 +45,8 @@ O parser usa `ast_nodes.py` para representar a árvore. `cursor.py` lê os token
 Os nós que declaram nomes guardam os tokens deles, que o editor usa para localizar e renomear.
 Parser, verificador, compilador e backend C têm um método por tipo de nó,
 escolhido por `NodeVisitor`. Para acrescentar um nó, crie o método em cada etapa.
+`parser.py` escreve `if let` e `while let` como um `match` de dois casos, e `modules.py` troca cada nome dado com `type`
+pelo tipo dele, então as etapas seguintes não os conhecem.
 `lowering.py` traduz `match`, `+=` e `$"..."` para nós mais simples, e a VM e o
 backend C usam a mesma tradução. As regras dos casos de `match` ficam em `matching.py`,
 onde `Cases` decide pelo tipo o que cada nome é, e em `coverage.py`, que encontra o que falta e recusa o caso que nunca

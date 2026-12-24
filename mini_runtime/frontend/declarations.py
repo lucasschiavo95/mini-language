@@ -1,5 +1,5 @@
 """Grammar for types, parameters and declarations."""
-from mini_runtime.frontend.ast_nodes import Enum, Extern, Function, Import, Struct
+from mini_runtime.frontend.ast_nodes import Enum, Extern, Function, Import, Struct, TypeAlias
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.methods import short_name
 from mini_runtime.semantics.type_algebra import generic
@@ -135,6 +135,15 @@ class DeclarationParser:
         alias = self.identifier() if self.accept("as") else None
         node = Import(name, alias.value if alias else None)
         node.alias_token = alias
+        return node
+
+    def type_statement(self):
+        name = self.identifier()
+        if self.current.value == "[":
+            self.error("type não aceita parâmetros de tipo; use uma struct genérica")
+        self.expect("=")
+        node = TypeAlias(name.value, self.type_name())
+        node.name_token = name
         return node
 
     def struct_statement(self):

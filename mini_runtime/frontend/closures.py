@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field, fields, is_dataclass
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, CallValue, Enum, Function, FunctionName, Lambda, Literal, Member, Return, Struct, Unpack,
+    Assign, Call, CallValue, Enum, Function, FunctionName, Lambda, Literal, Member, Return, Struct, TypeAlias, Unpack,
     Variable,
 )
 from mini_runtime.frontend.defaults import children
@@ -65,8 +65,8 @@ class Resolver:
     def __init__(self, nodes, modules=()):
         self.modules = set(modules)
         self.functions = {node.name for node in nodes if isinstance(node, Function)}
-        self.types = {node.name for node in nodes if isinstance(node, (Struct, Enum))}
-        self.enums = {node.name for node in nodes if isinstance(node, Enum)}
+        self.types = {node.name for node in nodes if isinstance(node, (Struct, Enum, TypeAlias))}
+        self.enums = {node.name for node in nodes if isinstance(node, (Enum, TypeAlias))}
         self.globals = {}
         for node in (each for top in nodes for each in (top.targets if isinstance(top, Unpack) else [top])):
             if isinstance(node, Assign):

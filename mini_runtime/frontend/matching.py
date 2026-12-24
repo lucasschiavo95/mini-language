@@ -156,7 +156,9 @@ class Cases:
         expected = family(pattern)
         if expected == "enum":
             if variants is None and fields is None:
-                raise SourceError(f"os casos são de um enum, recebido {kind}", pattern.token)
+                wrapper = {"Option": "Some", "Result": "Ok"}.get(base)
+                hint = f"; para usar o valor, escreva {wrapper}({pattern.name})" if wrapper and pattern.parts is None else ""
+                raise SourceError(f"os casos são de um enum, recebido {kind}{hint}", pattern.token)
         elif expected != base:
             raise SourceError(f"os casos exigem {expected}, recebido {kind}", pattern.token)
         if isinstance(pattern, Constant) or expected != "enum":

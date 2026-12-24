@@ -4,7 +4,8 @@ from hashlib import sha256
 from pathlib import Path
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Enum, Extern, Function, FunctionName, Import, Literal, Member, Struct, Unpack, Variable, dotted,
+    DECLARATIONS, Assign, Enum, Extern, Function, FunctionName, Import, Literal, Member, Struct, TypeAlias, Unpack, Variable,
+    dotted,
 )
 from mini_runtime.frontend.closures import member_call, resolve
 from mini_runtime.frontend.compiler import parse_source
@@ -14,6 +15,10 @@ from mini_runtime.frontend.lowering import at
 from mini_runtime.frontend.methods import owner
 from mini_runtime.frontend.source import read_source
 from mini_runtime.semantics.typesystem import BUILTINS, REPLACEABLE_BUILTINS, RESERVED_TYPES, TASK_STARTERS, generic, split_type
+
+
+# Names given to types that use others could otherwise grow without end, as in type B = fn(A, A), type C = fn(B, B)...
+MAX_TYPE_LENGTH = 2000
 
 
 def project_root(directory):
@@ -42,16 +47,26 @@ def value_in_module(name, names):
     return value in names.constants or len(parts) > 3 and value in names.enums
 
 
+def type_bases(kind):
+    """Return the name of every type written in a type."""
+    base, args = split_type(kind)
+    return [base, *(name for arg in args if arg for name in type_bases(arg))]
+
+
+def too_large(node):
+    return SourceError(f"o tipo {node.name} é grande demais; use uma struct para parte dele", node.token)
+
+
 def check_module(nodes, name):
     """Refuse a module with anything that runs when it is imported, other than constants."""
     for node in nodes:
         if isinstance(node, Assign) and node.declared and node.constant:
             continue
-        if not isinstance(node, (Import, Function, Struct, Enum)):
+        if not isinstance(node, (Import, Function, Struct, Enum, TypeAlias)):
             hint = f"; use const {node.name} = ..." if isinstance(node, Assign) and node.declared else ""
             if isinstance(node, Unpack):
                 hint = "; declare cada constante com seu próprio const"
-            raise SourceError(f"Módulo {name} só pode conter funções, estruturas, enums, constantes e importações{hint}", node.token)
+            raise SourceError(f"Módulo {name} só pode conter funções, estruturas, enums, tipos, constantes e importações{hint}", node.token)
 
 
 @dataclass
@@ -66,10 +81,12 @@ class Names:
     constants: dict = field(default_factory=dict)
     enums: set = field(default_factory=set)
     modules: dict = field(default_factory=dict)  # The prefix of each imported module.
+    aliases: dict = field(default_factory=dict)  # The type that each name given with type stands for.
 
     def include(self, module, names):
         self.modules[module] = names.prefix
-        for own, others in ((self.functions, names.functions), (self.types, names.types), (self.constants, names.constants)):
+        for own, others in ((self.functions, names.functions), (self.types, names.types), (self.constants, names.constants),
+                            (self.aliases, names.aliases)):
             own.update({f"{module}.{name}": internal for name, internal in others.items()})
         self.enums.update(f"{module}.{name}" for name in names.enums)
 
@@ -171,7 +188,7 @@ class Linker:
             node.structure = names.types.get(node.name, names.prefix + node.name)
 
     def declare_type_params(self, node, names):
-        if any(name in names.types for name in node.type_params):
+        if any(name in names.types or name in names.aliases for name in node.type_params):
             raise SourceError("parâmetro de tipo duplicado ou reservado", node.token)
         self.type_params = node.type_params
 
@@ -233,6 +250,8 @@ class Linker:
         internal = names.functions.get(node.name) or names.constructor(node.name)
         if internal:
             node.name = internal
+        elif node.name in names.aliases:
+            raise SourceError(f"{node.name} não cria valores, pois é outro nome para {names.aliases[node.name]}", node.token)
         elif node.name in BUILTINS:
             if names.prefix and node.name in REPLACEABLE_BUILTINS:
                 self.builtins_used.setdefault(node.name, node.token)
@@ -259,12 +278,53 @@ class Linker:
         if name is None:
             return None
         base, args = split_type(name)
+        if base in names.aliases and base not in self.type_params:
+            if args:
+                raise SourceError(f"{base} não recebe tipos, pois é outro nome para {names.aliases[base]}", token)
+            return names.aliases[base]
         if "." in base and base not in names.types:
             base = self.unknown(base, names, token)
         elif names.prefix and base not in names.types and base not in (*RESERVED_TYPES, "fn", "?", *self.type_params):
             base = names.prefix + base  # It could be a type of the program that imports the module.
         base = names.types.get(base, base)
         return generic(base, *(self.type_name(arg, names, token) for arg in args)) if args else base
+
+    def expand_aliases(self, nodes, names):
+        """Find the type that each name given with type stands for and return those of the file."""
+        pending = {}
+        for node in nodes:
+            if isinstance(node, DECLARATIONS):
+                if node.name in pending and TypeAlias in (type(node), type(pending[node.name])):
+                    raise SourceError(f"nome já declarado: {node.name}", node.token)
+                pending[node.name] = node
+        enums = {names.types[name] for name in names.enums} | {names.prefix + node.name for node in nodes if isinstance(node, Enum)}
+        pending = {name: node for name, node in pending.items() if isinstance(node, TypeAlias)}
+        found = {}
+
+        def expand(node, inside):
+            if node.name in RESERVED_TYPES:
+                raise SourceError(f"{node.name} já é um tipo da linguagem", node.token)
+            if node.name in inside:
+                raise SourceError(f"o tipo {node.name} é feito dele mesmo; use uma struct", node.token)
+            if len(inside) > MAX_TYPE_LENGTH // 20:
+                raise too_large(node)
+            if node.name not in found:
+                for name in type_bases(node.kind):
+                    if name in pending:
+                        expand(pending[name], (*inside, node.name))
+                kind = self.type_name(node.kind, names, node.token)
+                if len(kind) > MAX_TYPE_LENGTH:
+                    raise too_large(node)
+                node.kind = found[node.name] = names.aliases[node.name] = kind
+                if split_type(node.kind) == (node.kind, ()) and node.kind not in RESERVED_TYPES:
+                    names.types[node.name] = node.kind  # The new name also creates and matches values.
+                    if node.kind in enums:
+                        names.enums.add(node.name)
+
+        self.type_params = ()
+        for node in pending.values():
+            expand(node, ())
+        return found
 
     def check_missing(self):
         """Refuse something of a module that the file did not import."""
@@ -362,6 +422,12 @@ class Linker:
             names = self.imports(nodes, path.parent)
             resolve(declared, [node.local for node in nodes if isinstance(node, Import)])
             names.add(exports)
+            for name, kind in self.expand_aliases(declared, names).items():
+                exports.aliases[name] = kind
+                if name in names.types:
+                    exports.types[name] = kind
+                if name in names.enums:
+                    exports.enums.add(name)
             for node in declared:
                 self.type_params = ()
                 self.rewrite(node, names)
@@ -374,6 +440,8 @@ class Linker:
 
     def export(self, node, exports, path):
         """Give a declaration of a module its internal name."""
+        if isinstance(node, TypeAlias):
+            return  # Nothing keeps its name.
         group = {Function: exports.functions, Assign: exports.constants}.get(type(node), exports.types)
         for others in (exports.functions, exports.constants, exports.types):
             # The checker reports other repeated names.
@@ -401,6 +469,7 @@ class Linker:
                 module = Path(self.builtins_used[node.name].source).name
                 raise SourceError(f"o módulo {module} usa a função {node.name} da linguagem; escolha outro nome", node.token)
         resolve(root, [node.local for node in nodes if isinstance(node, Import)])
+        self.expand_aliases(root, names)
         self.rewrite(root, names)
         self.check_missing()
         return self.declarations + self.constants + root

@@ -83,6 +83,35 @@ print(value)
             folder = Path(directory).resolve()
             self.assert_renames(folder, files, cases)
 
+    def test_other_names_for_types(self):
+        files = {
+            "geo": "struct Ponto { x: int, fn dobro(p) -> int { return p.x * 2 } }\nenum Cor { Azul, Tom(n: int) }\n"
+                   "type P = Ponto\ntype C = Cor\n",
+            "main": "import geo\ntype Q = geo.P\ntype D = geo.C\ntype L = list[Q]\nlet l: L = [Q(x: 1), geo.P(2)]\n"
+                    "for p in l { print(p.x + p.dobro()) }\nif let Q(x) = l[0] { print(x) }\n"
+                    "let d = D.Tom(n: 3)\nif let Tom(n) = d { print(n) } else if let Azul = d { print(D.Azul) }\n",
+        }
+        cases = {
+            ("geo", 1, 8): {"geo": 2},  # Ponto
+            ("geo", 1, 16): {"geo": 2, "main": 2},  # x
+            ("main", 5, 15): {"geo": 2, "main": 2},  # x, found from a name before the value
+            ("geo", 1, 27): {"geo": 1, "main": 1},  # dobro
+            ("geo", 3, 6): {"geo": 1, "main": 2},  # P
+            ("main", 2, 6): {"main": 4},  # Q
+            ("main", 4, 6): {"main": 2},  # L
+            ("main", 9, 12): {"main": 2},  # n of the case
+            ("geo", 2, 18): {"geo": 1, "main": 2},  # Tom
+            ("geo", 2, 22): {"geo": 1, "main": 1},  # n of the variant
+            ("geo", 2, 12): {"geo": 1, "main": 2},  # Azul
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory).resolve()
+            self.assert_renames(folder, files, cases)
+            for end, names in {"geo.": ["C", "Cor", "P", "Ponto"], "D.": ["Azul", "Tom"], "geo.C.": ["Azul", "Tom"], "l[0].": ["dobro", "x"],
+                               "if let Some(p) = Some(l[0]) {\n    p.": ["dobro", "x"]}.items():
+                with self.subTest(end=end):
+                    self.assertEqual(self.complete(folder / "main.mini", files["main"] + end), names)
+
     def test_lsp_rename_only_selected_scope(self):
         uri = (ROOT / "sample.mini").as_uri()
         lines = self.source.splitlines()

@@ -1,7 +1,7 @@
 """Register and validate top-level declarations."""
 from copy import deepcopy
 
-from mini_runtime.frontend.ast_nodes import Enum, ExpressionStatement, Extern, Function, Struct
+from mini_runtime.frontend.ast_nodes import DECLARATIONS, Enum, ExpressionStatement, Extern, Function, Struct, TypeAlias
 from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.defaults import fill_defaults, parameters
 from mini_runtime.frontend.diagnostics import SourceError
@@ -100,10 +100,12 @@ class DeclarationChecks:
                 self.register_fields(node)
             elif isinstance(node, (Function, Extern)):
                 self.declaration_attempt(self.register_function, node)
+            elif isinstance(node, TypeAlias):
+                self.declaration_attempt(self.validate_type, node, node.kind)
         for node in nodes:
             for name, value in getattr(node, "defaults", ()):
                 self.declaration_attempt(self.check_default, value, dict(parameters(node))[name])
-        self.statements([n for n in nodes if not isinstance(n, (Function, Extern, Struct, Enum))], self.global_scope)
+        self.statements([n for n in nodes if not isinstance(n, DECLARATIONS)], self.global_scope)
         for function in self.functions.values():
             if not isinstance(function, Extern):
                 self.check_body(function)

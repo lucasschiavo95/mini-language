@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.optimizer import fold
 from mini_runtime.native.generator import build, emit_c
 from mini_runtime.runtime.vm import execute
@@ -86,6 +87,16 @@ CASES = {
                  'let a = 1; let b = 2; [a, b] = [b, a]; print([a, b]); let xs = [1, 2, 3]; [xs[1], xs[0]] = xs[:2]; print(xs); let p = P(1, [0, 0]); [p.a, p.b[p.a - 7], a] = [8, 9, a]; print(p.a); print(p.b); '
                  'const [c, d] = freeze([1, 2]); print(c + d); for i in range(3) { let [u, v] = [i, a]; if u == 1 { continue }; print(u + v) } '
                  'try { let [m] = xs; print(m) } catch e { print("tamanho") } finally { [a, b] = [0, 0] } print(a + b)',
+    "if_let": 'struct P { x: int; o: Option[int] }; enum E { A(n: int, p: P); B; C(s: string); fn f(e) -> int { return if let A(n, P(x, Some(y))) = e { n + x + y } else { -1 } } }; type D = E; type Es = list[D]; '
+              'let es: Es = [D.A(1, P(2, Some(3))), D.A(1, P(2, Nothing())), D.B, E.C("z")]; for e in es { print(e.f()); if let B, C(_) = e { print("b") } else if let A(_, P(_, Nothing)) = e { print("n") } }; '
+              'fn pop(xs: list[string]) -> Option[string] { return if len(xs) > 0 { Some(remove(xs, 0)) } else { Nothing() } }; let q = ["a", "b", "c", "d"]; let fs: list[fn() -> string] = []; '
+              'while let Some(s) = pop(q) { if s == "b" { continue }; append(fs, fn() => s + "!"); if s == "c" { break } }; print(q); print(map(fs, fn(f) => f())); '
+              'fn g(r: Result[int, string]) -> Result[int, string] { while let Ok(n) = r { let m = r?; return Ok(n + m) }; return r }; print(g(Ok(2))); print(g(Err("x")))',
+    "list_functions": 'print(min([3, 1, 2])); print(max([3.5, -1.0])); print(min(["b", "ã", "a😀"])); print(max("b", "a")); print(min(1.5, 0.5)); let v: list[string] = []; print(unique(v)); '
+              'print(unique([3, 1, 3, -2, 1])); print(unique(["b", "a", "b", "é", "é", ""])); print(unique([1.5, 0.0, -0.0, 1.5])); print(repeat("é😀", 3)); print(repeat("a", -1)); print(repeat([[1]], 2)); print(repeat(v, 9)); '
+              'let m = repeat([[0]], 2); append(m[0], 1); print(m); print(count([1, 2, 3], fn(x) => x % 2 == 1)); print(count(v, fn(x) => true)); print(reduce([4, 9], 0, max)); print(map(["a", "é", "€", "😀"], char_code)); '
+              'print(map([97, 233, 8364, 128512, 1114111], char_from_code)[:4]); fn t(f: fn() -> string) { try { print(f()) } catch e { print("erro") } }; let e: list[float] = []; t(fn() => $"{min(e)}"); t(fn() => $"{max(v)}"); '
+              't(fn() => $"{char_code("")}"); t(fn() => $"{char_code("ab")}"); for c in [0, -1, 55296, 57343, 1114112] { t(fn() => char_from_code(c)) }',
     "slices": 'let xs = [1, 2, 3, 4, 5]; print(xs[1:3]); print(xs[:2]); print(xs[-2:]); print(xs[4:1]); print("ação😀"[1:-1]); '
               "print(xs[1:4][1:]); print(-7 // 2); print(7 // -2); let n = 17; n //= 5; print(n); "
               'let m = -9223372036854775808; try { print(m // -1) } catch e { print("limite") }; try { print(m // 0) } catch e { print("zero") }',
@@ -203,9 +214,9 @@ def compare(source):
         execute(prepare(source, ".", typed=True))
     with tempfile.TemporaryDirectory() as directory:
         executable = Path(directory) / ("program.exe" if os.name == "nt" else "program")
-        plain = emit_c(parse_source(source))
+        plain = emit_c(link(parse_source(source), "."))
         # The command line always folds constants before it generates C.
-        for code in dict.fromkeys((plain, emit_c(fold(parse_source(source))))):
+        for code in dict.fromkeys((plain, emit_c(fold(link(parse_source(source), "."))))):
             build(code, executable)
             result = subprocess.run([str(executable)], capture_output=True, encoding="utf-8", timeout=10)
             if result.returncode or result.stdout != expected.getvalue():

@@ -180,6 +180,29 @@ fn custo(operacao: Operacao) -> int {
 print(custo(Operacao.Envio("Ana", 10)))
 ```
 
+Quando só um caso interessa, `if let` ocupa o lugar do `match`: o bloco roda se o valor servir no caso, com os nomes que
+ele dá, e o `else` recebe o resto. `while let` repete enquanto o valor servir.
+
+```mini
+let precos = {"café": 12, "pão": 3}
+if let Some(preco) = get(precos, "café") {
+    print($"custa {preco}")
+} else {
+    print("não temos")
+}
+
+let pilha = [3, 2, 1]
+fn tirar(itens: list[int]) -> Option[int] {
+    return if len(itens) > 0 { Some(remove(itens, -1)) } else { Nothing() }
+}
+while let Some(item) = tirar(pilha) { print(item) }
+```
+
+O caso é escrito como no `match`, inclusive com várias opções, constantes e casos dentro de outros. O valor é
+calculado de novo a cada volta do `while let`, o que serve para ler a entrada até o fim, como em
+`while let Some(linha) = read_line() { ... }`. Depois de `else` pode vir outro `if` ou `if let`. Uma condição a mais vai
+em um `if` dentro do bloco, ou em um `match` com `if` no caso.
+
 `if` e `match` também podem ser usados como valores. O resultado é o último valor do bloco executado, que
 pode ter outros comandos antes.
 
@@ -197,7 +220,7 @@ let dobro = match parse_int("21") {
 print(dobro)
 ```
 
-Usado assim, o `if` precisa de `else`, e todos os blocos devem dar valores do mesmo tipo. Um bloco também
+Usado assim, o `if` precisa de `else`, inclusive o `if let`, e todos os blocos devem dar valores do mesmo tipo. Um bloco também
 pode terminar com `fail` ou `exit`. `return` e os `break` e `continue` de um laço de fora não são aceitos
 dentro desses blocos.
 
@@ -316,6 +339,30 @@ print(original)
 ```
 
 A cópia é só do primeiro nível: uma lista guardada em um campo continua a mesma nos dois valores.
+
+### Outros nomes para tipos
+
+`type` dá um nome curto a um tipo comprido ou que se repete.
+
+```mini
+type Notas = dict[string, list[float]]
+type Regra = fn(float) -> bool
+
+fn aprovados(notas: Notas, regra: Regra) -> list[string] {
+    let nomes: list[string] = []
+    for nome, valores in notas {
+        if regra(sum(valores) / as_float(len(valores))) { append(nomes, nome) }
+    }
+    return nomes
+}
+let turma: Notas = {"Ana": [9.0, 8.0], "Bia": [4.0, 5.5]}
+print(aprovados(turma, fn(media) => media >= 7.0))
+```
+
+O nome novo e o tipo são a mesma coisa: um `Notas` pode ser usado onde se espera `dict[string, list[float]]`, e os erros
+mostram o tipo por inteiro. Um nome dado a uma estrutura ou enum também cria os valores, como em `type P = Ponto` e
+`P(1, 2)`. Um tipo não pode ser feito dele mesmo; para isso, use uma estrutura. `type` não aceita parâmetros
+de tipo e continua válido como nome de variável.
 
 ### Métodos
 
@@ -508,7 +555,7 @@ Os valores de um enum não mudam depois de criados e podem ser comparados com
 
 ## Módulos
 
-`import geometria` dá acesso às funções, estruturas, enums e constantes de
+`import geometria` dá acesso às funções, estruturas, enums, tipos e constantes de
 `geometria.mini`, na mesma pasta, sempre com o nome do módulo na frente.
 
     import geometria
@@ -543,7 +590,7 @@ Elas são calculadas uma única vez, antes do programa, mesmo que vários arquiv
 importem o módulo. Como toda constante, não podem ser reatribuídas, mas uma lista
 guardada em uma delas pode mudar e é a mesma para todos.
 
-Um módulo contém apenas funções, estruturas, enums, constantes e importações, sem
+Um módulo contém apenas funções, estruturas, enums, tipos, constantes e importações, sem
 `let` nem comandos soltos, e não enxerga as variáveis e funções de quem o importa.
 Para escrever um tipo ou criar um valor, importe o módulo que o declara, mesmo
 que outro módulo já o importe. Tipos de módulos diferentes são diferentes, ainda
@@ -602,11 +649,26 @@ for comodo, [largura, altura] in medidas {
 | `slice(valor, inicio, fim)` | O mesmo que `valor[inicio:fim]`; o fim é opcional |
 | `insert(lista, posicao, elemento)` | Coloca o elemento antes da posição; `len(lista)` coloca no final |
 | `sum(lista)` | Soma dos números; `sum(lista, inicio)` começa de outro valor |
+| `min(lista)` e `max(lista)` | Menor e maior elemento, para `int`, `float` e `string`; uma lista vazia gera erro |
+| `unique(lista)` | Nova lista sem os repetidos, na ordem em que aparecem, para `int`, `float` e `string` |
+| `repeat(valor, vezes)` | Nova lista ou string com o valor repetido; zero ou menos dá uma vazia |
 | `reverse(valor)` | Nova lista ou string na ordem inversa |
 | `find(lista, elemento)` ou `find(texto, trecho)` | `Option[int]` com a primeira posição |
 | `values(dicionario)` | Lista com os valores |
 | `remove(lista, indice)` ou `remove(dicionario, chave)` | Retira e retorna o valor |
 | `range(inicio, fim, passo)` | Lista de inteiros; início e passo são opcionais |
+
+```mini
+let palavras = ["sol", "lua", "sol"]
+print(unique(palavras))
+print(max(map(palavras, len)))
+print(repeat("-", 10))
+let tabuleiro = map(range(3), fn(linha) => repeat([0], 3))
+print(tabuleiro)
+```
+
+`repeat` não copia os elementos: `repeat([[0]], 3)` tem três vezes a mesma lista. Para listas diferentes, crie cada uma
+com `map`, como no exemplo.
 
 `valor[inicio:fim]` copia uma parte de uma lista ou string. O início e o fim são
 opcionais, posições negativas contam do final e as que passam do tamanho são
@@ -677,12 +739,14 @@ Não use esses valores em senhas ou chaves: quem conhece alguns deles pode desco
 rejeita separadores vazios ou resultados acima do limite de coleção.
 `replace(texto, procurado, novo)` troca todas as ocorrências.
 `join_text(lista, separador)` retorna string e respeita o limite de tamanho.
+`char_code(caractere)` dá o código Unicode de um caractere, e `char_from_code(codigo)` faz o contrário.
 
 ```mini
 let partes = split_text("um,dois", ",")
 if is_ok(partes) {
     print(join_text(unwrap(partes), " / "))
 }
+print(char_from_code(char_code("a") + 1))
 ```
 
 Essas funções também são suportadas pelo backend C.
@@ -754,8 +818,8 @@ como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
 ## Nomes das funções da linguagem
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
-A exceção são as que chegaram depois da versão 2.9: `all`, `any`, `as_float`, `ceil`, `copy`, `fail`, `filter`,
+A exceção são as que chegaram depois da versão 2.9: `all`, `any`, `as_float`, `ceil`, `char_code`, `char_from_code`, `copy`, `count`, `fail`, `filter`,
 `find`, `floor`, `insert`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
-`random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `replace`,
+`random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `repeat`, `replace`,
 `reverse`, `round`, `shuffle`, `slice`, `sort`, `sort_by`,
-`sum` e `values`. Se o programa declarar uma delas, vale a dele.
+`sum`, `unique` e `values`. Se o programa declarar uma delas, vale a dele.

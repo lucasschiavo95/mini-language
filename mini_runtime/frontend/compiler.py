@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 
 from mini_runtime.frontend.ast_nodes import (
-    Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, Return, SetField, SetIndex, Struct, Variable,
+    DECLARATIONS, Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, Return, SetField, SetIndex, Struct, Variable,
 )
 from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.diagnostics import SourceError
@@ -393,7 +393,7 @@ class Compiler(NodeVisitor):
                     self.token = node.token
                     declare(node, names)
                     names.add(node.name)
-        self.statements([node for node in nodes if not isinstance(node, (Function, Extern, Struct, Enum))])
+        self.statements([node for node in nodes if not isinstance(node, DECLARATIONS)])
         return self.code
 
     def declare_type(self, node, names):

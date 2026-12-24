@@ -4,7 +4,7 @@ from dataclasses import fields, is_dataclass
 from pathlib import Path
 
 from mini_runtime.frontend.ast_nodes import (
-    Call, CallValue, Enum, ExpressionStatement, Extern, Function, Import, Lambda, Print, Return, Struct,
+    DECLARATIONS, Call, CallValue, ExpressionStatement, Function, Import, Lambda, Print, Return,
 )
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.defaults import place_constants
@@ -17,7 +17,6 @@ from mini_runtime.runtime.limits import Budget
 from mini_runtime.runtime.vm import execute
 from mini_runtime.semantics.checker import check
 
-DECLARATIONS = (Function, Extern, Struct, Enum)
 # These only confirm that they ran.
 ACTIONS = {"append", "assert", "eprint", "fail", "log_info", "log_warn", "log_error", "write_text"}
 

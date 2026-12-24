@@ -4,7 +4,7 @@ from mini_runtime.frontend.hints import syntax_advice
 from mini_runtime.frontend.lexer import Token
 
 # "try", "catch" and "finally" are only reserved where a statement starts,
-# "match" only where a value to match follows it and "enum" only before a name.
+# "match" only where a value to match follows it, and "enum" and "type" only before a name.
 KEYWORDS = frozenset((
     "let", "const", "if", "else", "while", "print", "true", "false", "fn", "return", "and", "or", "not",
     "import", "struct", "extern", "from", "as", "for", "in", "break", "continue",

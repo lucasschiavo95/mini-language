@@ -1,5 +1,15 @@
 # Alterações do Mini
 
+## 2.31.0
+
+- `if let Some(x) = valor { ... } else { ... }` roda o bloco se o valor servir no caso, e `while let` repete enquanto
+  servir, como em `while let Some(linha) = read_line() { ... }`.
+- `type Notas = dict[string, list[float]]` dá outro nome a um tipo, também para quem importa o módulo.
+- `min` e `max` aceitam uma lista e também textos.
+- Novas funções `unique`, `repeat`, `count`, `char_code` e `char_from_code`, também em C. Uma função do programa com um
+  desses nomes continua valendo no lugar da nova.
+- O erro de um caso como `if let x = busca` diz como escrever `Some(x)`.
+
 ## 2.30.1
 
 - `main.py` diz quais opções de saída não podem ser usadas juntas.

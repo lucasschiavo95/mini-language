@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 
-from mini_runtime.editor.symbols import Symbols, key
+from mini_runtime.editor.symbols import TYPES, Symbols, key
 from mini_runtime.frontend.ast_nodes import Import
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import lsp_range
@@ -135,10 +135,10 @@ class Workspace:
                 target = self.module(path, module)
                 other = indexes.get(target)
                 symbol = other.root.names.get(name) if other else None
-                if symbol is None or not (symbol.exported or symbol.kind in ("function", "struct", "enum")):
+                if symbol is None or not (symbol.exported or symbol.kind in ("function", *TYPES)):
                     continue
                 found[path, key(token)] = (target, symbol, token)
-                params = other.parameters.get(symbol, {})
+                params = other.parameters.get(other.target(symbol), {})
                 for label in getattr(call, "label_tokens", ()):
                     if label and label.value in params:
                         found[path, key(label)] = (target, params[label.value], label)

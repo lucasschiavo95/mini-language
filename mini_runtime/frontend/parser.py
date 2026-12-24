@@ -1,7 +1,7 @@
 """Recursive-descent parser for Mini statements."""
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Block, Break, Case, Constant, Continue, Enum, ExpressionStatement, For, Function, If, Index, Item, ListLiteral, Match,
-    Member, Print, Return, SetField, SetIndex, Shape, Struct, Try, Unpack, Update, Variable, While,
+    Assign, Block, Break, Case, Constant, Continue, Enum, ExpressionStatement, For, Function, If, Index, Item, ListLiteral, Literal,
+    Match, Member, Print, Return, SetField, SetIndex, Shape, Struct, Try, Unpack, Update, Variable, While,
 )
 from mini_runtime.frontend.cursor import KEYWORDS, TokenCursor
 from mini_runtime.frontend.declarations import DeclarationParser
@@ -14,7 +14,7 @@ from mini_runtime.semantics.type_algebra import collection
 
 DECLARATIONS = {
     "import": "importações só podem aparecer",
-    **dict.fromkeys(("fn", "extern", "struct", "enum"), "funções, estruturas e enums devem ser declarados"),
+    **dict.fromkeys(("fn", "extern", "struct", "enum", "type"), "funções, estruturas, enums e tipos devem ser declarados"),
 }
 
 
@@ -191,9 +191,25 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return value
 
     def if_statement(self):
+        if self.accept("let"):
+            return self.matching_block(self.previous, self.alternative)
         condition = self.subject()
         self.separators()
         return If(condition, self.block(), self.alternative())
+
+    def matching_block(self, token, parse_otherwise):
+        """Parse the rest of if let or while let as a match with one case and what runs when it does not fit."""
+        patterns = self.case_patterns()
+        self.expect("=")
+        value = self.subject()
+        self.separators()
+        fits = self.mark(Case(patterns, self.block()), token)
+        end = self.previous
+        otherwise = parse_otherwise()
+        complete = isinstance(otherwise, Block)
+        node = Match(value, [fits, self.mark(Case([], otherwise if complete else Block([], end, end)), token)])
+        node.lacks_else = not complete
+        return self.mark(node, token)
 
     def alternative(self):
         """Parse else, which may be followed by a block or directly by another if."""
@@ -207,11 +223,11 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return Block([self.statement()], start, self.previous)
 
     def starts_statement(self):
-        """Tell the statement from an anonymous function and from a variable or function with the name match or enum."""
+        """Tell the statement from an anonymous function and from a variable or function with the name match, enum or type."""
         following = self.tokens[self.index + 1]
         if self.current.value == "fn":
             return following.value != "(" or not self.depth
-        if self.current.value == "enum":
+        if self.current.value in ("enum", "type"):
             return following.kind == "NAME" and following.value not in KEYWORDS
         return self.current.value != "match" or self.starts_match(following)
 
@@ -287,15 +303,19 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
                 raise SourceError("else deve ser o último caso", case.token)
         return Match(value, cases)
 
+    def case_patterns(self):
+        patterns = [self.case_pattern()]
+        while self.accept(","):
+            patterns.append(self.case_pattern())
+        return patterns
+
     def match_case(self):
         patterns, guard = [], None
         if self.accept("else"):
             if self.current.value == "if":
                 self.error("else não aceita condição; use um if dentro do bloco")
         else:
-            patterns.append(self.case_pattern())
-            while self.accept(","):
-                patterns.append(self.case_pattern())
+            patterns = self.case_patterns()
             if self.accept("if"):
                 guard = self.subject()
         self.separators()
@@ -381,6 +401,12 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return node
 
     def while_statement(self):
+        token = self.previous
+        if self.accept("let"):
+            # The loop leaves in the case that accepts the other values.
+            leave = Block([self.mark(Break(), token)], token, token)
+            loop = self.matching_block(self.previous, lambda: leave)
+            return While(self.mark(Literal(True), token), Block([loop], loop.cases[0].body.start, self.previous))
         condition = self.subject()
         self.separators()
         return While(condition, self.block())
@@ -406,6 +432,7 @@ STATEMENTS = {
     "import": Parser.import_statement,
     "struct": Parser.struct_statement,
     "enum": Parser.enum_statement,
+    "type": Parser.type_statement,
     "fn": Parser.function_statement,
     "try": Parser.try_statement,
     "return": Parser.return_statement,

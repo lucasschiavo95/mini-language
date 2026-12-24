@@ -112,6 +112,17 @@ def total(kind, types, args):
     return f"{'sum_i' if kind == 'int' else 'sum_f'}({args[0]}, {args[1] if len(args) == 2 else '0'})"
 
 
+def extreme(name):
+    def call(kind, types, args):
+        if len(args) == 1:
+            return unbox(kind, f"list_extreme({args[0]}, '{member_field(kind)}', {'true' if name == 'min' else 'false'})")
+        first, second = args
+        op = "<" if name == "min" else ">"
+        chosen = f"strcmp({second}, {first}) {op} 0" if kind == "string" else f"{second} {op} {first}"
+        return f"({chosen} ? {second} : {first})"
+    return call
+
+
 def round_number(kind, types, args):
     return f"round_places({args[0]}, {args[1]})" if len(args) == 2 else f"whole(nearbyint({args[0]}))"
 
@@ -156,8 +167,12 @@ BUILTIN_CALLS = {
     "random_item": lambda kind, types, args: unbox(kind, f"random_item({args[0]})"),
     "shuffle": helper("list_shuffle"),
     "replace": helper("text_replace"),
-    "min": lambda kind, types, args: f"({args[1]} < {args[0]} ? {args[1]} : {args[0]})",
-    "max": lambda kind, types, args: f"({args[1]} > {args[0]} ? {args[1]} : {args[0]})",
+    "min": extreme("min"),
+    "max": extreme("max"),
+    "repeat": lambda kind, types, args: f"{'text' if kind == 'string' else 'list'}_repeat({args[0]}, {args[1]})",
+    "unique": lambda kind, types, args: f"list_unique({args[0]}, '{member_field(split_type(kind)[1][0])}')",
+    "char_code": helper("char_code"),
+    "char_from_code": helper("char_from_code"),
     "fail": lambda kind, types, args: f"(fail_reported({args[0]}), false)",
     "sqrt": helper("root"),
     "abs": absolute,

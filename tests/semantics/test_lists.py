@@ -24,6 +24,42 @@ let fs: list[fn(int) -> int] = [d] + [fn(x) => x + 1]
 fs += [fn(x) => x - 1]
 print(map(fs, fn(f) => f(10)))""", ["[20, 11, 9]"])
 
+    def test_smallest_and_largest(self):
+        self.assert_output("""print(min([3, 1, 2])); print(max([3.5, 1.0])); print(max(["b", "ã", "z"])); print(min("b", "a"))
+print(max(2, 5)); print(reduce([4, 9, 2], 0, max)); print(map([[1, 5], [2]], fn(x) => max(x)))""",
+                           ["1", "3.5", "ã", "a", "5", "9", "[5, 2]"])
+        kinds = "exige uma lista ou dois valores do mesmo tipo, que pode ser int, float ou string"
+        self.assert_refused({"min([true])": kinds, "max(1, 2.0)": kinds, "min(1)": kinds, "min(1, 2, 3)": kinds, "min()": kinds,
+                             "let v: list[int] = []; max(v)": "max exige uma lista com elementos"})
+        self.assert_refused({"min([true])": kinds, "max([1, 2.0])": kinds, "min(1)": kinds, "min([])": "com elementos"}, typed=False)
+
+    def test_repeat_unique_and_count(self):
+        self.assert_output("""let v: list[string] = []
+print(repeat("ab", 3)); print(repeat("a", -1) + "|" + repeat("", 9000000000)); print(repeat([1, 2], 2)); print(repeat(v, 9))
+let m = repeat([[0]], 2); append(m[0], 1); print(m)
+print(unique([3, 1, 3, 2, 1])); print(unique(["b", "a", "b"])); print(unique([1.5, 0.0, -0.0])); print(unique(v))
+print(count([1, 2, 3], fn(x) => x % 2 == 1)); print(count(v, fn(s) => true)); print(map([[1, 1], [2]], unique))""",
+                           ["ababab", "|", "[1, 2, 1, 2]", "[]", "[[0, 1], [0, 1]]", "[3, 1, 2]", "['b', 'a']", "[1.5, 0.0]", "[]",
+                            "2", "0", "[[1], [2]]"])
+        self.assert_refused({
+            "repeat(3, 3)": "repeat exige lista ou string e a quantidade de vezes", 'repeat("a", 1.0)': "repeat exige",
+            'repeat("ab", 9000000000)': "Limite de tamanho de string", "repeat([1], 9000000)": "Limite de tamanho de coleção",
+            "unique([[1]])": "unique exige lista de int, float ou string", "count([1])": "count exige lista e função",
+            "count([1], fn(x) => x)": "esperado bool",
+        })
+        self.assert_refused({"unique([1, 2.0])": "unique exige", "count([1], fn(x) => x)": "count exige função que retorne bool"}, typed=False)
+
+    def test_character_codes(self):
+        self.assert_output("""for c in ["a", "é", "€", "😀"] { print(char_code(c)); assert(char_from_code(char_code(c)) == c) }
+print(char_from_code(65)); print(map(["a", "b"], char_code))""", ["97", "233", "8364", "128512", "A", "[97, 98]"])
+        one, valid = "char_code exige um texto com um só caractere", "char_from_code exige um código Unicode, de 1 a 1114111"
+        self.assert_refused({'char_code("")': one, 'char_code("ab")': one, **{
+            f"char_from_code({code})": valid for code in (0, -1, 55296, 57343, 1114112)}})
+
+    def test_program_may_declare_the_new_names(self):
+        self.assert_output("fn count(n: int) -> int { return n }; fn repeat() { print(3) }; let unique = 5\n"
+                           "repeat(); print(count(2) + unique)", ["3", "7"])
+
     def test_join_errors(self):
         self.assert_refused({
             "print([1] + 2)": r"\+ não aceita list\[int\] e int; use \[valor\] para juntar um elemento",

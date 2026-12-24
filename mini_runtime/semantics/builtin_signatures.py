@@ -182,10 +182,3 @@ def number_type(name, value):
     if value not in ("int", "float"):
         raise ValueError(f"{name} exige número")
     return "float" if name == "sqrt" else value
-
-
-@rule("min", "max")
-def smaller_or_larger_type(name, first, second):
-    if first not in ("int", "float") or first != second:
-        raise ValueError(f"{name} exige dois números do mesmo tipo")
-    return first
