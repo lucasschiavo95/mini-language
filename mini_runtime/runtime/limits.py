@@ -7,9 +7,12 @@ from mini_runtime.runtime.policy.capabilities import Policy
 from mini_runtime.runtime.randomness import RandomNumbers
 
 
+MAX_STEPS = 10_000_000  # Stops an endless loop in a few seconds.
+
+
 @dataclass(frozen=True)
 class Limits:
-    max_steps: int | None = 100_000
+    max_steps: int | None = MAX_STEPS
     max_depth: int = 200
     max_tasks: int = 32
     max_workers: int = 8
@@ -135,7 +138,7 @@ class Budget:
 
 
 def add_limit_options(parser):
-    parser.add_argument("--max-steps", type=int, default=100_000, help="Limite total de instruções; 0 desativa")
+    parser.add_argument("--max-steps", type=int, default=MAX_STEPS, help="Limite total de instruções; 0 desativa")
     parser.add_argument("--max-depth", type=int, default=200)
     parser.add_argument("--max-tasks", type=int, default=32)
     parser.add_argument("--workers", type=int, default=8)

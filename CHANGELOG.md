@@ -5,7 +5,10 @@
 - As opções de um caso do `match` podem dar os mesmos nomes a valores, como em `Saque(v), Envio(_, v) { ... }`.
 - Os erros dizem o que escrever no lugar do que outras linguagens têm, como `elif`, `null`, `i++`, `0..3` ou
   `Ponto { x: 1 }`.
+- O limite padrão de instruções passou de 100 mil para 10 milhões, também no depurador. `--max-steps 100000` volta ao
+  anterior.
 - O erro do limite de instruções mostra o limite e como mudá-lo.
+- Um programa que esgota a memória termina com um erro, sem o traceback do Python.
 
 ## 2.29.0
 

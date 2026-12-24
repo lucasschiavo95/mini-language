@@ -88,8 +88,8 @@ class Adapter(DapProtocol, DapRequests):
             check(nodes)
             code = Compiler().program(nodes)
             with contextlib.redirect_stdout(Output(self)):
-                execute(code, trace=self.trace, limits=Limits(max_steps=1_000_000,
-                        policy=None if self.allow_system_access else Policy()))
+                execute(code, trace=self.trace, limits=Limits(
+                    policy=None if self.allow_system_access else Policy()))
         except DebugAbort:
             pass
         except Exception as error:

@@ -1,9 +1,11 @@
 """Limits on work, depth and value sizes."""
+import contextlib
+import io
 import unittest
 
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.vm import execute
-from mini_runtime.tooling.runner import prepare
+from mini_runtime.tooling.runner import guarded, prepare
 from tests.support import capture
 
 
@@ -15,6 +17,18 @@ class LimitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Limite de instruções"):
             execute(prepare(source, ".", typed=True), limits=Limits(max_steps=12))
         self.assertEqual(capture(prepare(source, ".", typed=True), limits=Limits(max_steps=100)), "3\n")
+
+    def test_default_allows_ordinary_work(self):
+        source = "let n = 0; for i in range(30000) { n += i }; print(n)"  # More than 100 thousand instructions.
+        self.assertEqual(capture(prepare(source, ".", typed=True)), "449985000\n")
+
+    def test_exhausted_memory_is_an_error(self):
+        def exhaust():
+            raise MemoryError
+
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(guarded(exhaust), 1)
+        self.assertEqual(errors.getvalue(), "Erro: memória insuficiente\n")
 
     def test_depth_and_invalid_limits(self):
         source = "fn f(n: int) -> int { if n == 0 { return 0 }; return f(n - 1) }; print(f(8))"
