@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.30 specification."""
+"""Executable examples for the Mini 2.31 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.30"
+SPEC_VERSION = "2.31"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -72,6 +72,10 @@ CASES = [
     ("let xs = [1]; let [a, b] = xs", None, "esperado 2, recebido 1"),
     ('print($"{2.5:.2}|{-7:05}|{"a":3}|{1:3}|{"é":^3}")', ["2.50|-0007|a  |  1| é "], None),
     ('print($"{1:.2}")', None, "casas decimais exigem float"),
+    ('print($"{1234567.5:.,2}|{1234567.5:,.2}|{1234.5:,2}|{-1234:.}|{999:,}|{1234.5:.}|{1000:7,}")',
+     ["1.234.567,50|1,234,567.50|1234,50|-1.234|999|1.234,5|  1,000"], None),
+    ('print($"{1.0:..2}")', None, "são diferentes"),
+    ('print($"{"a":,}")', None, "separador de milhar exige"),
     ('let t = """\n    a\n\n      "b"\n    """\nprint(t)', ["a", "", '  "b"'], None),
     ('let t = """\n  a\n b\n  """', None, "mesma indentação"),
     ('print("b" in {"a": 1}); print("a" < "b")', ["false", "true"], None),

@@ -133,11 +133,15 @@ class Interpolation:
 
 @dataclass
 class Formatted:
-    """A value of a $"..." string with a format: the alignment (<, >, ^, 0 or none), the width and the decimal places."""
+    """A value of a $"..." string with a format: the alignment (<, >, ^, 0 or none), the width, the decimal places and the marks.
+
+    The last mark comes before the decimal places, and the one before it, if any, separates the thousands.
+    """
     value: object
     align: str
     width: int
     places: int | None
+    marks: str = ""
 
 
 @dataclass

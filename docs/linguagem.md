@@ -47,7 +47,12 @@ Depois do valor, `:` e um formato definem as casas decimais e a largura:
 | `{"chá":>5}` | `  chá` | Alinhado à direita; `<` alinha à esquerda e `^` centraliza |
 | `{7:03}` | `007` | Completado com zeros |
 | `{12.5:8.2}` | `   12.50` | Largura e casas decimais |
+| `{1234.5:.,2}` | `1.234,50` | Ponto nos milhares e vírgula nas casas decimais |
+| `{1234.5:,.2}` | `1,234.50` | Vírgula nos milhares e ponto nas casas decimais |
+| `{1234567:.}` | `1.234.567` | Só o separador de milhar, `.` ou `,`, também para `int` |
+| `{1234.5:,2}` | `1234,50` | Vírgula nas casas decimais, sem separar os milhares |
 
+O separador de milhar vem depois da largura, como em `{total:>12.,2}`, e não se combina com zeros à esquerda.
 O formato é escrito no próprio texto e não aceita variáveis. Para casas decimais de um `int`, converta-o
 com `as_float`.
 

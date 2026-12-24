@@ -33,7 +33,7 @@ CORE_ARITIES = {
                      "assert", "json_parse", "json_stringify", "json_as_string",
                      "json_as_int", "http_get", "to_int", "to_float", "to_string", "freeze", "thaw", "fail"), 1),
     "Nothing": 0,
-    FORMAT: 4,
+    FORMAT: 5,
     COMPARE: 3,
     **dict.fromkeys(("value_or", "write_text", "get", "json_get"), 2),
 }
@@ -77,7 +77,7 @@ def value_arity(name):
 def check_arity(name, count):
     if name not in CORE_ARITIES:
         raise ValueError(f"Função embutida desconhecida: {name}")
-    if count != CORE_ARITIES[name]:
+    if count != CORE_ARITIES[name] and (name, count) != (FORMAT, 4):  # Older files leave out the marks.
         raise ValueError(f"Quantidade incorreta de argumentos em {name}")
 
 

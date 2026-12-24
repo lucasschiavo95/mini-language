@@ -33,10 +33,12 @@ def to_string(kind, types, args):
 
 
 def format_text(kind, types, args):
-    value, align, width, places = args
+    value, align, width, places, marks = args
     text = {"int": f"integer_text({value})", "string": value, "bool": f'({value} ? "true" : "false")',
             "float": f"places_text({value}, {places})"}[types[0]]
-    return f"format_text({text}, {align}, {width}, {'true' if types[0] in ('int', 'float') else 'false'})"
+    if types[0] not in ("int", "float"):
+        return f"format_text({text}, {align}, {width}, false)"
+    return f"format_text(marked_text({text}, {marks}), {align}, {width}, true)"
 
 
 def to_int(kind, types, args):

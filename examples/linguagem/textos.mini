@@ -23,6 +23,6 @@ let pedido = 42
 print($"""
 
     Pedido {pedido:06}
-      Total: R$ {replace($"{total:.2}", ".", ",")}
+      Total: R$ {total:.,2}
     Obrigado e "volte sempre"!
     """)

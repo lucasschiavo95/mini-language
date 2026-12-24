@@ -42,26 +42,41 @@ def to_float(value):
     return result
 
 
-def format_problem(kind, align, places):
+def format_problem(kind, align, places, marks):
     """Explain why a type does not take a format, or return None."""
     if places is not None and kind != "float":
         return f"casas decimais exigem float, recebido {kind}" + ("; use as_float(valor)" if kind == "int" else "")
     if align == "0" and kind not in ("int", "float"):
         return f"zeros à esquerda exigem int ou float, recebido {kind}"
+    if marks and kind not in ("int", "float"):
+        return f"separador de milhar exige int ou float, recebido {kind}"
     return None
 
 
-def format_value(value, align, width, places):
-    """Return the text of a value of a $"..." string with a format. Without places, places is -1."""
+def marked(text, marks):
+    """Return the text of a number with the given separator of thousands, if any, and decimal mark."""
+    digits = re.match("-?[0-9]*", text)[0]
+    rest = text[len(digits):].replace(".", marks[-1])
+    return re.sub("(?<=[0-9])(?=([0-9]{3})+$)", marks[:-1], digits) + rest
+
+
+def format_value(value, align, width, places, marks=""):
+    """Return the text of a value of a $"..." string with a format. Without places, places is -1.
+
+    Files made by versions without separators of thousands do not give the marks.
+    """
     if type(value) not in (int, float, bool, str) or align not in ("", "<", ">", "^", "0") or not (
-            type(width) is type(places) is int and 0 <= width <= MAX_WIDTH and -1 <= places <= MAX_PLACES):
+            type(width) is type(places) is int and 0 <= width <= MAX_WIDTH and -1 <= places <= MAX_PLACES) or (
+            marks not in ("", ",", ",.", ".,") or align == "0" and len(marks) == 2):
         raise ValueError("formato inválido")
-    problem = format_problem(PRIMITIVE_NAMES[type(value)], align, None if places == -1 else places)
+    problem = format_problem(PRIMITIVE_NAMES[type(value)], align, None if places == -1 else places, marks)
     if problem:
         raise ValueError(problem)
     text = to_string(value) if places == -1 else f"{value:.{places}f}"
     if places != -1 and not text.strip("-0."):
         text = text.removeprefix("-")  # A value that rounds to zero has no sign.
+    if marks:
+        text = marked(text, marks)
     if align == "0":
         sign = "-" if text.startswith("-") else ""
         return sign + text.removeprefix("-").rjust(width - len(sign), "0")

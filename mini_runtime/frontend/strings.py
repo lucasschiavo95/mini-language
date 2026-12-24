@@ -6,7 +6,7 @@ from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.runtime.conversions import MAX_PLACES, MAX_WIDTH
 
-FORMAT = re.compile(r"([<>^]?)(0?)([1-9][0-9]*)?(?:\.([0-9]+))?")
+FORMAT = re.compile(r"([<>^]?)(0?)([1-9][0-9]*)?([.,](?![0-9]))?(?:([.,])([0-9]+))?")
 ESCAPE = re.compile(r'(\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))|\\(?:u|.)?', re.DOTALL)
 QUOTE = re.compile(r'(\\.)|"', re.DOTALL)
 
@@ -60,11 +60,18 @@ def unindent(token, pieces):
 
 
 def value_format(token):
-    """Read a format like :>8.2 and return the alignment, the width and the decimal places, or None without places."""
+    """Read a format like :>8.2 or :.,2 and return the alignment, the width, the decimal places, or None, and the marks."""
     match = FORMAT.fullmatch(token.value[1:].strip())
     if not match or not any(match.groups()) or not match[3] and (match[1] or match[2]) or match[1] and match[2]:
-        raise SourceError("formato inválido; use, por exemplo, {valor:.2}, {valor:10}, {valor:>10} ou {valor:05}", token)
-    width, places = int((match[3] or "0")[:9]), match[4] and int(match[4][:9])
+        raise SourceError("formato inválido; use, por exemplo, {valor:.2}, {valor:.,2}, {valor:10}, {valor:>10} ou {valor:05}", token)
+    group, point = match[4] or "", match[5]
+    if group and group == point:
+        raise SourceError("o separador de milhar e o decimal são diferentes; use {valor:.,2} ou {valor:,.2}", token)
+    if group and match[2]:
+        raise SourceError("um formato tem zeros à esquerda ou separador de milhar, não os dois", token)
+    width, places = int((match[3] or "0")[:9]), match[6] and int(match[6][:9])
     if width > MAX_WIDTH or (places or 0) > MAX_PLACES:
         raise SourceError(f"o formato aceita largura até {MAX_WIDTH} e até {MAX_PLACES} casas decimais", token)
-    return match[1] or match[2], width, places
+    # A point alone is what numbers already have.
+    marks = group + (point or {",": ".", ".": ","}.get(group, "."))
+    return match[1] or match[2], width, places, "" if marks == "." else marks

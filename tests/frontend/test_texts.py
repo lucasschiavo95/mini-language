@@ -28,6 +28,10 @@ class TextTests(MiniTestCase):
             "7:^4": " 7  ", "7:05": "00007", "-7:05": "-0007", "-12345:03": "-12345", '"ação":6': "ação  ", '"ação":>6': "  ação",
             '"ação":2': "ação", "true:6": "true  ", "1 < 2:>6": "  true", " 7 : 5 ": "    7", '({"a": 1})["a"]:3': "  1",
             "2.5:6": "   2.5", '$"{7:3}":<5': "  7  ",
+            "1234567.5:.,2": "1.234.567,50", "1234567.5:,.2": "1,234,567.50", "1234.5:,2": "1234,50", "1234.5:.": "1.234,5",
+            "1234.5:,": "1,234.5", "1234567:.": "1.234.567", "-1234:,": "-1,234", "-123:.": "-123", "1000:8.": "   1.000",
+            "1000:<8,": "1,000   ", "1000.0:^10.,1": " 1.000,0  ", "-1.5:07,2": "-001,50", "-0.001:.,2": "0,00", "1.0e20:,": "1e+20",
+            "1.5e300:.": "1,5e+300", "-9223372036854775807:.": "-9.223.372.036.854.775.807", " 1000 : . ": "1.000",
         }.items():
             self.assert_output(f'print($"[{{{text}}}]")', [f"[{expected}]"])
         self.assert_output('fn d(x: float, casas: int) -> float { return x }\nprint($"{d(casas: 1, x: 2.0):.1}")', ["2.0"])
@@ -45,10 +49,15 @@ class TextTests(MiniTestCase):
             'print($"{1:5")': "não terminada",
             'print($"{(1:5)}")': r"esperado '\)'",
             **{f'print($"{{1:{text}}}")': "coluna 11: formato inválido"
-               for text in ("", "a", "0", "<", "<05", "5.", "-5", ".2f", "5 5", ",", "n")},
+               for text in ("", "a", "0", "<", "<05", "5._", "-5", ".2f", "5 5", ",2.", ".2,", "_", "n")},
+            **{f'print($"{{1.0:{text}}}")': "são diferentes" for text in ("..2", ",,2")},
+            **{f'print($"{{1:{text}}}")': "não os dois" for text in ("08.", "08,.2")},
+            'print($"{1:.,2}")': "casas decimais exigem float",
+            'print($"{"a":.}")': "separador de milhar exige int ou float, recebido string",
+            'print($"{true:5,}")': "separador de milhar exige int ou float, recebido bool",
         })
         for arguments in ((1, "x", 5, -1), (1, "", -1, -1), (1, "", True, -1), (1, "", 1001, -1), (1.0, "", 1, 16), (None, "", 1, -1),
-                          (1, "", 1, 0), (True, "0", 5, -1)):
+                          (1, "", 1, 0), (True, "0", 5, -1), (1, "", 5, -1, "x"), (1, "0", 5, -1, ",."), (True, "", 5, -1, ",.")):
             with self.subTest(arguments=arguments), self.assertRaises(ValueError):
                 format_value(*arguments)
 

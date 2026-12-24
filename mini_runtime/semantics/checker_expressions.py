@@ -225,7 +225,7 @@ class ExpressionChecks:
             kind = self.expression(part.value if formatted else part, scope)
             if kind not in PRIMITIVES:
                 self.error(part, f"texto aceita int, float, bool e string entre chaves, recebido {kind}")
-            problem = format_problem(kind, part.align, part.places) if formatted else None
+            problem = format_problem(kind, part.align, part.places, part.marks) if formatted else None
             if problem:
                 raise SourceError(self.written(part, problem), part.format_token)
         return "string"

@@ -1,4 +1,4 @@
-# Especificação do Mini 2.30
+# Especificação do Mini 2.31
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -102,8 +102,10 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Strings são ordenadas pelos pontos de código Unicode.
 - Em `$"..."`, cada expressão deve ter tipo primitivo e vira texto como em `to_string`.
   Depois de `:` vem um formato: alinhamento `<`, `>` ou `^`, ou um zero para completar números com
-  zeros depois do sinal; largura mínima em caracteres, até 1000; e `.` com 0 a 15 casas decimais, só
-  para `float`, arredondadas como em `round`. Sem alinhamento, números ficam à direita e o resto à
+  zeros depois do sinal; largura mínima em caracteres, até 1000; separador de milhar `.` ou `,`; e
+  `.` ou `,` com 0 a 15 casas decimais, só para `float`, arredondadas como em `round`. O separador de milhar é diferente do
+  sinal decimal, exige um número e não se combina com o zero do alinhamento. Sem casas decimais, o sinal decimal de um `float`
+  é o que não separa os milhares. Em notação científica, só a parte inteira antes do expoente é separada. Sem alinhamento, números ficam à direita e o resto à
   esquerda. Um valor que as casas pedidas reduzem a zero não tem sinal.
 - Um texto entre `"""` começa na linha seguinte à da abertura e termina antes da linha do fechamento, sem a
   última quebra de linha. A indentação do fechamento é retirada de cada linha, que deve começar com ela;
@@ -192,7 +194,8 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     destino      = nome | expressao "[" expressao "]" | expressao "." nome ;
     interpolada  = "$" aspas { texto | "{" expressao [ ":" formato ] "}" } aspas ;
     aspas        = '"' | '"""' ;
-    formato      = [ "<" | ">" | "^" | "0" ] largura [ "." casas ] | "." casas ;
+    formato      = [ "<" | ">" | "^" | "0" ] largura [ sinais ] | sinais ;
+    sinais       = [ "." | "," ] ( "." | "," ) casas | "." | "," ;
     teste        = "let" opcao { "," opcao } "=" expressao ;
     condicional  = "if" ( expressao | teste ) bloco [ "else" ( bloco | condicional ) ] ;
     selecao      = "match" expressao "{" caso { caso } "}" ;
@@ -268,7 +271,7 @@ das variáveis. Só há um teste quando um texto vem depois de `test`, que conti
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 21 e grava na versão 21.
+O runtime lê bytecode nas versões 1 a 22 e grava na versão 22.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

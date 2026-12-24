@@ -16,8 +16,9 @@ from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, gene
 # 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD; 13 adds type parameters to STRUCT and ENUM;
 # 14 adds the name of a structure to UNPACK; 15 accepts Option in PROPAGATE; 16 adds the type set; 17 adds tuples;
 # 18 accepts tuples in LT, LE, GT and GE; 19 adds to ESCAPE how many loops it leaves before the one that it names;
-# 20 adds APPEND; 21 adds PUT.
-VERSION = 21
+# 20 adds APPEND; 21 adds PUT;
+# 22 adds the marks of numbers to the format of texts.
+VERSION = 22
 # Older files may come from type checkers that accepted more, so the VM still checks the values of their programs.
 TRUSTED_VERSION = 15
 MAX_BYTES = 16_000_000

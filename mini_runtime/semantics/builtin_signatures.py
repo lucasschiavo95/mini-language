@@ -108,7 +108,7 @@ def conversion_type(name, value):
 
 
 @rule(FORMAT)
-def format_type(name, value, align, width, places):
+def format_type(name, value, align, width, places, marks="string"):
     return "string"
 
 

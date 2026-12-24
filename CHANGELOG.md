@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## 2.39.0
+
+- Separador de milhar nos textos: `$"{valor:.,2}"` mostra `1.234.567,50`, e `$"{valor:,.2}"` mostra `1,234,567.50`. O primeiro
+  sinal separa os milhares, e o segundo vem antes das casas decimais.
+- `{valor:.}` e `{valor:,}` só separam os milhares, também de um `int`, e `{valor:,2}` só troca o ponto decimal por vírgula.
+- O formato do bytecode é a versão 22. As anteriores continuam sendo lidas.
+
 ## 2.38.0
 
 - Um `for` entre chaves cria um dicionário: `{a.nome: a.nota for a in alunos if a.nota >= 7.0}`. Ele aceita o mesmo que o `for`
