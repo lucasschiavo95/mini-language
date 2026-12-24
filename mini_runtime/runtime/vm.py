@@ -5,14 +5,14 @@ from mini_runtime.runtime.collections_ops import COLLECTION_OPS, Pairs, current_
 from mini_runtime.runtime.environment import Environment, boolean
 from mini_runtime.runtime.errors import MiniRuntimeError, located
 from mini_runtime.runtime.frozen import Frozen
-from mini_runtime.runtime.limits import Budget, Limits
+from mini_runtime.runtime.limits import MAX_STEPS, Budget, Limits
 from mini_runtime.runtime.operations import OPERATOR_OPS, direct, execute_operator
 from mini_runtime.runtime.runtime_tasks import TaskRuntime
 from mini_runtime.runtime.vm_calls import CallDispatcher, Method, closure
 from mini_runtime.semantics.typesystem import Variant, substitute
 
 
-def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_event=None, trace=None, limits=None, budget=None):
+def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_event=None, trace=None, limits=None, budget=None):
     owner = budget is None
     if owner:
         budget = Budget(limits or Limits(max_steps=None if max_steps == 0 else max_steps), local=True)

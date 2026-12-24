@@ -228,12 +228,14 @@ def escape_unsupported_characters():
 
 
 def guarded(action, *args):
-    """Turn an interruption or an exhausted Python stack into an exit status."""
+    """Turn an interruption or an exhausted stack or memory into an exit status."""
     escape_unsupported_characters()
     try:
         return action(*args)
     except RecursionError:
         return fail("limite de recursão atingido")
+    except MemoryError:
+        return fail("memória insuficiente")
     except KeyboardInterrupt:
         print("Interrompido.", file=sys.stderr)
         return 130
