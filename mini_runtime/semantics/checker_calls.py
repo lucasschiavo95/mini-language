@@ -11,8 +11,9 @@ from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
 from mini_runtime.semantics.builtin_catalog import COPY, FORMAT
 from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_functions import is_function
+from mini_runtime.semantics.checker_types import KEY_PROBLEMS
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, FUNCTIONAL, bind_type, complete_bindings, element_type, generic, is_list, list_type, split_type, substitute,
+    BUILTINS, FUNCTIONAL, KEY_TYPES, bind_type, complete_bindings, element_type, generic, is_list, list_type, split_type, substitute,
     type_variables, unwrapping,
 )
 
@@ -64,6 +65,8 @@ class CallChecks:
             kind = builtin_type(node.name, types)
         except ValueError as error:
             self.error(node, str(error))
+        if node.name == "set" and split_type(kind)[1][0] not in (*KEY_TYPES, "?", *self.type_vars):
+            self.error(node, KEY_PROBLEMS["set"])
         if node.name == "sum" and len(types) == 1 and kind == "float":
             # An empty list does not tell its type at run time.
             node.args.append(at(node.token, Literal(0.0)))
@@ -77,8 +80,8 @@ class CallChecks:
             self.error(node, str(error))
         kind = self.expression(node.args[0], scope)
         fields = self.fields_of(kind)
-        if fields is None and (names or split_type(kind)[0] not in ("list", "dict")):
-            self.error(node.args[0], f"copy {'só troca campos de uma estrutura' if names else 'exige estrutura, lista ou dicionário'}, recebido {kind}")
+        if fields is None and (names or split_type(kind)[0] not in ("list", "dict", "set")):
+            self.error(node.args[0], f"copy {'só troca campos de uma estrutura' if names else 'exige estrutura, lista, dicionário ou conjunto'}, recebido {kind}")
         for name, arg, token in zip(names, node.args[1:], node.label_tokens[1:] if names else ()):
             if name not in fields:
                 raise SourceError(self.written(node, f"campo {name} não existe em {kind}{suggestion(name, fields)}"), token)

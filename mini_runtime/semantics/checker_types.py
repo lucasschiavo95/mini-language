@@ -1,6 +1,9 @@
 """Structures and enums as types, whose type parameters stand for the arguments between brackets."""
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, generic, split_type, substitute, type_variables
 
+KEY_PROBLEMS = {"dict": "chaves de dicionário devem ser string, int ou bool",
+                "set": "os valores de um conjunto devem ser string, int ou bool"}
+
 
 def replaced(fields, arguments):
     return {name: substitute(kind, arguments) for name, kind in fields.items()} if arguments else fields
@@ -44,7 +47,7 @@ class DeclaredTypes:
         return [held for fields in (variants.values() if variants else [self.fields_of(kind)]) for held in fields.values()]
 
     def refuse_keys(self, node, kind):
-        """Report a dictionary whose keys got from a type argument a type that keys cannot have."""
+        """Report a dictionary or set that got from a type argument keys or values of a type that they cannot have."""
         pending = [kind]
         while pending:
             current = pending.pop()
@@ -52,9 +55,9 @@ class DeclaredTypes:
                 continue
             self.valid_types.add(current)
             base, args = split_type(current)
-            if base == "dict" and args and (args[0] in ("float", "json") or split_type(args[0])[1] or self.declared_type(args[0])):
+            if base in ("dict", "set") and args and (args[0] in ("float", "json") or split_type(args[0])[1] or self.declared_type(args[0])):
                 self.valid_types.clear()
-                self.error(node, f"{kind} teria {current}, mas chaves de dicionário devem ser string, int ou bool")
+                self.error(node, f"{kind} teria {current}, mas {KEY_PROBLEMS[base]}")
             pending.extend(self.held_types(current))
 
     def refuse_growth(self, nodes):

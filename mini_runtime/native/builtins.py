@@ -3,7 +3,7 @@
 Each entry receives the result type, the argument types and the C names of the
 arguments.
 """
-from mini_runtime.native.types import box, c_string, member_field, unbox
+from mini_runtime.native.types import box, c_string, key_field, member_field, unbox
 from mini_runtime.semantics.builtin_catalog import FORMAT
 from mini_runtime.semantics.typesystem import split_type
 
@@ -100,12 +100,29 @@ def remove(kind, types, args):
     base, inner = split_type(types[0])
     if base == "list":
         return unbox(kind, f"list_remove({args[0]}, {args[1]})")
-    return unbox(kind, f"dict_remove({args[0]}, {box(inner[0], args[1])})")
+    if base == "set":
+        return f"set_remove({args[0]}, {box(inner[0], args[1])})"
+    return unbox(kind, f"dict_remove({args[0]}, '{key_field(inner[0])}', {box(inner[0], args[1])})")
 
 
 def insert(kind, types, args):
     item_type = split_type(types[0])[1][0]
     return f"list_insert({args[0]}, {args[1]}, {box(item_type, args[2])})"
+
+
+def make_set(kind, types, args):
+    field = key_field(split_type(kind)[1][0])
+    return f"set_from_list('{field}', {args[0]})" if args else f"dict_new('{field}')"
+
+
+def add(kind, types, args):
+    item_type = types[1]
+    return f"set_add({args[0]}, '{key_field(item_type)}', {box(item_type, args[1])})"
+
+
+def combine(name, *extra):
+    """Call a C function that makes a set from two others."""
+    return lambda kind, types, args: f"{name}('{key_field(split_type(kind)[1][0])}', {', '.join([*args, *extra])})"
 
 
 def total(kind, types, args):
@@ -154,7 +171,12 @@ BUILTIN_CALLS = {
     "remove": remove,
     "insert": insert,
     "reverse": lambda kind, types, args: f"{'text' if kind == 'string' else 'list'}_reverse({args[0]})",
-    "values": helper("dict_value_list"),
+    "values": lambda kind, types, args: f"dict_{'key' if split_type(types[0])[0] == 'set' else 'value'}_list({args[0]})",
+    "set": make_set,
+    "add": add,
+    "union": combine("set_union"),
+    "intersection": combine("set_select", "true"),
+    "difference": combine("set_select", "false"),
     "sum": total,
     "round": round_number,
     "floor": lambda kind, types, args: f"whole(floor({args[0]}))",

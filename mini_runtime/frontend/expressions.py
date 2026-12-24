@@ -184,6 +184,8 @@ class ExpressionParser:
 
     def dictionary_entry(self):
         key = self.expression()
+        if self.current.value in (",", "}"):
+            self.error("esperado ':' depois da chave; para um conjunto, use set([a, b])")
         self.expect(":")
         return key, self.expression()
 

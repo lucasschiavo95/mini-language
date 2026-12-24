@@ -13,7 +13,7 @@ from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.policy.capabilities import Policy
 from mini_runtime.runtime.vm import execute
 from mini_runtime.semantics.checker import check
-from mini_runtime.semantics.typesystem import Record, Variant
+from mini_runtime.semantics.typesystem import Record, Set, Variant
 
 
 class DebugAbort(BaseException):
@@ -105,7 +105,7 @@ class Adapter(DapProtocol, DapRequests):
         return reference
 
     def reference(self, value):
-        return self.remember(value) if isinstance(value, (dict, list, Record, Variant)) else 0
+        return self.remember(value) if isinstance(value, (dict, list, Set, Record, Variant)) else 0
 
     def describe(self, name, value):
         display = str(value) if isinstance(value, Record) else repr(value)

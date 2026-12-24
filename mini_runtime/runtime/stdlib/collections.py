@@ -1,9 +1,13 @@
 """Collection built-ins."""
+from mini_runtime.runtime.keys import holds
 from mini_runtime.runtime.numeric import check_number
-from mini_runtime.semantics.type_algebra import Variant, compatible, element_type, is_list, list_type, split_type
+from mini_runtime.runtime.sets import Set, difference, intersection, make_set, two_sets, union
+from mini_runtime.semantics.type_algebra import (
+    Variant, compatible, element_type, generic, is_list, list_type, merge_types, split_type,
+)
 
 NAMES = {"range", "append", "sort", "slice", "remove", "insert", "reverse", "find", "values", "sum",
-         "min", "max", "repeat", "unique"}
+         "min", "max", "repeat", "unique", "set", "add", "union", "intersection", "difference"}
 SORTABLE = (int, float, str)
 SORTABLE_TYPES = ("int", "float", "string")
 
@@ -20,7 +24,8 @@ def range_type(types):
 
 def append_type(types):
     if len(types) != 2 or not is_list(types[0]) or not compatible(types[1], element_type(types[0])):
-        raise ValueError("append exige lista e elemento compatível")
+        hint = "; para um conjunto, use add(conjunto, valor)" if types and split_type(types[0])[0] == "set" else ""
+        raise ValueError("append exige lista e elemento compatível" + hint)
     return "bool"
 
 
@@ -34,7 +39,8 @@ def unique_type(types):
 
 def sortable_list(name, types):
     if len(types) != 1 or not is_list(types[0]) or element_type(types[0]) not in (*SORTABLE_TYPES, "?"):
-        raise ValueError(f"{name} exige lista de int, float ou string")
+        hint = "; use values(conjunto)" if types and split_type(types[0])[0] == "set" else ""
+        raise ValueError(f"{name} exige lista de int, float ou string{hint}")
     return types[0]
 
 
@@ -62,9 +68,9 @@ def slice_type(types):
 
 def remove_type(types):
     base, args = split_type(types[0]) if len(types) == 2 else ("", ())
-    if base not in ("list", "dict") or not compatible(types[1], "int" if base == "list" else args[0]):
-        raise ValueError("remove exige lista e índice, ou dicionário e chave")
-    return args[-1]
+    if base not in ("list", "dict", "set") or not compatible(types[1], "int" if base == "list" else args[0]):
+        raise ValueError("remove exige lista e índice, dicionário e chave, ou conjunto e valor")
+    return "bool" if base == "set" else args[-1]
 
 
 def insert_type(types):
@@ -88,9 +94,32 @@ def find_type(types):
 
 def values_type(types):
     base, args = split_type(types[0]) if len(types) == 1 else ("", ())
-    if base != "dict":
-        raise ValueError("values exige dicionário")
-    return list_type(args[1])
+    if base not in ("dict", "set"):
+        raise ValueError("values exige dicionário ou conjunto")
+    return list_type(args[-1])
+
+
+def set_type(types):
+    if len(types) > 1 or types and not is_list(types[0]):
+        raise ValueError("set exige uma lista, ou nada para um conjunto vazio")
+    return generic("set", element_type(types[0]) if types else "?")
+
+
+def add_type(types):
+    base, args = split_type(types[0]) if len(types) == 2 else ("", ())
+    if base != "set" or not compatible(types[1], args[0]):
+        hint = "; para uma lista, use append(lista, valor)" if base == "list" else ""
+        raise ValueError("add exige conjunto e valor compatível" + hint)
+    return "bool"
+
+
+def sets_type(name):
+    def rule(types):
+        kind = merge_types(*types) if len(types) == 2 else None
+        if kind is None or split_type(kind)[0] != "set":
+            raise ValueError(f"{name} exige dois conjuntos do mesmo tipo")
+        return kind
+    return rule
 
 
 def sum_type(types):
@@ -106,7 +135,8 @@ def sum_type(types):
 RULES = {"range": range_type, "append": append_type, "sort": sort_type, "slice": slice_type, "remove": remove_type,
          "insert": insert_type, "reverse": reverse_type, "find": find_type, "values": values_type,
          "sum": sum_type, "min": extreme_type("min"), "max": extreme_type("max"), "repeat": repeat_type,
-         "unique": unique_type}
+         "unique": unique_type, "set": set_type, "add": add_type,
+         **{name: sets_type(name) for name in ("union", "intersection", "difference")}}
 
 
 def call(name, values, budget=None):
@@ -181,14 +211,16 @@ def take_slice(values, budget):
 
 
 def remove(values, budget):
-    if len(values) != 2 or type(values[0]) not in (list, dict):
-        raise ValueError("remove exige lista e índice, ou dicionário e chave")
+    if len(values) != 2 or type(values[0]) not in (list, dict, Set):
+        raise ValueError("remove exige lista e índice, dicionário e chave, ou conjunto e valor")
     container, key = values
+    if type(container) is Set:
+        return container.remove(key)
     if type(container) is list:
         if type(key) is not int:
             raise ValueError("Índice de lista exige int")
         return container.pop(key)
-    if type(key) not in (str, int, bool) or key not in container or type(next(iter(container))) is not type(key):
+    if not holds(container, key):
         raise ValueError(f"Chave não encontrada: {key}")
     return container.pop(key)
 
@@ -211,10 +243,14 @@ def find(values, budget):
     return Variant("Nothing", None) if position < 0 else Variant("Some", position)
 
 
-def dictionary_values(values, budget):
-    if len(values) != 1 or type(values[0]) is not dict:
-        raise ValueError("values exige dicionário")
-    return list(values[0].values())
+def all_values(values, budget):
+    if len(values) != 1 or type(values[0]) not in (dict, Set):
+        raise ValueError("values exige dicionário ou conjunto")
+    return list(values[0].values() if type(values[0]) is dict else values[0])
+
+
+def combine(name, action):
+    return lambda values, budget: action(*two_sets(name, values))
 
 
 def add_all(values, budget):
@@ -232,5 +268,7 @@ def add_all(values, budget):
 
 
 ACTIONS = {"range": make_range, "sort": sort, "slice": take_slice, "remove": remove,
-           "reverse": reverse, "find": find, "values": dictionary_values, "sum": add_all,
-           "min": extreme("min", min), "max": extreme("max", max), "repeat": repeat, "unique": unique}
+           "reverse": reverse, "find": find, "values": all_values, "sum": add_all,
+           "min": extreme("min", min), "max": extreme("max", max), "repeat": repeat, "unique": unique,
+           "set": lambda values, budget: make_set(values), "union": combine("union", union),
+           "intersection": combine("intersection", intersection), "difference": combine("difference", difference)}

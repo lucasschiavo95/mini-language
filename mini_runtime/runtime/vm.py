@@ -7,6 +7,7 @@ from mini_runtime.runtime.errors import MiniRuntimeError, located
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.limits import MAX_STEPS, Budget, Limits
 from mini_runtime.runtime.operations import OPERATOR_OPS, direct, execute_operator
+from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.runtime_tasks import TaskRuntime
 from mini_runtime.runtime.vm_calls import CallDispatcher, Method, closure
 from mini_runtime.semantics.typesystem import Variant, substitute
@@ -192,8 +193,8 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
                     stack.append(current_item(iterators[-1]))
                 elif op in ("ITER_INIT", "ITER_PAIRS"):
                     value = stack.pop()
-                    if type(value) not in (list, dict, str, Frozen):
-                        raise ValueError("for exige lista, dicionário ou string")
+                    if type(value) not in (list, dict, str, Set, Frozen):
+                        raise ValueError("for exige lista, dicionário, conjunto ou string")
                     iterators.append(iter(list(value)) if op == "ITER_INIT" else Pairs(value))
                 elif op == "ITER_END":
                     iterators.pop()

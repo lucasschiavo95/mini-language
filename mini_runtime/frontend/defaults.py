@@ -11,10 +11,22 @@ from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.frontend.source import MAX_TREE_DEPTH, MAX_TREE_NODES, validate_tree
 
 
+SET = "set"  # The built-in that creates a set.
+
+
 def children(node):
     if isinstance(node, (list, tuple)):
         return node
     return [getattr(node, field.name) for field in fields(node)] if is_dataclass(node) else ()
+
+
+def creates_sets(nodes):
+    """Tell whether set is the built-in, which a function of the program can replace."""
+    return not any(isinstance(node, Function) and node.name == SET for node in nodes)
+
+
+def new_set(node, creates_sets):
+    return creates_sets and isinstance(node, Call) and node.name == SET and not hasattr(node, "variable")
 
 
 def parameters(node):
@@ -58,6 +70,7 @@ class Constants:
     def __init__(self, nodes):
         self.structs = {node.name for node in nodes if isinstance(node, Struct)}
         self.enums = {node.name for node in nodes if isinstance(node, Enum)}
+        self.creates_sets = creates_sets(nodes)
         self.variables = {}
         for node in nodes:
             if isinstance(node, Assign) and node.declared:
@@ -120,6 +133,8 @@ class Constants:
         """Tell why a constant with this node may change or cannot be known before the program runs, or None."""
         if isinstance(node, (ListLiteral, DictLiteral)) or isinstance(node, Call) and node.name in self.structs:
             return "tem uma lista, um dicionário ou uma estrutura, e estes podem mudar"
+        if new_set(node, self.creates_sets):
+            return "tem um conjunto, que pode mudar"
         if isinstance(node, Variable) and not (
                 getattr(node, "top_level", False) and getattr(self.variables.get(node.name), "constant", True)):
             return f"usa a variável {node.name}"
@@ -142,6 +157,7 @@ class Defaults:
         self.targets = {node.name: node for node in nodes if isinstance(node, (Function, Struct)) and node.defaults}
         self.structs = {node.name for node in nodes if isinstance(node, Struct)}
         self.enums = {node.name for node in nodes if isinstance(node, Enum)}
+        self.creates_sets = creates_sets(nodes)
         self.sizes = {}
         self.open = set()
         self.added = 0
@@ -183,7 +199,8 @@ class Defaults:
         if isinstance(node, Variable):
             raise SourceError(f"valor padrão não pode usar variáveis: {node.name}", node.token)
         if isinstance(node, Call) and not (
-                node.name in VARIANTS or node.name in self.structs or node.name.rpartition(".")[0] in self.enums):
+                node.name in VARIANTS or node.name in self.structs or node.name.rpartition(".")[0] in self.enums
+                or new_set(node, self.creates_sets)):
             raise SourceError(f"valor padrão não pode chamar funções: {node.name}", node.token)
         if isinstance(node, (CallValue, Lambda)):
             raise SourceError("valor padrão não pode ter função anônima nem chamar um valor; use o nome de uma função", node.token)

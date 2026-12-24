@@ -5,12 +5,12 @@ from mini_runtime.frontend.callargs import COPY_FORM, argument_order, changed_fi
 from mini_runtime.frontend.defaults import missing_arguments
 from mini_runtime.frontend.methods import default_function
 from mini_runtime.runtime.builtin_runtime import builtin_call
-from mini_runtime.runtime.collections_ops import append, insert
+from mini_runtime.runtime.collections_ops import add, append, insert
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.environment import TypedEnvironment
 from mini_runtime.semantics.builtin_catalog import COPY, FORMAT
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, bind_type, complete_bindings, generic, substitute, value_type,
+    BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, Set, bind_type, complete_bindings, generic, substitute, value_type,
 )
 
 
@@ -45,7 +45,7 @@ class CallDispatcher:
         self.checked_scopes = () if self.scope_class is TypedEnvironment else active_envs.values()
         # Built-ins that need the state of the program.
         self.actions = {
-            "append": self.append, "insert": self.insert,
+            "append": self.append, "insert": self.insert, "add": self.add,
             "spawn": lambda name, values, depth, token: tasks.spawn(values, token),
             "parallel_map": lambda name, values, depth, token: tasks.parallel_map(values, token),
             **dict.fromkeys(("join_task", "cancel_task"), lambda name, values, depth, token: task_action(name, values)),
@@ -85,11 +85,16 @@ class CallDispatcher:
         insert(self.checked_scopes, *values, self.budget.limits.max_collection_items)
         return True
 
+    def add(self, name, values, depth, token):
+        if len(values) != 2:
+            raise ValueError("add exige conjunto e valor")
+        return add(self.checked_scopes, *values, self.budget.limits.max_collection_items)
+
     def copy(self, values, labels):
         """Return a list, dictionary or structure with the same elements or fields, except for the ones that change."""
         names = changed_fields(labels, len(values))
         value = values[0]
-        if type(value) in (list, dict) and not names:
+        if type(value) in (list, dict, Set) and not names:
             return value.copy()
         if not isinstance(value, Record) or value.variant is not None:
             raise ValueError(COPY_FORM)

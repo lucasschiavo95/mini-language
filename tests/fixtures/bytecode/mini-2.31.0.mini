@@ -1,0 +1,11 @@
+struct Aluno { nome: string; notas: list[int] }
+fn add(a: int, b: int) -> int { return a + b }
+fn melhor(a: Aluno) -> Option[int] {
+    let nota = find(a.notas, max(a.notas))?
+    return Some(a.notas[nota])
+}
+let turma = [Aluno("Ana", [7, 9]), Aluno("Rui", [5])]
+for aluno in turma {
+    if let Some(n) = melhor(aluno) { print($"{aluno.nome}: {n}") }
+}
+print(reduce(turma[0].notas, 0, add))

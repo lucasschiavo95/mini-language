@@ -97,6 +97,14 @@ CASES = {
               'let m = repeat([[0]], 2); append(m[0], 1); print(m); print(count([1, 2, 3], fn(x) => x % 2 == 1)); print(count(v, fn(x) => true)); print(reduce([4, 9], 0, max)); print(map(["a", "é", "€", "😀"], char_code)); '
               'print(map([97, 233, 8364, 128512, 1114111], char_from_code)[:4]); fn t(f: fn() -> string) { try { print(f()) } catch e { print("erro") } }; let e: list[float] = []; t(fn() => $"{min(e)}"); t(fn() => $"{max(v)}"); '
               't(fn() => $"{char_code("")}"); t(fn() => $"{char_code("ab")}"); for c in [0, -1, 55296, 57343, 1114112] { t(fn() => char_from_code(c)) }',
+    "sets": 'struct T[K] { v: set[K]; n: dict[K, int] = {} }; fn todos[K](xs: list[K]) -> set[K] { let s: set[K] = set(); for x in xs { add(s, x) }; return s }; '
+            'let s = set([3, 1, 3, -2]); print(s); print(add(s, 1)); print(add(s, 9)); print(remove(s, 3)); print(remove(s, 3)); print(s); for i, x in s { print(i * x) }; print(todos(["é", "a", "é", "😀"])); '
+            'print(todos([true, false, true])); let e: set[string] = set(); print(e); print(e == set()); let l = [set(), set(["x"])]; add(l[0], "k" + trim(" y ")); print(l); print("ky" in l[0]); print("x" in l[0]); '
+            'let g = set(range(100)); for i in range(0, 100, 2) { remove(g, i) }; add(g, 0); print(g); print(50 in g); print(51 in g); let a = set([1, 2, 3]); let b = set([4, 3, 1]); print(union(a, b)); '
+            'print(intersection(a, b)); print(difference(a, b)); print(union(set(), a)); print(a == set([3, 2, 1])); print(a == b); let c = copy(a); add(c, 7); print(a); print(sort(values(c))); let t = T(set(["q"])); '
+            'print(t); print(Some(c)); print(map([[1, 1], [2]], set)); print(reduce([a, b], set([0]), union)); print(find([a, b], set([1, 3, 4]))); '
+            'let d = [{}, {"a": 1}]; d[0]["b" + trim("x ")] = 2; print("bx" in d[0]); print(get(d[0], "bx")); let q: dict[int, int] = {}; for i in range(50) { q[i] = i }; for i in range(45) { remove(q, i) }; '
+            'q[3] = 4; print(q); print(q == {3: 4, 45: 45, 46: 46, 47: 47, 48: 48, 49: 49}); try { print(remove(q, 5)) } catch m { print("sem") }',
     "slices": 'let xs = [1, 2, 3, 4, 5]; print(xs[1:3]); print(xs[:2]); print(xs[-2:]); print(xs[4:1]); print("ação😀"[1:-1]); '
               "print(xs[1:4][1:]); print(-7 // 2); print(7 // -2); let n = 17; n //= 5; print(n); "
               'let m = -9223372036854775808; try { print(m // -1) } catch e { print("limite") }; try { print(m // 0) } catch e { print("zero") }',

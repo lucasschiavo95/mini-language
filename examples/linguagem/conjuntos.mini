@@ -1,0 +1,37 @@
+# Conjuntos guardam valores sem repetição, na ordem em que chegam.
+struct Oficina {
+    nome: string
+    inscritos: set[string] = set()
+
+    fn inscrever(o, aluno: string) {
+        # add diz se o valor ainda não estava no conjunto.
+        if add(o.inscritos, aluno) {
+            print($"{aluno} entrou em {o.nome}")
+        } else {
+            print($"{aluno} já estava em {o.nome}")
+        }
+    }
+}
+
+let teatro = Oficina("teatro")
+let xadrez = Oficina("xadrez")
+for aluno in ["Ana", "Rui", "Ana"] {
+    teatro.inscrever(aluno)
+}
+for aluno in ["Rui", "Bia"] {
+    xadrez.inscrever(aluno)
+}
+
+print(union(teatro.inscritos, xadrez.inscritos))
+print(intersection(teatro.inscritos, xadrez.inscritos))
+print(difference(teatro.inscritos, xadrez.inscritos))
+
+if remove(teatro.inscritos, "Rui") {
+    print($"restam {len(teatro.inscritos)} no teatro")
+}
+print("Rui" in teatro.inscritos)
+
+let palavras = split_text("o rato roeu a roupa e a rolha e o rei", " ")
+let distintas = set(unwrap(palavras))
+print($"{len(distintas)} palavras diferentes")
+print(sort(values(distintas))[:3])

@@ -1,4 +1,4 @@
-# Especificação do Mini 2.23
+# Especificação do Mini 2.24
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -79,7 +79,13 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   todos sejam conhecidos. `Nome[int]` e `Nome[string]` são tipos diferentes e incompatíveis.
 - Os métodos de um tipo genérico recebem os parâmetros dele e podem declarar outros, com nomes diferentes.
 - Um tipo genérico pode conter a si mesmo, mas não com argumentos cada vez maiores, como `S[list[T]]` dentro de `S[T]`.
-- `in` exige `string`, `list`, `dict` ou `Frozen` à direita e retorna `bool`.
+- `in` exige `string`, `list`, `dict`, `set` ou `Frozen` à direita e retorna `bool`.
+- `set[T]` guarda valores sem repetição, e `T` é `int`, `bool` ou `string`. Os valores ficam na ordem em que entraram, e
+  um valor retirado que volta vai para o final. Dois conjuntos são iguais se têm os mesmos valores, em qualquer ordem.
+- `set(lista)` cria um conjunto, `set()` cria um vazio, `add` acrescenta um valor e retorna `true` se ele não estava lá, e
+  `remove` retira um valor e retorna `true` se ele estava.
+- `union`, `intersection` e `difference` criam outro conjunto. Primeiro vêm os valores do conjunto da esquerda, na ordem dele.
+- Um conjunto não tem índices, não vira JSON e não é aceito por `freeze`.
 - Strings são ordenadas pelos pontos de código Unicode.
 - Em `$"..."`, cada expressão deve ter tipo primitivo e vira texto como em `to_string`.
   Depois de `:` vem um formato: alinhamento `<`, `>` ou `^`, ou um zero para completar números com
@@ -106,7 +112,7 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - `char_code` exige um só caractere. `char_from_code` recusa o código 0, os de 55296 a 57343 e os maiores que 1114111.
 - `any` e `all` chamam a função na ordem da lista e param no primeiro elemento que decide o resultado. Em uma lista
   vazia, `any` é `false` e `all` é `true`.
-- `copy(valor)` cria uma lista, um dicionário ou uma estrutura com os mesmos elementos ou campos, que não são copiados.
+- `copy(valor)` cria uma lista, um dicionário, um conjunto ou uma estrutura com os mesmos elementos ou campos, que não são copiados.
   `copy(estrutura, campo: novo)` troca os campos indicados. O valor é avaliado primeiro, e os campos, na ordem escrita.
 - Um `while true` sem `break` próprio nunca termina, e a função não precisa de `return` depois dele.
 - `sum` soma da esquerda para a direita, a partir de zero ou do segundo argumento, com os erros de `+`.
@@ -212,18 +218,18 @@ O retorno executa os blocos `finally` envolvidos.
 ## Tipos e execução
 
 Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
-Coleções usam `list[T]` e `dict[K, V]`. Tarefas usam `Task[T]`.
+Coleções usam `list[T]`, `dict[K, V]` e `set[T]`. Tarefas usam `Task[T]`.
 Estruturas têm tipos nominais. A CLI verifica tipos por padrão.
 Anotações explícitas também são verificadas em execução.
 
 Argumentos são avaliados da esquerda para a direita. Argumentos nomeados
 vêm após os posicionais. Os valores padrão que faltam são avaliados depois deles,
-a cada chamada, e não podem usar variáveis, chamadas de função, funções anônimas nem `?`.
+a cada chamada, e não podem usar variáveis, chamadas de função além de `set`, funções anônimas nem `?`.
 Uma constante declarada fora de blocos, no mesmo arquivo ou em um módulo importado, pode ser usada em um valor padrão
 e equivale ao valor dela, mesmo que a declaração venha depois ou que uma variável de quem chama tenha o mesmo nome.
-Esse valor segue as mesmas regras e não pode ter listas, dicionários nem estruturas. Um valor padrão não pode usar um
+Esse valor segue as mesmas regras e não pode ter listas, dicionários, conjuntos nem estruturas. Um valor padrão não pode usar um
 nome que também seja de um parâmetro da função. `and` e `or` usam curto-circuito.
-Laços percorrem uma cópia dos elementos de listas e strings ou das chaves
+Laços percorrem uma cópia dos elementos de listas, conjuntos e strings ou das chaves
 de dicionários. Com dois nomes, o primeiro recebe a chave ou a posição, a partir
 de zero, e o segundo recebe o valor. `break` e `continue` afetam o laço mais próximo.
 Blocos criam escopos locais. `catch` recebe a mensagem do erro em uma
@@ -235,7 +241,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 15 e grava na versão 15.
+O runtime lê bytecode nas versões 1 a 16 e grava na versão 16.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

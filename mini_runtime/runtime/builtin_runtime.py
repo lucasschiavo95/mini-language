@@ -7,9 +7,11 @@ from urllib.parse import urlparse
 from mini_runtime.runtime.conversions import convert, format_value
 from mini_runtime.runtime.errors import ProgramFailure
 from mini_runtime.runtime.frozen import Frozen, freeze, thaw
+from mini_runtime.runtime.keys import KEY_TYPES, holds
 from mini_runtime.runtime.io_runtime import fetch, read_text_limited, write_text_scoped
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.runtime.policy.capabilities import check_builtin
+from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.stdlib import call as call_script
 from mini_runtime.semantics.builtin_catalog import AUTOMATION, FORMAT, SCRIPT_NAMES, check_arity
 from mini_runtime.semantics.type_algebra import JsonValue, Variant
@@ -141,8 +143,8 @@ def assertion(name, args, context):
 
 @handler("len")
 def length(name, args, context):
-    if type(args[0]) not in (str, list, dict, Frozen):
-        raise ValueError("len exige string, lista ou dicionário")
+    if type(args[0]) not in (str, list, dict, Set, Frozen):
+        raise ValueError("len exige string, lista, dicionário ou conjunto")
     return len(args[0])
 
 
@@ -158,9 +160,9 @@ def get(name, args, context):
     values, key = args
     if type(values) is not dict:
         raise ValueError("get exige dicionário")
-    if type(key) not in (str, int, bool):
+    if type(key) not in KEY_TYPES:
         raise ValueError("Chave inválida")
-    return Variant("Some", values[key]) if key in values else Variant("Nothing", None)
+    return Variant("Some", values[key]) if holds(values, key) else Variant("Nothing", None)
 
 
 @handler("upper", "lower", "trim")

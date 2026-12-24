@@ -14,8 +14,8 @@ from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, gene
 # 8 added types with the name of a module, like module.Type; 9 adds IDIV, SLICE, ITER_PAIRS and ITER_VALUE;
 # 10 adds function types, FUNCTION, LAMBDA, CALL_VARIABLE and CALL_VALUE;
 # 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD; 13 adds type parameters to STRUCT and ENUM;
-# 14 adds the name of a structure to UNPACK; 15 accepts Option in PROPAGATE.
-VERSION = 15
+# 14 adds the name of a structure to UNPACK; 15 accepts Option in PROPAGATE; 16 adds the type set.
+VERSION = 16
 # Older files may come from type checkers that accepted more, so the VM still checks the values of their programs.
 TRUSTED_VERSION = 15
 MAX_BYTES = 16_000_000

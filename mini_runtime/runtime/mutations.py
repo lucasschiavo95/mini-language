@@ -3,11 +3,12 @@ from functools import lru_cache
 from itertools import islice, repeat
 
 from mini_runtime.runtime.environment import check_type
-from mini_runtime.semantics.typesystem import FunctionValue, Record, Variant, matches, split_type
+from mini_runtime.semantics.typesystem import FunctionValue, Record, Set, Variant, matches, split_type
 
 SCALARS = frozenset((int, float, bool, str))
 SCALAR_NAMES = frozenset(("int", "float", "bool", "string"))
 _NO_KEY = object()
+COLLECTIONS = {list: "list", dict: "dict", Set: "set"}
 
 
 def only_scalars(values):
@@ -17,13 +18,13 @@ def only_scalars(values):
 
 @lru_cache(maxsize=1024)
 def collection_places(annotation, kind):
-    """Return the element types of each nested list or dict, or None if unknown."""
+    """Return the element types of each nested collection of a kind, or None if unknown."""
     if annotation in SCALAR_NAMES:
         return ()
     base, args = split_type(annotation)
-    if (base, len(args)) not in (("list", 1), ("dict", 2), ("Option", 1), ("Result", 2)):
+    if (base, len(args)) not in (("list", 1), ("dict", 2), ("set", 1), ("Option", 1), ("Result", 2)):
         return None
-    places = [args] if base == kind.__name__ else []
+    places = [args] if base == COLLECTIONS[kind] else []
     for inner in args:
         nested = collection_places(inner, kind)
         if nested is None:
@@ -38,7 +39,7 @@ def nested_values(value, annotation):
     kind = type(value)
     if kind is list or kind is dict:
         elements = value if kind is list else value.values()
-        inner = args[-1] if base == kind.__name__ and len(args) == (1 if kind is list else 2) else None
+        inner = args[-1] if base == COLLECTIONS[kind] and len(args) == (1 if kind is list else 2) else None
         if inner in SCALAR_NAMES or only_scalars(elements):
             return ()
         return zip(elements, repeat(inner))
@@ -91,6 +92,8 @@ class ScalarUpdate:
         base, args = split_type(annotation)
         if base == "list" and len(args) == 1 and not matches(self.item, args[0]):
             raise ValueError(f"lista exige {annotation}, elemento recebeu {type(self.item).__name__}")
+        if base == "set" and len(args) == 1 and not matches(self.item, args[0]):
+            raise ValueError(f"conjunto exige {annotation}, valor recebeu {type(self.item).__name__}")
         if base == "dict" and len(args) == 2 and self.key is not _NO_KEY and not self.fits(args):
             raise ValueError(f"dicionário exige {annotation}")
 

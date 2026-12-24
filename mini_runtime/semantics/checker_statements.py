@@ -111,7 +111,8 @@ class StatementChecks:
         base, args = split_type(container)
         value = self.contextual(node.value, scope, args[-1] if base in ("list", "dict") else None)
         if base not in ("list", "dict"):
-            self.error(node, "atribuição por índice exige lista ou dicionário")
+            hint = "; para um conjunto, use add(conjunto, valor)" if base == "set" else ""
+            self.error(node, f"atribuição por índice exige lista ou dicionário{hint}")
         self.require(node.target.index, index, "int" if base == "list" else args[0])
         self.require(node.value, value, args[-1])
 
@@ -217,8 +218,8 @@ class StatementChecks:
         base, args = collection(iterable)
         if iterable == "string":
             return "string"
-        if base not in ("list", "dict"):
-            self.error(node, f"for exige lista, dicionário ou string, recebido {iterable}{unwrapping(iterable)}")
+        if base not in ("list", "dict", "set"):
+            self.error(node, f"for exige lista, dicionário, conjunto ou string, recebido {iterable}{unwrapping(iterable)}")
         if args[0] == "?":
             self.error(node, "declare o tipo da coleção antes de iterar")
         return args[0]

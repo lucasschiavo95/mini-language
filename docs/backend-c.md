@@ -10,11 +10,12 @@ Use um compilador C instalado para gerar um executável.
 ## Recursos e limites
 
 O backend aceita valores escalares, strings UTF-8, listas tipadas,
-dicionários, estruturas e enums, inclusive genéricos, funções genéricas especializadas, Option, Result,
+dicionários, conjuntos, estruturas e enums, inclusive genéricos, funções genéricas especializadas, Option, Result,
 argumentos nomeados, funções como valores e parte das funções externas primitivas.
 Comparações de coleções e estruturas tipadas e as funções de texto
 `starts_with`, `ends_with`, `split_text`, `join_text`, `replace` e `trim` são suportadas,
 assim como `sort`, `slice`, `insert`, `remove`, `reverse`, `find`, `values`, `min`, `max`, `copy`,
+`set`, `add`, `union`, `intersection`, `difference`,
 `round`, `floor`, `ceil`, `as_float`, `pow`, `map`, `filter`, `sort_by`, `any`, `all`,
 `reduce`, `sum`, `parse_int`, `parse_float`, `read_line` e `fail`. Em C, `read_line` recusa uma linha com o caractere nulo.
 `random_int`, `random_float`, `random_item`, `shuffle` e `random_seed` dão os mesmos valores que a VM para a

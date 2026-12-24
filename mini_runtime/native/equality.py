@@ -35,19 +35,23 @@ class EqualityHelpers:
                      "    for (const MiniEqualPair *p = trail; p; p = p->prev)",
                      '        if (p->a == a && p->b == b) stop("Coleções cíclicas não são permitidas");',
                      "    MiniEqualPair pair = {a, b, trail};"]
-            if base in ("list", "dict"):
+            if base in ("list", "dict", "set"):
                 lines.append("    if (a->len != b->len) return false;")
+                if base != "list":
+                    lines.append("    dict_pack(a);")
                 lines.append("    for (size_t i = 0; i < a->len; ++i) {")
                 if base == "list":
                     left = self.unbox(args[0], "a->items[i]")
                     right = self.unbox(args[0], "b->items[i]")
                 else:
                     lines.append("        size_t j = dict_find(b, a->items[i].key);")
-                    lines.append("        if (j == b->len) return false;")
-                    left = self.unbox(args[1], "a->items[i].value")
-                    right = self.unbox(args[1], "b->items[j].value")
-                condition = self.compare(args[-1], left, right, "&pair")
-                lines.extend([f"        if (!{condition}) return false;", "    }"])
+                    lines.append("        if (j == NO_ENTRY) return false;")
+                    left = self.unbox(args[-1], "a->items[i].value")
+                    right = self.unbox(args[-1], "b->items[j].value")
+                if base != "set":
+                    condition = self.compare(args[-1], left, right, "&pair")
+                    lines.append(f"        if (!{condition}) return false;")
+                lines.append("    }")
             elif base in ("Option", "Result"):
                 lines.append("    if (a->tag != b->tag) return false;")
                 tags = [(1, args[0])] if base == "Option" else [(2, args[0]), (3, args[1])]

@@ -115,7 +115,7 @@ print(P(1) in [P(2), P(1)]); print(1 in []); print("a" in freeze(["a"])); print(
 """
         self.assert_output(source, ["true"] * 4 + ["false", "true", "false", "true", "true"])
         self.assert_refused({
-            "print(1 in 2)": "exige string, lista ou dicionário",
+            "print(1 in 2)": "exige string, lista, dicionário ou conjunto",
             'print("a" in [1])': "não contém string",
             'print(1 in "a")': "não contém int",
         })

@@ -5,13 +5,15 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from mini_runtime.runtime.frozen import Frozen, thaw
+from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.tasks import Task
 
 # How many types each generic type takes.
-TYPE_ARITIES = {"list": 1, "dict": 2, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
+TYPE_ARITIES = {"list": 1, "dict": 2, "set": 1, "Option": 1, "Result": 2, "Task": 1, "Frozen": 1}
 RESERVED_TYPES = {"int", "float", "bool", "string", "json", "any", *TYPE_ARITIES}
 
 PRIMITIVES = {"int": int, "float": float, "bool": bool, "string": str}
+KEY_TYPES = ("int", "bool", "string")  # What the keys of a dictionary and the values of a set can be.
 PRIMITIVE_NAMES = {kind: name for name, kind in PRIMITIVES.items()}
 
 
@@ -158,7 +160,7 @@ def freezable(name):
         return True
     base, args = split_type(name)
     return ((base == "list" and len(args) == 1 and freezable(args[0]))
-            or (base == "dict" and len(args) == 2 and args[0] in ("int", "bool", "string", "?")
+            or (base == "dict" and len(args) == 2 and args[0] in (*KEY_TYPES, "?")
                 and freezable(args[1])))
 
 
@@ -225,6 +227,8 @@ def value_type(value):
             return generic("dict", "?", "?")
         key = next(iter(value))
         return generic("dict", value_type(key), value_type(value[key]))
+    if type(value) is Set:
+        return generic("set", value_type(next(iter(value))) if value else "?")
     return "?"
 
 
@@ -274,6 +278,10 @@ def dict_matches(value, args, bindings):
     return type(value) is dict and all_match(value, args[0], bindings) and all_match(value.values(), args[1], bindings)
 
 
+def set_matches(value, args, bindings):
+    return type(value) is Set and all_match(value, args[0], bindings)
+
+
 def option_matches(value, args, bindings):
     return isinstance(value, Variant) and (
         value.tag == "Nothing" or value.tag == "Some" and matches(value.value, args[0], bindings))
@@ -286,7 +294,8 @@ def result_matches(value, args, bindings):
 
 # How many types each generic type has inside and how to check a value of it.
 MATCHES = {"Frozen": (1, frozen_matches), "Task": (1, task_matches), "list": (1, list_matches),
-           "dict": (2, dict_matches), "Option": (1, option_matches), "Result": (2, result_matches)}
+           "dict": (2, dict_matches), "set": (1, set_matches),
+           "Option": (1, option_matches), "Result": (2, result_matches)}
 
 
 def record_matches(value, annotation):

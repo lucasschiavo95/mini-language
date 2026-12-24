@@ -7,7 +7,7 @@ from mini_runtime.frontend.lowering import ITEM
 from mini_runtime.runtime.conversions import format_problem
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, PRIMITIVES, collection, compatible, generic, is_list, list_type, split_type, unwrapping, value_type,
+    BUILTINS, KEY_TYPES, PRIMITIVES, collection, compatible, generic, is_list, list_type, split_type, unwrapping, value_type,
 )
 
 NUMBERS = ("int", "float")
@@ -51,7 +51,7 @@ class ExpressionChecks:
         keys = [self.expression(key, scope) for key, _ in node.items]
         values = [self.expression(value, scope) for _, value in node.items]
         key = self.common(node, keys, "chaves")
-        if key not in ("string", "int", "bool", "?"):
+        if key not in (*KEY_TYPES, "?"):
             self.error(node, "chaves devem ser string, int ou bool")
         return generic("dict", key, self.common(node, values, "valores"))
 
@@ -187,8 +187,8 @@ class ExpressionChecks:
 
     def membership(self, node, item, container):
         base, args = collection(container)
-        if container != "string" and base not in ("list", "dict"):
-            self.error(node, f"in exige string, lista ou dicionário, recebido {container}")
+        if container != "string" and base not in ("list", "dict", "set"):
+            self.error(node, f"in exige string, lista, dicionário ou conjunto, recebido {container}")
         expected = "string" if container == "string" else args[0]
         if not (compatible(item, expected) or compatible(expected, item)):
             self.error(node, f"{container} não contém {item}")
