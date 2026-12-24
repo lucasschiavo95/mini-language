@@ -24,6 +24,7 @@ AUTOMATION_SIGNATURES = {
 
 # It gives the text of a value with a format. No program can write its name.
 FORMAT = "(format)"
+COMPARE = "(assert)"  # An assert that tells the compared values, which only mini test creates.
 # Built-ins with a type rule or a runtime check of their own.
 CORE_ARITIES = {
     **dict.fromkeys(("len", "sqrt", "abs", "Some", "Ok", "Err", "is_some", "is_ok",
@@ -33,6 +34,7 @@ CORE_ARITIES = {
                      "json_as_int", "http_get", "to_int", "to_float", "to_string", "freeze", "thaw", "fail"), 1),
     "Nothing": 0,
     FORMAT: 4,
+    COMPARE: 3,
     **dict.fromkeys(("value_or", "write_text", "get", "json_get"), 2),
 }
 
@@ -43,7 +45,7 @@ TASK_STARTERS = {"spawn", "parallel_map"}
 FUNCTIONAL = {"map": 2, "filter": 2, "sort_by": 2, "any": 2, "all": 2, "count": 2, "reduce": 3}
 # The only built-in with named arguments, which are the fields of a structure that change in the copy.
 COPY = "copy"
-BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS, *FUNCTIONAL, COPY} - {FORMAT}
+BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS, *FUNCTIONAL, COPY} - {FORMAT, COMPARE}
 # Added after programs could already use these names. A declaration in the program replaces them.
 REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replace",
                         "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float",

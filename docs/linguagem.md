@@ -855,6 +855,50 @@ como erro estruturado em `Result[T, dict[string, string]]`.
 `date_diff_seconds` retornam `Result`. Datas sem fuso são interpretadas
 como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
 
+## Testes
+
+Um bloco `test`, com um nome entre aspas, confere uma parte do programa. Ele fica no mesmo arquivo, fora de funções e
+outros blocos:
+
+    fn desconto(valor: int, porcento: int) -> int {
+        return valor - valor * porcento // 100
+    }
+
+    test "desconto" {
+        assert(desconto(1000, 10) == 900)
+        assert(desconto(1000, 0) == 1000)
+    }
+
+`mini test` procura os testes da pasta atual e das que estão dentro dela. `mini test pasta` e `mini test arquivo.mini`
+escolhem onde procurar. Quando um `assert` com uma comparação falha, o relatório mostra os dois valores:
+
+    OK loja.mini: "soma"
+    FALHOU loja.mini: "desconto"
+      Linha 6, coluna 5: Falha de assert
+            assert(desconto(1000, 10) == 900)
+            ^^^^^^
+      valores: 990 == 900
+    1/2 testes passaram
+
+- `mini run`, `mini build` e os executáveis em C ignoram os testes, até os que têm erros de tipo. `mini check` e o editor
+  os verificam.
+- `mini test` executa primeiro o programa, uma vez, e depois cada teste na ordem do arquivo. Um teste começa com as
+  variáveis como o programa as deixou e não vê o que os outros mudaram.
+- Um módulo também pode ter testes, que não rodam quando outro arquivo o importa.
+- Um teste não recebe parâmetros nem retorna valor. No lugar de `?`, use `unwrap(valor)`, que falha se não houver o que
+  extrair. Qualquer erro sem `catch` faz o teste falhar.
+- Um arquivo `test_*.mini` roda mesmo sem blocos `test`, e então conta como um teste só.
+
+Para conferir que uma função falha, guarde a mensagem do erro:
+
+    test "desconto inválido" {
+        let mensagem = ""
+        try { desconto(1000, 101) } catch erro { mensagem = erro }
+        assert(mensagem == "desconto inválido")
+    }
+
+Veja `examples/linguagem/testes.mini`.
+
 ## Nomes das funções da linguagem
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.

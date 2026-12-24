@@ -5,7 +5,7 @@ from pathlib import Path
 
 from mini_runtime.frontend.ast_nodes import (
     DECLARATIONS, Assign, Enum, Extern, Function, FunctionName, Import, Literal, Member, Struct, TypeAlias, Unpack, Variable,
-    dotted,
+    dotted, without_tests,
 )
 from mini_runtime.frontend.closures import member_call, resolve
 from mini_runtime.frontend.compiler import parse_source
@@ -367,7 +367,7 @@ class Linker:
         try:
             source = self.overlays[path] if path in self.overlays else read_source(path)
             self.sources[str(path)] = sha256(source.encode("utf-8")).hexdigest()
-            nodes = parse_source(source, source_name=str(path))
+            nodes = without_tests(parse_source(source, source_name=str(path)))
         except SourceError:
             raise
         except FileNotFoundError:
@@ -455,7 +455,9 @@ class Linker:
         if isinstance(node, Enum):
             exports.enums.add(node.name)
 
-    def link(self, nodes, directory):
+    def link(self, nodes, directory, tests=False):
+        """Join a program and its modules. Test blocks stay only if asked for, and never those of the modules."""
+        nodes = nodes if tests else without_tests(nodes)
         self.root = project_root(directory)
         methods = [node for node in nodes if isinstance(node, Function) and node.method]
         self.methods.update(node.name for node in methods)
@@ -475,5 +477,5 @@ class Linker:
         return self.declarations + self.constants + root
 
 
-def link(nodes, directory, overlays=None):
-    return Linker(overlays).link(nodes, directory)
+def link(nodes, directory, overlays=None, tests=False):
+    return Linker(overlays).link(nodes, directory, tests)

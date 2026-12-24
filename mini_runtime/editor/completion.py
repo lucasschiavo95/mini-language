@@ -45,7 +45,7 @@ def member_names(path, source, line, column, files):
             try:
                 nodes = parse_source(text, source_name=str(path))
                 if linked:
-                    nodes = Linker(files).link(nodes, path.parent)
+                    nodes = Linker(files).link(nodes, path.parent, tests=True)
                 Finder().check([node for node in nodes if not isinstance(node, Import)])
             except Found as found:
                 return found.args[0]

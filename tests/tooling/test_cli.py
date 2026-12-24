@@ -41,7 +41,7 @@ class CommandLineTests(unittest.TestCase):
         self.write("test_c.mini", "exit(3)")
         result = self.mini("test", self.root)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("1/3 arquivos passaram", result.stdout)
+        self.assertIn("1/3 testes passaram", result.stdout)
         self.assertIn("exit(3)", result.stdout)
 
     def test_run_accepts_compiled_program(self):

@@ -1,4 +1,4 @@
-# Especificação do Mini 2.24
+# Especificação do Mini 2.25
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -238,6 +238,11 @@ variável local. `finally` executa ao sair do bloco.
 `import` carrega módulos locais ou pacotes instalados. `extern` declara
 funções C com tipos primitivos e exige uma assinatura compatível com a ABI.
 Erros de execução incluem posição e chamadas quando disponíveis.
+
+`test "nome" { ... }` declara um teste no nível principal de um programa ou módulo, com um nome que não se repete no
+arquivo. O corpo segue as regras de uma função sem parâmetros e sem retorno, e não aceita `?`. A execução, o bytecode e o
+backend C descartam os testes sem verificar seus tipos. `mini test` executa o programa e depois cada teste, com uma cópia
+das variáveis. Só há um teste quando um texto vem depois de `test`, que continua disponível como nome.
 
 ## Compatibilidade
 

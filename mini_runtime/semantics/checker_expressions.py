@@ -123,6 +123,8 @@ class ExpressionChecks:
     def type_of_Unary(self, node, scope):
         value = self.expression(node.operand, scope)
         if node.op == "?":
+            if self.in_test:
+                self.error(node, "um teste não aceita ?; use unwrap(valor), que falha se não houver o que extrair")
             base, args = split_type(value)
             enclosing, result = split_type(self.return_type) if self.return_type else ("", ())
             if base == "Option":

@@ -286,6 +286,7 @@ class Function:
     type_params: list = field(default_factory=list)
     defaults: list = field(default_factory=list)  # Pairs of a parameter and its value.
     method: bool = False  # Its name is Type.method and its first parameter receives the value before the dot.
+    test: str | None = None  # The name of a test block, whose body only mini test runs.
 
 
 @dataclass
@@ -361,3 +362,11 @@ class TypeAlias:
 
 # What a program declares, which the other statements can use wherever it is.
 DECLARATIONS = (Function, Extern, Struct, Enum, TypeAlias)
+
+
+def is_test(node):
+    return isinstance(node, Function) and node.test is not None
+
+
+def without_tests(nodes):
+    return [node for node in nodes if not is_test(node)]

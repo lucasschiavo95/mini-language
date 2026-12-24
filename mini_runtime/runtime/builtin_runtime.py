@@ -5,15 +5,16 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from mini_runtime.runtime.conversions import convert, format_value
-from mini_runtime.runtime.errors import ProgramFailure
+from mini_runtime.runtime.errors import FailedComparison, ProgramFailure, brief
 from mini_runtime.runtime.frozen import Frozen, freeze, thaw
 from mini_runtime.runtime.keys import KEY_TYPES, holds
 from mini_runtime.runtime.io_runtime import fetch, read_text_limited, write_text_scoped
 from mini_runtime.runtime.numeric import check_number
+from mini_runtime.runtime.operations import OPERATIONS, execute_binary
 from mini_runtime.runtime.policy.capabilities import check_builtin
 from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.stdlib import call as call_script
-from mini_runtime.semantics.builtin_catalog import AUTOMATION, FORMAT, SCRIPT_NAMES, check_arity
+from mini_runtime.semantics.builtin_catalog import AUTOMATION, COMPARE, FORMAT, SCRIPT_NAMES, check_arity
 from mini_runtime.semantics.type_algebra import JsonValue, Variant
 
 HANDLERS = {}
@@ -138,6 +139,14 @@ def fail(name, args, context):
 def assertion(name, args, context):
     if args[0] is not True:
         raise ValueError("Falha de assert")
+    return True
+
+
+@handler(COMPARE)
+def compared(name, args, context):
+    left, operator, right = args
+    if execute_binary(OPERATIONS[operator], left, right) is not True:
+        raise FailedComparison(f"{brief(left)} {operator} {brief(right)}")
     return True
 
 

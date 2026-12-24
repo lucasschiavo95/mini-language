@@ -9,7 +9,8 @@ from mini_runtime.frontend.source import read_source
 from mini_runtime.packages.project import initialize, package_add
 from mini_runtime.runtime.files.atomic import replace_file
 from mini_runtime.runtime.limits import add_limit_options, limits_from_args
-from mini_runtime.tooling.runner import Job, fail, guarded, is_bytecode, prepare, run_job, run_tests
+from mini_runtime.tooling.runner import Job, fail, guarded, is_bytecode, prepare, run_job
+from mini_runtime.tooling.testing import run_tests
 
 
 def run(args, limits):
@@ -67,7 +68,7 @@ def fmt(args, limits):
 
 
 def test(args, limits):
-    return run_tests(args.directory, limits)
+    return run_tests(Path(args.path), limits)
 
 
 def init(args, limits):
@@ -131,7 +132,7 @@ def arguments():
     parser = command("fmt", fmt)
     parser.add_argument("file")
     parser.add_argument("--check", action="store_true")
-    command("test", test).add_argument("directory", nargs="?", default=".")
+    command("test", test).add_argument("path", nargs="?", default=".", metavar="PASTA_OU_ARQUIVO")
     command("init", init).add_argument("directory", nargs="?", default=".")
     actions = command("pkg", pkg).add_subparsers(dest="action", required=True)
     actions.add_parser("add").add_argument("file")

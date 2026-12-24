@@ -142,36 +142,12 @@ def generate_native(job, source, directory, limits):
 
 
 def report_types(source, directory):
-    errors = diagnose(link(parse_source(source), directory))
+    errors = diagnose(link(parse_source(source), directory, tests=True))
     if errors:
         print("\n".join(render(error, source) for error in errors), file=sys.stderr)
         return 1
     print("Tipos verificados.")
     return 0
-
-
-def run_tests(directory, limits):
-    """Run each test_*.mini file and return the exit status."""
-    files = [path for path in sorted(Path(directory).rglob("test_*.mini")) if "mini_packages" not in path.parts]
-    if not files:
-        raise ValueError("Nenhum arquivo test_*.mini encontrado")
-    failures = 0
-    for path in files:
-        problem = None
-        try:
-            execute(prepare(read_source(path), path.resolve().parent, typed=True), limits=limits)
-        except (ValueError, OSError, ArithmeticError) as error:
-            problem = error
-        except SystemExit as stop:
-            # exit() ends one test file, not the whole run.
-            problem = f"exit({stop.code})" if stop.code else None
-        if problem is None:
-            print(f"OK {path}")
-        else:
-            failures += 1
-            print(f"FALHOU {path}: {problem}")
-    print(f"{len(files) - failures}/{len(files)} arquivos passaram")
-    return int(failures > 0)
 
 
 def prepare_input():

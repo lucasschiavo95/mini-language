@@ -253,7 +253,8 @@ class StatementChecks:
             if result_type:
                 self.error(node, f"return exige um valor {result_type}")
         elif not result_type:
-            self.error(node.value, "a função não declara retorno; escreva -> e o tipo depois dos parâmetros")
+            self.error(node.value, "um teste não retorna valor; use assert para conferir" if self.in_test
+                       else "a função não declara retorno; escreva -> e o tipo depois dos parâmetros")
         else:
             self.require(node, self.contextual(node.value, scope, result_type), result_type)
         return True

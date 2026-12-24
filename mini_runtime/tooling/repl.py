@@ -4,7 +4,7 @@ from dataclasses import fields, is_dataclass
 from pathlib import Path
 
 from mini_runtime.frontend.ast_nodes import (
-    DECLARATIONS, Call, CallValue, ExpressionStatement, Function, Import, Lambda, Print, Return,
+    DECLARATIONS, Call, CallValue, ExpressionStatement, Function, Import, Lambda, Print, Return, is_test,
 )
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.defaults import place_constants
@@ -61,6 +61,8 @@ class Session:
     def run(self, source):
         """Run an entry and keep its effects only if it succeeds."""
         current = parse_source(source)
+        if any(map(is_test, current)):
+            raise ValueError("os blocos de teste ficam em um arquivo e rodam com mini test")
         count = sum(not isinstance(node, (*DECLARATIONS, Import)) for node in current)
         # Each entry keeps its own line numbers; the name tells apart errors in earlier entries.
         earlier = [node for number, entry in enumerate(self.entries, 1)

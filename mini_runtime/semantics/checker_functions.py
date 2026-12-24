@@ -70,8 +70,8 @@ class FunctionChecks:
             result = wanted[-1]
         inner = Scope(scope)
         inner.types.update(node.params)
-        saved = self.return_type, self.loop_depth, self.inferred
-        self.return_type, self.loop_depth, self.inferred = result or None, 0, None
+        saved = self.return_type, self.loop_depth, self.inferred, self.in_test
+        self.return_type, self.loop_depth, self.inferred, self.in_test = result or None, 0, None, False
         try:
             if node.arrow and isinstance(node.body[0], Return):
                 result = self.arrow_result(node, inner, result)
@@ -83,7 +83,7 @@ class FunctionChecks:
                 if result and not returns and len(self.errors) == before:
                     self.error(node, "a função anônima precisa retornar em todos os caminhos")
         finally:
-            self.return_type, self.loop_depth, self.inferred = saved
+            self.return_type, self.loop_depth, self.inferred, self.in_test = saved
         node.result_type = result
 
     def infer_return(self, node, scope):

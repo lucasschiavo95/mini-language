@@ -33,6 +33,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         self.type_vars = set()
         self.loop_depth = 0
         self.return_type = None
+        self.in_test = False  # Whether the statements belong to a test block, outside its anonymous functions.
         self.collect_errors = False
         self.errors = []
 

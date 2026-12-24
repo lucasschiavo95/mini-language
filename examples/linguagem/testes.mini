@@ -1,0 +1,48 @@
+# mini run executa só o programa. mini test executa também os blocos de teste:
+#   mini test examples/linguagem/testes.mini
+struct Item {
+    nome: string
+    preco: int
+    quantidade: int = 1
+
+    fn total(i) -> int { return i.preco * i.quantidade }
+}
+
+fn desconto(valor: int, porcento: int) -> int {
+    if porcento < 0 or porcento > 100 {
+        fail("desconto inválido")
+    }
+    return valor - valor * porcento // 100
+}
+
+fn soma(itens: list[Item]) -> int {
+    return sum(map(itens, fn(i) => i.total()))
+}
+
+let compra = [Item("caderno", 1200, 2), Item("lápis", 150)]
+print($"total: {soma(compra)}")
+
+test "desconto" {
+    assert(desconto(1000, 10) == 900)
+    assert(desconto(1000, 0) == 1000)
+}
+
+test "desconto inválido" {
+    let mensagem = ""
+    try { desconto(1000, 101) } catch erro { mensagem = erro }
+    assert(mensagem == "desconto inválido")
+}
+
+test "soma" {
+    assert(soma([]) == 0)
+    assert(soma([Item("borracha", 200, 3)]) == 600)
+}
+
+test "a compra pode mudar aqui sem afetar os outros testes" {
+    append(compra, Item("régua", 300))
+    assert(soma(compra) == 2850)
+}
+
+test "a compra original" {
+    assert(len(compra) == 2)
+}

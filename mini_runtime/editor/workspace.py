@@ -221,7 +221,7 @@ def recorded_members(path, files):
     """Return the file, type, names and token of each field and variant used by a program and its modules."""
     linker, checker = Linker(files), Recorder()
     try:
-        checker.check(linker.link(parse_source(files[path], source_name=str(path)), path.parent))
+        checker.check(linker.link(parse_source(files[path], source_name=str(path)), path.parent, tests=True))
     except (ValueError, OSError, ArithmeticError):
         pass  # A program with errors still tells the types found before them.
     return [(*linker.origins.get(kind, (path, kind)), names, token) for kind, names, token in checker.members]
