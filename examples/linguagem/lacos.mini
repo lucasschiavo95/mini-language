@@ -1,0 +1,29 @@
+# Um nome antes do laço permite sair dele, ou ir para a próxima volta, de dentro de outro laço.
+
+fn procurar(tabela: list[list[string]], nome: string) -> Option[(int, int)] {
+    let achado: Option[(int, int)] = Nothing()
+    linhas: for i, linha in tabela {
+        for j, celula in linha {
+            if celula == nome {
+                achado = Some((i, j))
+                break linhas
+            }
+        }
+    }
+    return achado
+}
+
+let turmas = [["Ana", "Rui"], ["Bia", "Leo"], ["Eva", "Ivo"]]
+if let Some((linha, coluna)) = procurar(turmas, "Leo") {
+    print($"Leo está na linha {linha}, coluna {coluna}")
+}
+
+# Só os números sem divisor chegam ao fim da volta.
+let primos: list[int] = []
+numeros: for n in range(2, 30) {
+    for divisor in primos {
+        if n % divisor == 0 { continue numeros }
+    }
+    primos += [n]
+}
+print(primos)

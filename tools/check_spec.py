@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.27 specification."""
+"""Executable examples for the Mini 2.28 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.27"
+SPEC_VERSION = "2.28"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -155,6 +155,15 @@ CASES = [
     ("print((1, 2) < (1, \"a\"))", None, "não aceita"),
     ("print(sort([(1, [2])]))", None, "sort exige lista"),
     ("let d = {(1, 2): 3}", None, "chaves devem ser"),
+    ("a: for i in range(3) { for j in range(3) { if j == 1 { continue a }; if i == 2 { break a }; print(i * 10 + j) } }", ["0", "10"], None),
+    ("a: for i in range(3) { try { for j in [1] { try { break a } finally { print(j) } } } finally { print(2) } }; print(3)",
+     ["1", "2", "3"], None),
+    ("let a = 7; a: while true { while true { break a } }; print(a)", ["7"], None),
+    ("fn f() -> int { for i in [1, 2] { try { for j in [3] { return j } } finally { break } }; return 4 }; print(f())", ["4"], None),
+    ("for i in [1] { break fora }", None, "nenhum laço em volta"),
+    ("a: for i in [1] { let f = fn() { break a } }", None, "nenhum laço em volta"),
+    ("a: for i in [1] { a: for j in [1] { } }", None, "o laço de fora já tem o nome a"),
+    ("fn f() -> int { a: while true { for i in [1] { break a } } }", None, "retorn"),
 ]
 
 

@@ -16,6 +16,7 @@
       ] },
     { "name": "string.quoted.double.mini", "begin": "\"", "end": "\"",
       "patterns": [{ "name": "constant.character.escape.mini", "match": "\\\\." }] },
+    { "name": "entity.name.label.mini", "match": "\\b[A-Za-z_][A-Za-z_0-9]*(?=\\s*:\\s*(for|while)\\b)" },
     { "name": "keyword.control.mini", "match": "\\b(let|const|fn|return|if|else|match|while|struct|enum|import|extern|from|as|try|catch|finally|and|or|not|for|in|break|continue)\\b" },
     { "name": "keyword.control.mini", "match": "\\btype\\b(?=\\s+[A-Za-z_])" },
     { "name": "keyword.control.mini", "match": "\\btest\\b(?=\\s+\")" },

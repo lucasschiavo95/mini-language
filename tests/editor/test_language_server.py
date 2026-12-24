@@ -388,6 +388,15 @@ print(m.Outra(1).ver())
         self.assertEqual(len(self.rename(path, source, 3, 6)[path]), 3)
         self.assertEqual([symbol.name for symbol in Symbols(source).all if symbol.name.startswith("(")], [])
 
+    def test_rename_loop(self):
+        source = "let a = 1\na: for x in [a] {\n    while true { if x == a { break a }; continue a }\n}\n"
+        path = Path(tempfile.gettempdir()).resolve() / "vazio-mini" / "main.mini"
+        for line, column in ((2, 1), (3, 36), (3, 50)):
+            edits = self.rename(path, source, line, column)[path]
+            places = sorted((e["range"]["start"]["line"], e["range"]["start"]["character"]) for e in edits)
+            self.assertEqual(places, [(1, 0), (2, 35), (2, 49)])
+        self.assertEqual(len(self.rename(path, source, 1, 5)[path]), 3)
+
     def test_uncertain_field_is_not_renamed(self):
         source = "struct P { x: int }\nlet p = nada(1)\nprint(p.x)\n"
         with self.assertRaisesRegex(ValueError, "não pode ser renomeado com segurança"):

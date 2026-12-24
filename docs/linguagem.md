@@ -90,6 +90,23 @@ Blocos criam escopos locais. `const` impede a reatribuição do vínculo.
 `+=`, `-=`, `*=`, `/=`, `//=` e `%=` alteram variáveis, índices e campos.
 Há também `else if`, `while`, `break`, `continue` e `return`.
 
+`break` e `continue` agem no laço mais próximo. Para agir em um laço de fora, dê um nome a ele:
+
+```mini
+let tabela = [[1, 2], [3, 4], [5, 6]]
+linhas: for i, linha in tabela {
+    for j, valor in linha {
+        if valor == 3 {
+            print($"achei em {i}, {j}")
+            break linhas
+        }
+    }
+}
+```
+
+`break linhas` termina os dois laços. `continue linhas` passaria para a próxima linha da tabela.
+O nome fica na mesma linha do `for` ou `while` e só vale dentro dele, na mesma função.
+
 Um `for` com dois nomes percorre as chaves e os valores de um dicionário, ou as
 posições e os elementos de uma lista ou string.
 

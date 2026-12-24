@@ -1,5 +1,14 @@
 # Alterações do Mini
 
+## 2.36.0
+
+- Um laço pode ter um nome, para `break` e `continue` agirem nele de dentro de outro laço: em
+  `linhas: for linha in tabela { ... }`, `break linhas` sai dos dois, e `continue linhas` vai para a próxima linha.
+- O editor encontra e renomeia o nome de um laço.
+- O formato do bytecode é a versão 19. As anteriores continuam sendo lidas.
+- Correção no backend C: um `break` ou `continue` dentro de `finally` agia no laço errado quando a saída vinha de um laço
+  dentro do `try`, como em `for a in x { try { for b in y { return b } } finally { break } }`.
+
 ## 2.35.0
 
 - `sort_by` aceita uma função que retorna uma tupla, para ordenar por mais de um critério: em

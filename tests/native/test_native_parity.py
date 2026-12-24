@@ -49,6 +49,12 @@ class NativeParityTests(unittest.TestCase):
 let d = if len(l) > 0 { {} } else { {"a": 1} }; d["c" + trim("y ")] = 3; print(d["cy"]); print(remove(d, "cy")); print(d)
 try { print(l[0]["nada"]) } catch e { print("sem") }""")
 
+    def test_exits_that_leave_other_loops(self):
+        self.compare("""fn f() -> int { for i in range(3) { try { for x in ["a", "b"] { return 1 } } finally { print(i); if i < 1 { continue }; break } }; return 9 }
+print(f())
+a: for i in range(4) { for x in "ab" { for y in {"k": 1} { try { if i == 2 { break a }; if x == "a" { continue }; continue a } finally { print(x + y) } } } }
+let n = 0; b: while true { while true { n += 1; if n > 3 { break b }; continue b } }; print(n)""")
+
     def test_keys_that_a_type_parameter_made_invalid(self):
         for body in ("let d: dict[T, int] = {}; d[x] = 1; return len(d)", "return len(set([x]))"):
             with self.subTest(body=body), self.assertRaisesRegex(ValueError, "devem ser string, int ou bool"):

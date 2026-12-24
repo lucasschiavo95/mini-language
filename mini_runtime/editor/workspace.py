@@ -170,7 +170,7 @@ class Workspace:
         if symbol and symbol.token in local.captures and len(symbol.uses) == 1:
             # The body does not use this name of a case, which may be a variant. Only the types tell.
             symbol, capture = None, symbol
-        if symbol and (symbol.kind == "module" or symbol.kind == "variable" and not symbol.exported):
+        if symbol and (symbol.kind in ("module", "loop") or symbol.kind == "variable" and not symbol.exported):
             return Resolved(path, symbol, [(path, t) for t in symbol.uses], {path: source}, local)
         files = {**self.files(path, documents), path: source}
         indexes = self.indexes(files)

@@ -31,6 +31,7 @@ class Loop:
     """Jumps of an open loop that wait for its end."""
     depth: int
     start: int
+    iterates: bool  # A for keeps an iterator that whoever leaves it has to end.
     breaks: list = field(default_factory=list)
 
 
@@ -50,6 +51,7 @@ class Compiler(NodeVisitor):
         self.scope_depth = 0
         self.loops = []
         self.protected = protected
+        self.escapes = 0  # How many loops around this part of a try an exit reaches.
         self.enums = enums or {}
         self.methods = methods
         self.structs = structs or {}  # The fields of each structure.
@@ -319,15 +321,31 @@ class Compiler(NodeVisitor):
         return self.emit("JUMP_IF_FALSE", None)
 
     def statement_Try(self, node):
-        parts = []
+        parts, reached = [], 0
         for body in (node.body, node.handler, node.final):
             child = self.child(self.in_function, protected=True)
             child.statements(body)
             parts.append(child.code)
+            self.escapes = max(self.escapes, child.escapes - len(self.loops))
+            reached = max(reached, child.escapes)
         self.emit("TRY", parts[0], node.name, parts[1], parts[2])
         if self.loops:
             loop = self.loops[-1]
             loop.breaks.append(self.emit("LOOP_DISPATCH", None, loop.start, self.scope_depth - loop.depth))
+            self.dispatch_outer(min(reached, len(self.loops)))
+
+    def dispatch_outer(self, count):
+        """Emit where an exit from a try goes when it leaves more than the nearest loop."""
+        exits = [self.emit("LOOP_DISPATCH", None, None, 0) for _ in range(1, count)]
+        if not exits:
+            return
+        end = self.emit("JUMP", None)
+        for levels, index in enumerate(exits, 1):
+            after_break = len(self.code)
+            self.leave(levels, True)
+            self.code[index] = "LOOP_DISPATCH", after_break, len(self.code), 0
+            self.leave(levels, False)
+        self.patch(end)
 
     def statement_While(self, node):
         start = len(self.code)
@@ -341,7 +359,7 @@ class Compiler(NodeVisitor):
         self.emit("ITER_END")
 
     def loop(self, node, start, end):
-        loop = Loop(self.scope_depth, start)
+        loop = Loop(self.scope_depth, start, isinstance(node, For))
         self.loops.append(loop)
         self.emit("ENTER")
         self.scope_depth += 1
@@ -359,18 +377,28 @@ class Compiler(NodeVisitor):
 
     def statement_Break(self, node):
         leaving = isinstance(node, Break)
-        if self.loops:
-            loop = self.loops[-1]
-            self.emit("UNWIND", self.scope_depth - loop.depth)
-            jump = self.emit("JUMP", None if leaving else loop.start)
-            if leaving:
-                loop.breaks.append(jump)
+        outside = node.levels - len(self.loops)
+        if outside < 0:
+            self.leave(node.levels, leaving)
         elif self.protected:
-            self.emit("ESCAPE", "break" if leaving else "continue")
+            self.escapes = max(self.escapes, outside + 1)
+            self.emit("ESCAPE", "break" if leaving else "continue", *([outside] if outside else []))
         else:
             raise SourceError("comando fora de laço", node.token)
 
     statement_Continue = statement_Break
+
+    def leave(self, levels, leaving):
+        """Emit the jump to the end or to the next turn of a loop, from inside this many others."""
+        inner = self.loops[len(self.loops) - levels:]
+        loop = self.loops[-1 - levels]
+        self.emit("UNWIND", self.scope_depth - loop.depth)
+        for other in inner:
+            if other.iterates:
+                self.emit("ITER_END")
+        jump = self.emit("JUMP", None if leaving else loop.start)
+        if leaving:
+            loop.breaks.append(jump)
 
     def statement_Return(self, node):
         if not self.in_function:

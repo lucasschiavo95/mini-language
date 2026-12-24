@@ -178,6 +178,7 @@ class ExpressionParser:
         result_type = self.result_type()
         start = self.current
         arrow = self.accept("=>")
+        outer, self.loops = self.loops, []
         if arrow:
             token = self.current
             # print is a statement, so the function returns no value.
@@ -187,6 +188,7 @@ class ExpressionParser:
             body = self.block()
         else:
             self.expected("=> ou '{' depois dos parâmetros")
+        self.loops = outer
         node = Lambda(params, result_type, body, arrow=arrow)
         node.param_tokens = tokens
         return node

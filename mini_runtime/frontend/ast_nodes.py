@@ -261,12 +261,12 @@ class For:
 
 @dataclass
 class Break:
-    pass
+    levels: int = 0  # How many loops around the nearest one it leaves too.
 
 
 @dataclass
 class Continue:
-    pass
+    levels: int = 0
 
 
 @dataclass

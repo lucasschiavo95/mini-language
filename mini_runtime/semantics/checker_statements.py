@@ -25,11 +25,14 @@ class Branches:
     type_name: str | None = None
 
 
-def has_break(node):
-    """Tell whether a break inside the body of a loop leaves this loop."""
-    if isinstance(node, (For, While, Function, Lambda)):
+def has_break(node, loops=0):
+    """Tell whether a break inside the body of a loop, and of this many others inside it, leaves the loop."""
+    if isinstance(node, (Function, Lambda)):
         return False
-    return isinstance(node, Break) or any(map(has_break, children(node)))
+    if isinstance(node, Break):
+        return node.levels >= loops
+    inner = loops + isinstance(node, (For, While))
+    return any(has_break(child, inner) for child in children(node))
 
 
 class StatementChecks:

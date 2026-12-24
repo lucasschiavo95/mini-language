@@ -216,12 +216,17 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
                     if signal is not None:
                         if signal[0] == "return" or pc >= size or code[pc][0] != "LOOP_DISPATCH":
                             return signal
-                        loop_signal = signal[0]
+                        loop_signal = signal
                 elif op == "ESCAPE":
-                    return instruction[1], None
+                    return instruction[1], instruction[2] if len(instruction) > 2 else 0
                 elif op == "LOOP_DISPATCH":
-                    if loop_signal is not None:
-                        pc = instruction[1] if loop_signal == "break" else instruction[2]
+                    if loop_signal is not None and loop_signal[1]:
+                        # It leaves this loop too, and the next instruction may know the one around it.
+                        loop_signal = loop_signal[0], loop_signal[1] - 1
+                        if pc >= size or code[pc][0] != "LOOP_DISPATCH":
+                            return loop_signal
+                    elif loop_signal is not None:
+                        pc = instruction[1] if loop_signal[0] == "break" else instruction[2]
                         for _ in range(instruction[3]):
                             env = env.parent
                         active_envs[depth] = env

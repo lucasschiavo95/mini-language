@@ -263,6 +263,13 @@ class Symbols(LocalTypes):
             if isinstance(target, Assign) and target.declared:
                 scope.names[target.name].type_name = target.type_name or item
 
+    def visit_Break(self, node, scope):
+        if hasattr(node, "name_token"):
+            loop = self.references.get(key(node.loop_token)) or self.define(node.loop_token, "loop", Scope())
+            self.refer(loop, node.name_token)
+
+    visit_Continue = visit_Break
+
     def visit_Variable(self, node, scope):
         self.use(node.token, scope)
 
