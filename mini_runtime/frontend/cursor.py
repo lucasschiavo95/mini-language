@@ -21,6 +21,7 @@ class TokenCursor:
         self.type_names = []  # The tokens of each type written in the source: its name, or a module and its name.
         self.joined = False  # Whether line breaks are ignored, as inside parentheses, lists and dictionaries.
         self.header = False  # Whether a block follows the expression, as in if and while.
+        self.tuples = {}  # The first token that needs a tuple of each size.
         self.tests = set()  # The names of the test blocks.
 
     @property

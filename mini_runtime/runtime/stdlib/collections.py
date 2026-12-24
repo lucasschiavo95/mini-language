@@ -3,11 +3,11 @@ from mini_runtime.runtime.keys import holds
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.runtime.sets import Set, difference, intersection, make_set, two_sets, union
 from mini_runtime.semantics.type_algebra import (
-    Variant, compatible, element_type, generic, is_list, list_type, merge_types, split_type,
+    Variant, compatible, element_type, generic, is_list, list_type, merge_types, split_type, tuple_name,
 )
 
 NAMES = {"range", "append", "sort", "slice", "remove", "insert", "reverse", "find", "values", "sum",
-         "min", "max", "repeat", "unique", "set", "add", "union", "intersection", "difference"}
+         "min", "max", "repeat", "unique", "set", "add", "union", "intersection", "difference", "zip"}
 SORTABLE = (int, float, str)
 SORTABLE_TYPES = ("int", "float", "string")
 
@@ -122,6 +122,13 @@ def sets_type(name):
     return rule
 
 
+def zip_type(types):
+    if len(types) != 2 or not all(map(is_list, types)):
+        hint = "; use values(conjunto)" if "set" in [split_type(kind)[0] for kind in types] else ""
+        raise ValueError("zip exige duas listas" + hint)
+    return list_type(generic(tuple_name(2), *map(element_type, types)))
+
+
 def sum_type(types):
     base, args = split_type(types[0]) if len(types) in (1, 2) else ("", ())
     if base != "list" or args[0] not in ("int", "float", "?"):
@@ -135,7 +142,7 @@ def sum_type(types):
 RULES = {"range": range_type, "append": append_type, "sort": sort_type, "slice": slice_type, "remove": remove_type,
          "insert": insert_type, "reverse": reverse_type, "find": find_type, "values": values_type,
          "sum": sum_type, "min": extreme_type("min"), "max": extreme_type("max"), "repeat": repeat_type,
-         "unique": unique_type, "set": set_type, "add": add_type,
+         "unique": unique_type, "set": set_type, "add": add_type, "zip": zip_type,
          **{name: sets_type(name) for name in ("union", "intersection", "difference")}}
 
 

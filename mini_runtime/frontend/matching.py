@@ -1,8 +1,8 @@
 """Rules for the cases of a match statement."""
 from mini_runtime.frontend.ast_nodes import Constant, Literal, Shape, Unary, captures
-from mini_runtime.frontend.coverage import Coverage
+from mini_runtime.frontend.coverage import Coverage, case_name
 from mini_runtime.frontend.diagnostics import SourceError, suggestion
-from mini_runtime.semantics.type_algebra import merge_types, split_type
+from mini_runtime.semantics.type_algebra import described_type, is_tuple, merge_types, split_type
 
 VARIANTS = {"Some": "Option", "Nothing": "Option", "Ok": "Result", "Err": "Result"}
 LITERALS = {int: "int", str: "string", bool: "bool"}
@@ -158,7 +158,8 @@ class Cases:
             if variants is None and fields is None:
                 wrapper = {"Option": "Some", "Result": "Ok"}.get(base)
                 hint = f"; para usar o valor, escreva {wrapper}({pattern.name})" if wrapper and pattern.parts is None else ""
-                raise SourceError(f"os casos são de um enum, recebido {kind}{hint}", pattern.token)
+                owner = described_type(pattern.name) if is_tuple(pattern.name) else "um enum"
+                raise SourceError(f"os casos são de {owner}, recebido {kind}{hint}", pattern.token)
         elif expected != base:
             raise SourceError(f"os casos exigem {expected}, recebido {kind}", pattern.token)
         if isinstance(pattern, Constant) or expected != "enum":
@@ -166,12 +167,12 @@ class Cases:
         if fields is None:
             self.refuse_qualified([pattern])
             if pattern.name not in variants:
-                raise SourceError(f"{base} não tem o caso {pattern.name}{suggestion(pattern.name, variants)}", pattern.token)
+                raise SourceError(f"{base} não tem o caso {case_name(pattern)}{suggestion(pattern.name, variants)}", pattern.token)
             fields = variants[pattern.name]
             pattern.head = pattern.name
             self.used(base, (pattern.name,), pattern.token)
         elif pattern.structure != base:
-            raise SourceError(f"esperado {base}, recebido o caso {pattern.name}", pattern.token)
+            raise SourceError(f"esperado {described_type(base)}, recebido o caso {case_name(pattern)}", pattern.token)
         else:
             pattern.head, pattern.fields = base, list(fields)
         if pattern.parts is not None and len(pattern.parts) != len(fields):

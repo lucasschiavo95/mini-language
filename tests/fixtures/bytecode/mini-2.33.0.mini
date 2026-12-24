@@ -1,0 +1,9 @@
+struct Turma { nome: string; alunos: set[string] = set() }
+fn zip(a: int, b: int) -> int { return a * 10 + b }
+fn comuns(a: Turma, b: Turma) -> set[string] { return intersection(a.alunos, b.alunos) }
+let manha = Turma("manhã", set(["Ana", "Rui"]))
+let tarde = Turma("tarde")
+add(tarde.alunos, "Rui")
+print(comuns(manha, tarde))
+print(zip(len(manha.alunos), len(tarde.alunos)))
+test "comuns" { assert(len(comuns(manha, tarde)) == 1) }

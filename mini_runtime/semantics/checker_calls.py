@@ -13,8 +13,8 @@ from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_functions import is_function
 from mini_runtime.semantics.checker_types import KEY_PROBLEMS
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, FUNCTIONAL, KEY_TYPES, bind_type, complete_bindings, element_type, generic, is_list, list_type, split_type, substitute,
-    type_variables, unwrapping,
+    BUILTINS, FUNCTIONAL, KEY_TYPES, bind_type, complete_bindings, described_type, element_type, generic, is_list, list_type,
+    split_type, substitute, type_variables, unwrapping,
 )
 
 
@@ -128,7 +128,7 @@ class CallChecks:
         else:
             methods = [item.rpartition(".")[2] for item in self.functions if item.rpartition(".")[0] == owner]
             hint = suggestion(name, [*methods, *self.structs.get(owner, ())]) or unwrapping(owner) or advice(FUNCTIONS, name)
-        raise SourceError(self.written(node, f"{owner} não tem o método {name}{hint}"), node.callee.name_token)
+        raise SourceError(self.written(node, f"{described_type(owner)} não tem o método {name}{hint}"), node.callee.name_token)
 
     def called_variable(self, node, scope):
         """Return the type of the function in the variable that a call names, or None if it names something else.

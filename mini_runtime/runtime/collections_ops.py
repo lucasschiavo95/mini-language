@@ -3,9 +3,10 @@ from mini_runtime.runtime.environment import check_type, learn_type
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.keys import KEY_TYPES, holds, key_type
 from mini_runtime.runtime.mutations import SCALARS, validate_acyclic, validate_update
-from mini_runtime.semantics.typesystem import Record, Set, value_type
+from mini_runtime.semantics.typesystem import Record, Set, described_type, is_tuple, value_type
 
 LIMIT_MESSAGE = "Limite de tamanho de coleção atingido"
+TUPLE_CHANGE = "; uma tupla não muda, então crie outra, como em par = (a, b)"
 NOT_A_LIST = "atribuir a [a, b] exige lista"
 
 
@@ -181,6 +182,11 @@ def index(args, stack, environments, max_items):
         if not holds(value, position):
             other = value and type(position) is not key_type(value)
             raise ValueError("Tipo de chave inválido" if other else f"Chave não encontrada: {position}")
+    elif type(value) is Record and is_tuple(value.type_name) and type(position) is int:
+        if not 0 <= position < len(value.values):
+            raise ValueError(f"a tupla tem as posições de 0 a {len(value.values) - 1}, recebido {position}")
+        stack.append(value.values[str(position)])
+        return
     elif type(value) not in (str, list) or type(position) is not int:
         raise ValueError("Índice exige lista ou string e índice inteiro")
     stack.append(value[position])
@@ -198,7 +204,7 @@ def unpack(args, stack, environments, max_items):
     if len(args) == 2:
         # The fields of a structure, in the order of its declaration.
         if type(value) is not Record or value.type_name != args[1] or value.variant or len(value.values) != args[0]:
-            raise ValueError(f"esperado {args[1]}, recebido {value_type(value)}")
+            raise ValueError(f"esperado {described_type(args[1])}, recebido {value_type(value)}")
         stack.extend(reversed(value.values.values()))
         return
     if type(value) is not list and not (isinstance(value, Frozen) and value.kind == "list"):

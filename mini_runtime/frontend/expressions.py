@@ -7,6 +7,7 @@ from mini_runtime.frontend.block_values import give_value
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.strings import unescape, unindent, value_format
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
+from mini_runtime.semantics.builtin_catalog import ZIP
 
 
 class ExpressionParser:
@@ -142,9 +143,12 @@ class ExpressionParser:
             return self.mark(Literal(token.value == "true"), token)
         if self.accept("("):
             outer = self.open()
-            node = self.expression()
+            items = [self.expression()]
+            comma = self.current.value == ","
+            while self.accept(",") and self.current.value != ")":
+                items.append(self.expression())
             self.close(")", outer)
-            return node
+            return self.tuple_value(items, token) if comma else items[0]
         if self.accept("{"):
             return self.mark(DictLiteral(self.items("}", self.dictionary_entry)), token)
         if self.accept("["):
@@ -158,6 +162,11 @@ class ExpressionParser:
         if token.kind == "NAME":
             return self.name_or_call(token)
         self.expected("valor, variável, lista ou '('")
+
+    def tuple_value(self, items, token):
+        node = self.mark(Call(self.tuple_of(len(items), token), items), token)
+        node.name_token, node.part_tokens, node.label_tokens = token, [token], []
+        return node
 
     def anonymous_function(self):
         """Parse fn(...) followed by a block or by => and the expression to return."""
@@ -193,6 +202,8 @@ class ExpressionParser:
         parts = [self.identifier()]
         while self.accept("."):
             parts.append(self.identifier())
+        if token.value == ZIP:
+            self.tuples.setdefault(2, token)
         if self.accept("("):
             node = self.call(".".join(part.value for part in parts), token)
             node.name_token, node.part_tokens = parts[-1], parts

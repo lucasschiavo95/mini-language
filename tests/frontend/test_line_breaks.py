@@ -101,10 +101,14 @@ class LineBreakTests(unittest.TestCase):
     def test_final_comma(self):
         self.assertEqual(output(prepare("fn f(a: int,) -> int { return a }; print(f(1,)); print([1, 2,],); print({1: 2,})",
                                         ".", typed=True)), ["1", "[1, 2]", "{1: 2}"])
-        for source in ("print([,])", "f(,)", "f(1,,)", "let x: list[] = 1", "fn f[]() { }", "print((1,))", "print([1][0,])",
+        for source in ("print([,])", "f(,)", "f(1,,)", "let x: list[] = 1", "fn f[]() { }", "print([1][0,])",
                        "print(1, 2)", "print()"):
             with self.subTest(source=source), self.assertRaisesRegex(SourceError, "esperado"):
                 parse_source(source)
+
+    def test_final_comma_does_not_make_a_tuple(self):
+        with self.assertRaisesRegex(SourceError, "de 2 a 8 valores"):
+            parse_source("print((1,))")
 
     def test_line_breaks_outside_brackets_end_the_statement(self):
         self.assertEqual(output(prepare("let xs = [1]\n[2]\nprint(xs)", ".", typed=True)), ["[1]"])

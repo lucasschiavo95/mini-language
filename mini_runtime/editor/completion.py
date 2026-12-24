@@ -6,6 +6,7 @@ from mini_runtime.frontend.ast_nodes import Import, Variable, dotted
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.lexer import tokenize
 from mini_runtime.frontend.modules import Linker
+from mini_runtime.semantics.type_algebra import is_tuple
 
 MARK = "mini_completion"  # The name written after the dot, whose owner is wanted.
 CLOSING = {"(": ")", "[": "]", "{": "}"}
@@ -28,7 +29,7 @@ class Finder(Recorder):
         kind = self.expression(node.value, scope)
         owner = f"{self.declared_type(kind)}."
         methods = [name[len(owner):] for name in self.functions if name.startswith(owner)]
-        raise Found([*(self.fields_of(kind) or ()), *methods])
+        raise Found([*(() if is_tuple(kind) else self.fields_of(kind) or ()), *methods])
 
 
 def member_names(path, source, line, column, files):

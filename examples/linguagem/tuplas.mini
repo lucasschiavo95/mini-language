@@ -1,0 +1,48 @@
+# Tuplas levam juntos valores de tipos diferentes, sem declarar uma estrutura.
+fn extremos(notas: list[float]) -> (float, float) {
+    return (min(notas), max(notas))
+}
+
+fn dividir(a: int, b: int) -> Result[(int, int), string] {
+    if b == 0 {
+        return Err("divisão por zero")
+    }
+    return Ok((a // b, a % b))
+}
+
+let (menor, maior) = extremos([7.5, 4.0, 9.0])
+print($"de {menor} a {maior}")
+
+match dividir(17, 5) {
+    Ok((quociente, resto)) { print($"{quociente} e sobram {resto}") }
+    Err(erro) { print(erro) }
+}
+
+# zip percorre duas listas juntas e para no fim da menor.
+let nomes = ["Ana", "Rui", "Bia"]
+let notas = [7.5, 4.0, 9.0]
+for posicao, (nome, nota) in zip(nomes, notas) {
+    print($"{posicao + 1}. {nome}: {nota}")
+}
+
+let aprovados = filter(zip(nomes, notas), fn(par) => par[1] >= 5.0)
+print(aprovados)
+print(sort_by(zip(nomes, notas), fn(par) => par[1])[0][0])
+
+# Um match com dois valores evita condições aninhadas.
+fn entrada(idade: int, socio: bool) -> string {
+    return match (idade, socio) {
+        (0..5, _) { "grátis" }
+        (_, true) { "meia" }
+        (_, false) { "inteira" }
+    }
+}
+print(entrada(4, false))
+print(entrada(30, true))
+
+let anterior = 0
+let atual = 1
+for _ in range(10) {
+    (anterior, atual) = (atual, anterior + atual)
+}
+print(anterior)

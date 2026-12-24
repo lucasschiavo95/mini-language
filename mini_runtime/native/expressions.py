@@ -9,8 +9,8 @@ from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, key_field, member_field, unbox
 from mini_runtime.runtime.errors import hide_module_prefix
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
-from mini_runtime.semantics.builtin_catalog import COPY
-from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, merge_types, split_type
+from mini_runtime.semantics.builtin_catalog import COPY, ZIP
+from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, is_tuple, merge_types, split_type, tuple_name
 
 SCALARS = ("int", "float", "bool")
 INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i", "//": "idiv_i"}
@@ -69,13 +69,15 @@ class NativeExpressions:
 
     def display_fields(self, owner, name, fields, place, bare=False):
         """Print the name and the fields of a structure or variant, whose brackets may be left out if empty."""
+        apart = is_tuple(owner)
+        name, labels = ("", [""] * len(fields)) if apart else (name, [f"{field}=" for field in fields])
         if bare and not fields:
             self.line(f'fputs("{name}", stdout);')
             return
         self.line(f'fputs("{name}(", stdout);')
         for i, (field, kind) in enumerate(fields.items()):
-            self.line(f'fputs("{", " if i else ""}{field}=", stdout);')
-            self.display(kind, self.read_field(owner, kind, f"{place}f_{field}"))
+            self.line(f'fputs("{", " if i else ""}{labels[i]}", stdout);')
+            self.display(kind, self.read_field(owner, kind, f"{place}f_{field}"), quoted=apart)
         self.line("putchar(')');")
 
     def display_collection(self, base, args, value):
@@ -152,6 +154,9 @@ class NativeExpressions:
 
     def expr_Index(self, node, kind, scope, symbols):
         value = self.expr(node.value, scope, symbols)
+        owner = self.kind(node.value, scope)
+        if is_tuple(owner):
+            return self.temp(kind, self.read_field(owner, kind, f"{value}->f_{node.index.value}"))
         index = self.expr(node.index, scope, symbols)
         base, types = collection(self.kind(node.value, scope))
         if base == "string":
@@ -307,11 +312,22 @@ class NativeExpressions:
             return self.functional_call(name, kind, types, args)
         if name == "find":
             return self.find(kind, types, args)
+        if name == ZIP:
+            return self.zip_call(kind, *args)
         if name in ("append", "insert"):
             self.refuse_cycle(types[0], args[0], args[-1])
         if name not in BUILTIN_CALLS:
             raise ValueError(f"Função não suportada no backend C: {name}")
         return self.temp(kind, BUILTIN_CALLS[name](kind, types, args))
+
+    def zip_call(self, kind, first, second):
+        """Emit the loop that joins two lists in a list of tuples, whose fields keep values as a list does."""
+        result = self.temp(kind, f"list_new({first}->len < {second}->len ? {first}->len : {second}->len)")
+        index = self.unique("idx")
+        with self.braces(f"for (size_t {index} = 0; {index} < {result}->len; ++{index}) {{"):
+            created = f"{self.constructor_symbol(tuple_name(2))}({first}->items[{index}], {second}->items[{index}])"
+            self.line(f"{result}->items[{index}].p = {created};")
+        return result
 
     def constructor_symbol(self, name):
         if name in self.checker.structs:

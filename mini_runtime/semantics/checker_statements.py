@@ -7,9 +7,9 @@ from mini_runtime.frontend.defaults import children
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.lowering import ITEM, branches, structure_problem, subject, update
 from mini_runtime.frontend.matching import Cases
-from mini_runtime.runtime.collections_ops import NOT_A_LIST, wrong_size
+from mini_runtime.runtime.collections_ops import NOT_A_LIST, TUPLE_CHANGE, wrong_size
 from mini_runtime.semantics.checker_scope import Scope
-from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, merge_types, split_type, unwrapping
+from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, described_type, is_tuple, merge_types, split_type, unwrapping
 
 # The result type of a function that only runs its statements. Outside functions it is None.
 NO_VALUE = ""
@@ -87,7 +87,8 @@ class StatementChecks:
             kind = node.type_name
         base, args = collection(kind)
         if base != "list":
-            self.error(node.value, f"{NOT_A_LIST}, recebido {kind}")
+            hint = "; para uma tupla, use (a, b)" if is_tuple(kind) else ""
+            self.error(node.value, f"{NOT_A_LIST}, recebido {kind}{hint}")
         if isinstance(node.value, ListLiteral) and len(node.value.items) != len(node.targets):
             self.error(node.value, wrong_size(len(node.targets), len(node.value.items)))
         with scope.holding(ITEM, args[0]):
@@ -98,9 +99,14 @@ class StatementChecks:
         if problem := structure_problem(node, self.structs):
             hint = "" if node.structure in self.structs else self.suggestion(node, node.structure, self.structs)
             self.error(node, f"{node.structure} não é uma estrutura{hint}" if hint else problem)
-        kind = self.expression(node.value, scope)
+        kind = self.contextual(node.value, scope, node.type_name)
+        if node.type_name:
+            self.validate_type(node, node.type_name, self.type_vars)
+            self.require(node.value, kind, node.type_name)
+            kind = node.type_name
         if self.declared_type(kind) != node.structure:
-            self.error(node.value, f"esperado {node.structure}, recebido {kind}")
+            hint = "; para uma lista, use [a, b]" if is_tuple(node.structure) and collection(kind)[0] == "list" else ""
+            self.error(node.value, f"esperado {described_type(node.structure)}, recebido {kind}{hint}")
         for target, field in zip(node.targets, self.fields_of(kind).values()):
             with scope.holding(ITEM, field):
                 self.statements([target], scope, result_type)
@@ -111,7 +117,7 @@ class StatementChecks:
         base, args = split_type(container)
         value = self.contextual(node.value, scope, args[-1] if base in ("list", "dict") else None)
         if base not in ("list", "dict"):
-            hint = "; para um conjunto, use add(conjunto, valor)" if base == "set" else ""
+            hint = "; para um conjunto, use add(conjunto, valor)" if base == "set" else TUPLE_CHANGE if is_tuple(base) else ""
             self.error(node, f"atribuição por índice exige lista ou dicionário{hint}")
         self.require(node.target.index, index, "int" if base == "list" else args[0])
         self.require(node.value, value, args[-1])

@@ -8,9 +8,10 @@ from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import add, append, insert
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.environment import TypedEnvironment
-from mini_runtime.semantics.builtin_catalog import COMPARE, COPY, FORMAT
+from mini_runtime.semantics.builtin_catalog import COMPARE, COPY, FORMAT, ZIP
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, Set, bind_type, complete_bindings, generic, substitute, value_type,
+    BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, Set, bind_type, complete_bindings, generic, substitute, tuple_name,
+    value_type,
 )
 
 
@@ -45,7 +46,7 @@ class CallDispatcher:
         self.checked_scopes = () if self.scope_class is TypedEnvironment else active_envs.values()
         # Built-ins that need the state of the program.
         self.actions = {
-            "append": self.append, "insert": self.insert, "add": self.add,
+            "append": self.append, "insert": self.insert, "add": self.add, ZIP: self.zip,
             "spawn": lambda name, values, depth, token: tasks.spawn(values, token),
             "parallel_map": lambda name, values, depth, token: tasks.parallel_map(values, token),
             **dict.fromkeys(("join_task", "cancel_task"), lambda name, values, depth, token: task_action(name, values)),
@@ -89,6 +90,11 @@ class CallDispatcher:
         if len(values) != 2:
             raise ValueError("add exige conjunto e valor")
         return add(self.checked_scopes, *values, self.budget.limits.max_collection_items)
+
+    def zip(self, name, values, depth, token):
+        if len(values) != 2 or type(values[0]) is not list or type(values[1]) is not list:
+            raise ValueError("zip exige duas listas")
+        return [self.create_record(tuple_name(2), pair) for pair in zip(*values)]
 
     def copy(self, values, labels):
         """Return a list, dictionary or structure with the same elements or fields, except for the ones that change."""

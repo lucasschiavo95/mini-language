@@ -1,16 +1,16 @@
 """Recursive-descent parser for Mini statements."""
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Block, Break, Case, Constant, Continue, Enum, ExpressionStatement, For, Function, If, Index, Item, ListLiteral, Literal,
+    Assign, Block, Break, Call, Case, Constant, Continue, Enum, ExpressionStatement, For, Function, If, Index, Item, ListLiteral, Literal,
     Match, Member, Print, Return, SetField, SetIndex, Shape, Struct, Try, Unpack, Update, Variable, While,
 )
 from mini_runtime.frontend.cursor import KEYWORDS, TokenCursor
-from mini_runtime.frontend.declarations import DeclarationParser
+from mini_runtime.frontend.declarations import DeclarationParser, tuple_structure
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
 from mini_runtime.frontend.hints import STATEMENTS as STATEMENTS_ELSEWHERE, advice, syntax_advice
 from mini_runtime.frontend.lowering import ELEMENT
 from mini_runtime.frontend.matching import VARIANTS, literal
-from mini_runtime.semantics.type_algebra import collection
+from mini_runtime.semantics.type_algebra import RESERVED_TYPES, collection, described_type, is_tuple, split_type
 
 DECLARATIONS = {
     "import": "importações só podem aparecer",
@@ -24,7 +24,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         result = self.statements()
         if self.current.kind != "EOF":
             self.error("esperado fim do programa")
-        return result
+        return [*(tuple_structure(size, token) for size, token in sorted(self.tuples.items())), *result]
 
     def statements(self):
         result = []
@@ -83,6 +83,8 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         declared = constant or self.accept("let")
         names, structure = self.pattern() if declared else ([], None)
         if structure:
+            if is_tuple(structure):
+                return self.unpacked_tuple(names, structure, constant)
             self.expect("=")
             return Unpack(self.expression(), self.declared_targets(names, constant=constant), structure=structure)
         if names:
@@ -93,6 +95,25 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         node = Assign(name.value, self.expression(), declared, annotation, constant)
         node.name_token = name
         return node
+
+    def unpacked_tuple(self, names, structure, constant):
+        """Parse the rest of let (a, b) = tuple."""
+        annotation, args = None, [None] * len(names)
+        if self.accept(":"):
+            start, annotation = self.current, self.type_name()
+            base, given = split_type(annotation)
+            args = given or args  # The name of a type may stand for a tuple, which only the checker knows.
+            if base != structure and (given or base in RESERVED_TYPES):
+                raise SourceError(f"o tipo depois dos nomes é o de {described_type(structure)}, como (int, string)", start)
+        self.expect("=")
+        targets = [target for name, kind in zip(names, args) for target in self.declared_targets([name], kind, constant)]
+        return Unpack(self.expression(), self.placed(targets), annotation, structure)
+
+    def placed(self, targets):
+        """Give each target the element in its own position."""
+        for position, target in enumerate(targets):
+            target.value.position = position
+        return targets
 
     def unpacking(self, names, constant):
         """Parse the rest of let [a, b] = list."""
@@ -107,7 +128,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return Unpack(self.expression(), targets, annotation)
 
     def pattern(self):
-        """Parse the names of [a, b] or of Point(x, y), if one of them comes next, and return them and the structure."""
+        """Parse the names of [a, b], (a, b) or Point(x, y), if one of them comes next, and return them and the structure."""
         structure = None
         if (self.current.kind == "NAME" and self.current.value not in KEYWORDS
                 and self.tokens[self.index + 1].value in ("(", ".")):
@@ -115,6 +136,10 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
             if "[" in structure:
                 raise SourceError("escreva só o nome da estrutura, sem os tipos", token)
             self.expect("(")
+        elif self.accept("("):
+            token = self.previous
+            names = self.items(")", self.identifier)
+            return names, self.tuple_of(len(names), token)
         elif not self.accept("["):
             return [], None
         names = self.items(")" if structure else "]", self.identifier)
@@ -150,6 +175,10 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
             targets = [self.unpack_target(position, target) for position, target in enumerate(value.items)]
             self.advance()
             return Unpack(self.expression(), targets)
+        if operator == "=" and isinstance(value, Call) and is_tuple(value.name):
+            targets = [self.unpack_target(position, target) for position, target in enumerate(value.args)]
+            self.advance()
+            return Unpack(self.expression(), targets, structure=value.name)
         if operator not in ("=", "+=", "-=", "*=", "/=", "//=", "%="):
             return ExpressionStatement(value)
         # A plain assignment to a name was already parsed; here the name is between parentheses.
@@ -329,6 +358,12 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         token = self.current
         if token.kind in ("NUMBER", "STRING") or token.value in ("-", "true", "false"):
             return self.mark(self.constant_pattern(), token)
+        if self.accept("("):
+            parts = self.items(")", lambda: self.case_pattern(True))
+            name = self.tuple_of(len(parts), token)
+            node = Shape(name, parts, structure=name)
+            node.member_token = None
+            return self.mark(node, token)
         if token.kind != "NAME" or token.value in KEYWORDS:
             self.error("esperado caso: Some(nome), Nothing, Ok(nome), Err(nome), variante de enum, estrutura, constante ou else")
         name, member = self.name(), None

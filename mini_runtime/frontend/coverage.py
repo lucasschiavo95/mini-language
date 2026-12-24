@@ -1,6 +1,7 @@
 """Find the values that no case of a match accepts and the cases that are never chosen."""
 from mini_runtime.frontend.ast_nodes import Constant, Literal, Shape
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.semantics.type_algebra import is_tuple
 
 MAX_WORK = 2_000_000  # Cases compared before giving up on a match with too many combinations.
 
@@ -135,7 +136,14 @@ def bounds(pattern):
 def described(name, inside, used):
     """Write a value that no case accepts. If the cases have its name, what is inside tells the difference."""
     text = str(name).lower() if type(name) is bool else name
+    if type(name) is str and is_tuple(name):
+        return f"({', '.join(inside)})"
     return f"{text}({', '.join(inside)})" if inside and (used or set(inside) != {"_"}) else text
+
+
+def case_name(pattern):
+    """Return the name of a case as messages show it. A tuple has none."""
+    return shown(pattern) if is_tuple(pattern.name) else pattern.name
 
 
 def shown(pattern):

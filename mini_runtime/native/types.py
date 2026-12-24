@@ -1,5 +1,5 @@
 """C type and value conversion helpers."""
-from mini_runtime.semantics.typesystem import KEY_TYPES, RESERVED_TYPES, split_type
+from mini_runtime.semantics.typesystem import KEY_TYPES, RESERVED_TYPES, is_tuple, split_type
 
 
 def c_string(value):
@@ -18,6 +18,8 @@ def each_pending(names):
 
 def c_name(name):
     """Return the ending of the C names of a type. Two types never share it, even from different modules."""
+    if is_tuple(name):
+        return f"0_{name[1:-1]}"
     module, _, name = name.rpartition(".")
     return f"{len(module)}_{module}_{name}" if module else f"_{name}"
 
@@ -38,6 +40,8 @@ def ctype(name):
         return "MiniVariant *"
     if base == "fn":
         return "MiniFunction *"
+    if is_tuple(base):
+        return f"type{c_name(base)} *"
     if base.replace(".", "_").isidentifier() and base not in types and base not in RESERVED_TYPES:
         return f"type{c_name(base)} *"
     if name not in types:

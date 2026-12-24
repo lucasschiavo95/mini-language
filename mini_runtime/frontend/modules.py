@@ -14,7 +14,7 @@ from mini_runtime.frontend.enums import refuse_hidden
 from mini_runtime.frontend.lowering import at
 from mini_runtime.frontend.methods import owner
 from mini_runtime.frontend.source import read_source
-from mini_runtime.semantics.typesystem import BUILTINS, REPLACEABLE_BUILTINS, RESERVED_TYPES, TASK_STARTERS, generic, split_type
+from mini_runtime.semantics.typesystem import BUILTINS, REPLACEABLE_BUILTINS, RESERVED_TYPES, TASK_STARTERS, generic, is_tuple, split_type
 
 
 # Names given to types that use others could otherwise grow without end, as in type B = fn(A, A), type C = fn(B, B)...
@@ -124,6 +124,7 @@ class Linker:
         self.loaded = {}
         self.loading = set()
         self.declarations = []
+        self.tuples = {}
         self.constants = []  # Declarations that run before the program, in the order of the imports.
         self.sources = {}
         self.builtins_used = {}
@@ -184,7 +185,7 @@ class Linker:
     def rewrite_Shape(self, node, names):
         if "." in node.name:
             node.structure = self.type_name(node.name, names, node.token)
-        elif node.structure:  # It may also be a variant, which only the type of the value tells.
+        elif node.structure and not is_tuple(node.structure):  # It may also be a variant, which only the type of the value tells.
             node.structure = names.types.get(node.name, names.prefix + node.name)
 
     def declare_type_params(self, node, names):
@@ -231,6 +232,8 @@ class Linker:
 
     def rewrite_Call(self, node, names):
         """A field of a constant gives another call to rewrite in the place of this one."""
+        if is_tuple(node.name):
+            return None
         if node.name in TASK_STARTERS and node.args and not getattr(node, "calls_value", False):
             # These built-ins receive the function name as a literal string.
             target = node.args[0]
@@ -284,7 +287,7 @@ class Linker:
             return names.aliases[base]
         if "." in base and base not in names.types:
             base = self.unknown(base, names, token)
-        elif names.prefix and base not in names.types and base not in (*RESERVED_TYPES, "fn", "?", *self.type_params):
+        elif names.prefix and not is_tuple(base) and base not in names.types and base not in (*RESERVED_TYPES, "fn", "?", *self.type_params):
             base = names.prefix + base  # It could be a type of the program that imports the module.
         base = names.types.get(base, base)
         return generic(base, *(self.type_name(arg, names, token) for arg in args)) if args else base
@@ -415,7 +418,7 @@ class Linker:
         try:
             nodes = self.parse(path)
             exports = Names(self.prefix(path))
-            declared = [node for node in nodes if not isinstance(node, Import)]
+            declared = [node for node in self.keep_tuples(nodes) if not isinstance(node, Import)]
             for node in declared:
                 self.export(node, exports, path)
             refuse_hidden(declared, exports.enums)
@@ -465,7 +468,7 @@ class Linker:
         self.prefixes.update(node.name for node in nodes if isinstance(node, Enum))
         self.prefixes.update(map(owner, methods))
         names = self.imports(nodes, Path(directory))
-        root = [node for node in nodes if not isinstance(node, Import)]
+        root = [node for node in self.keep_tuples(nodes) if not isinstance(node, Import)]
         for node in root:
             if isinstance(node, (Function, Extern, Struct, Enum)) and node.name in self.builtins_used:
                 module = Path(self.builtins_used[node.name].source).name
@@ -474,7 +477,14 @@ class Linker:
         self.expand_aliases(root, names)
         self.rewrite(root, names)
         self.check_missing()
-        return self.declarations + self.constants + root
+        return [self.tuples[name] for name in sorted(self.tuples)] + self.declarations + self.constants + root
+
+    def keep_tuples(self, nodes):
+        """Set aside the structures of the tuples, which all files share, and return the other nodes."""
+        own = [node for node in nodes if isinstance(node, Struct) and is_tuple(node.name)]
+        for node in own:
+            self.tuples.setdefault(node.name, node)
+        return [node for node in nodes if not (isinstance(node, Struct) and is_tuple(node.name))] if own else nodes
 
 
 def link(nodes, directory, overlays=None, tests=False):

@@ -1,8 +1,8 @@
 """Types of expressions that one file alone tells, without the checker, for the index of the editor."""
-from mini_runtime.frontend.ast_nodes import Member
+from mini_runtime.frontend.ast_nodes import Literal, Member
 from mini_runtime.frontend.closures import member_call
 from mini_runtime.semantics.builtin_catalog import COPY
-from mini_runtime.semantics.type_algebra import list_type, split_type, substitute
+from mini_runtime.semantics.type_algebra import collection, generic, is_tuple, list_type, split_type, substitute
 
 
 class LocalTypes:
@@ -40,6 +40,14 @@ class LocalTypes:
         kind = self.type_of(node.items[0], scope) if node.items else None
         return kind and list_type(kind)
 
+    def type_of_Index(self, node, scope):
+        kind = self.type_of(node.value, scope) or ""
+        base, args = collection(kind)
+        if is_tuple(kind):
+            position = node.index.value if isinstance(node.index, Literal) else None
+            return args[position] if type(position) is int and 0 <= position < len(args) else None
+        return kind if kind == "string" else args[-1] if base in ("list", "dict") and args else None
+
     def type_of_CallValue(self, node, scope):
         if not isinstance(node.callee, Member):
             return self.result_of(self.type_of(node.callee, scope))
@@ -47,6 +55,9 @@ class LocalTypes:
         return kind if symbol is None or symbol.kind == "method" else self.result_of(kind)
 
     def type_of_Call(self, node, scope):
+        if is_tuple(node.name):
+            kinds = [self.type_of(arg, scope) for arg in node.args]
+            return generic(node.name, *kinds) if all(kinds) else None
         head, *names = node.name.split(".")
         symbol = scope.lookup(head)
         if names and self.starts_at_value(symbol, names):
