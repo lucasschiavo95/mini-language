@@ -319,6 +319,11 @@ static MiniList *range_list(int64_t start, int64_t end, int64_t step) {
     for (size_t i = 0; i < list->len; ++i) list->items[i].i = i ? list->items[i - 1].i + step : start;
     return list;
 }
+static MiniDict *dict_copy(MiniDict *source) {
+    MiniDict *copy = dict_new(source->key_type);
+    for (size_t i = 0; i < source->len; ++i) dict_put(copy, source->items[i].key, source->items[i].value);
+    return copy;
+}
 static MiniList *list_copy(MiniList *source) {
     MiniList *copy = list_new(source->len);
     if (source->len) memcpy(copy->items, source->items, source->len * sizeof(MiniValue));

@@ -173,6 +173,16 @@ CASES = {
     "short_circuit": "print(false and (1 / 0 > 0.0)); print(true or (1 / 0 > 0.0))",
     "unicode": 'let s = "Olá😀"; print(len(s)); print(s[-1])',
     "collections": 'let d = {"a": [1, 2], "b": [3]}; print(d == {"b": [3], "a": [1, 2]})',
+    "nested_cases": 'struct P { x: int, y: int }; enum E { A(p: P, s: string), B, C(e: Option[int]) }; '
+                    'fn f(o: Option[E]) -> string { return match o { Some(A(P(0, 1..3), "a")) { "a" } Some(A(P(x, _), s)) if x > 5 { $"{s}{x}" } '
+                    'Some(A(_, "b")), Some(B) { "b" } Some(A(P(x, y), _)) { $"{x},{y}" } Some(C(Some(-2..2))) { "perto" } '
+                    'Some(C(e)) { $"{value_or(e, 0)}" } Nothing { "nada" } } }; '
+                    'for o in [Some(E.A(P(0, 3), "a")), Some(E.A(P(9, 0), "z")), Some(E.A(P(1, 0), "b")), Some(E.B), Some(E.A(P(0, 4), "a")), '
+                    'Some(E.C(Some(-2))), Some(E.C(Some(3))), Some(E.C(Nothing())), Nothing()] { print(f(o)) }',
+    "copy": 'struct P[T] { v: T, xs: list[int], n: string }; let p = P(1, [1], "um"); let q = copy(p, n: "dois", v: 2); append(q.xs, 7); '
+            'print(p); print(q); let d: dict[string, list[int]] = {}; for i in range(50) { d[$"k{i}"] = [i] }; let e = copy(d); e["z"] = []; '
+            'print(len(d)); print(len(e)); print(e["k49"]); let xs = copy(p.xs); append(xs, 0); print(p.xs); print(map([xs], copy)); '
+            'print(copy({1: true})); fn say(n: int) -> int { print(n); return n }; print(copy(P(0, [], ""), v: say(1), xs: [say(2)]))',
     "structures": "struct P { x: int }; print(P(1) == P(1)); print(P(1) != P(2))",
     "generics": 'fn id[T](x: T) -> T { return x }; print(id(1)); print(id("ok"))',
     "variants": 'print(Some(1) == Some(1)); print(value_or(Nothing(), 7))',

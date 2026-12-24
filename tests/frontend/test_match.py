@@ -1,5 +1,7 @@
 """The match statement and else if."""
+import tempfile
 import unittest
+from pathlib import Path
 
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.diagnostics import SourceError
@@ -167,3 +169,95 @@ print(sign(50))
 """
         self.assertEqual(format_source(source), source)
         self.assert_output(source, ["-1", "0", "1", "2"])
+
+    def test_cases_inside_cases(self):
+        source = """
+enum Cor { Azul, Mista(a: int, b: int) }
+struct Ponto { x: int, y: Option[Cor] }
+fn f(p: Ponto) -> string {
+    return match p {
+        Ponto(0, Nothing) { "vazio" }
+        Ponto(x, Some(Azul)) { $"azul {x}" }
+        Ponto(x, Some(Mista(a, 5))) if a == x { $"igual {a}" }
+        Ponto(_, Some(Mista(1..3, b))) { $"faixa {b}" }
+        Ponto(_, Nothing), Ponto(_, Some(Mista)) { "resto" }
+    }
+}
+for p in [Ponto(0, Nothing()), Ponto(1, Nothing()), Ponto(2, Some(Cor.Azul)), Ponto(9, Some(Cor.Mista(9, 5))),
+          Ponto(0, Some(Cor.Mista(3, 5))), Ponto(0, Some(Cor.Mista(4, 5)))] { print(f(p)) }
+"""
+        self.assert_output(source, ["vazio", "resto", "azul 2", "igual 9", "faixa 5", "resto"])
+
+    def test_structure_and_variant_with_the_same_name(self):
+        source = """
+struct Ponto { x: int, y: int }
+enum Forma { Ponto(p: Ponto), Nada }
+match Forma.Ponto(Ponto(1, 2)) { Ponto(Ponto(x, y)) { print(x + y) } Nada { } }
+"""
+        self.assert_output(source, ["3"])
+
+    def test_a_type_inside_itself(self):
+        source = """
+enum Lista { Fim, No(valor: int, resto: Lista) }
+fn soma(l: Lista) -> int { return match l { Fim { 0 } No(a, No(b, r)) { a + b + soma(r) } No(a, Fim) { a } } }
+print(soma(Lista.No(1, Lista.No(2, Lista.No(3, Lista.Fim)))))
+"""
+        self.assert_output(source, ["6"])
+
+    def test_missing_and_unreachable_cases(self):
+        prefix = "enum Cor { Azul, Verde, Mista(a: bool, b: bool) }; struct P { x: int, cor: Cor }; let c = Some(Cor.Azul); let p = P(1, Cor.Azul); "
+        for source, message in {
+            "match c { Some(Azul) { } Nothing { } }": "falta Some\\(Verde\\)",
+            "match c { Some(Azul), Some(Verde) { } Nothing { } }": "falta Some\\(Mista\\)",
+            "match c { Some(Azul), Some(Verde), Some(Mista(true, _)), Some(Mista(_, true)) { } Nothing { } }":
+                "falta Some\\(Mista\\(false, false\\)\\)",
+            "match p { P(1, _) { } P(_, Azul) { } }": "falta P\\(_, Verde\\)",
+            "match c { Some(x) { } Some(Azul) { } Nothing { } }": "Some\\(Azul\\) nunca é escolhido",
+            "match 5 { 1..3 { } 4..6 { } 2..5 { } else { } }": "2..5 nunca é escolhido",
+            "match 5 { 1, 2 { } 1..2 { } else { } }": "1..2 nunca é escolhido",
+            "match 5 { 1..3 { } 1..3 { } else { } }": "caso repetido: 1..3",
+            "match 5 { 3..1 { } else { } }": "está vazia",
+            'match "a" { "a".."b" { } else { } }': "exige dois valores int",
+            "match c { Some(Roxo(1)) { } else { } }": "Roxo",
+            "match p { P(a) { } }": "os campos são: x, cor",
+            'match p { P("a", _) { } else { } }': "exigem string, recebido int",
+            "match c { Some(1) { } else { } }": "exigem int, recebido Cor",
+            "match c { Some(x), Nothing { } }": "não pode dar nomes",
+            "match 5 { _ { } }": "use else",
+            "match p { Cor.Azul { } else { } }": "sem Cor",
+        }.items():
+            with self.subTest(source=source), self.assertRaisesRegex(SourceError, message):
+                check(parse_source(prefix + source))
+
+    def test_many_combinations(self):
+        ranges = " ".join(f"{n * 10}..{n * 10 + 5} {{ }}" for n in range(3000))
+        with self.assertRaisesRegex(SourceError, "casos demais"):
+            check(parse_source(f"match 5 {{ {ranges} else {{ }} }}"))
+        fields = ", ".join(f"c{n}: bool" for n in range(40))
+        cases = " ".join(f"P({', '.join('true' if n in (i, i + 20) else '_' for n in range(40))}) {{ }}" for i in range(20))
+        check(parse_source(f"struct P {{ {fields} }}; fn f(p: P) {{ match p {{ {cases} P {{ }} }} }}"))
+
+    def test_shapes_of_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "geo.mini").write_text(
+                "struct Ponto { x: int, y: int }\nenum Forma { Circulo(p: Ponto, r: int), Nada }\n"
+                "fn eixo(p: Ponto) -> bool { return match p { Ponto(0, _), Ponto(_, 0) { true } Ponto { false } } }\n",
+                encoding="utf-8")
+            source = """import geo as g
+match Some(g.Forma.Circulo(g.Ponto(0, 4), 2)) {
+    Some(Circulo(g.Ponto(0, y), r)) { print(y + r) }
+    Some(Circulo), Some(Nada), Nothing { }
+}
+print(g.eixo(g.Ponto(1, 0)))
+"""
+            self.assertEqual(output(prepare(source, directory, typed=True)), ["6", "true"])
+            with self.assertRaisesRegex(SourceError, "esperado geo.Ponto|Ponto"):
+                prepare(source.replace("g.Ponto(0, y)", "Ponto(0, y)"), directory, typed=True)
+
+    def test_endless_loop_at_the_end_of_a_function(self):
+        self.assert_output("""
+fn f(n: int) -> int { while true { for i in range(2) { break }; n += 1; if n > 3 { return n } } }
+print(f(0))
+""", ["4"])
+        with self.assertRaisesRegex(SourceError, "todos os caminhos"):
+            check(parse_source("fn f() -> int { while true { if true { break } } }"))

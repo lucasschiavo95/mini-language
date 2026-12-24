@@ -16,3 +16,8 @@ print($"{nome} tem {idade} anos")
 for Pessoa(alguem, _, lugar) in [pessoa, Pessoa("Caio", 41, "Belém")] {
     print($"{alguem} mora em {lugar}")
 }
+
+# Uma cópia com outros valores em alguns campos. A original não muda.
+let mudanca = copy(pessoa, cidade: "Natal")
+print(pessoa.cidade)
+print(mudanca)

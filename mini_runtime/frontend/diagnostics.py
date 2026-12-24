@@ -1,5 +1,6 @@
 """Source locations shared by the CLI and language server."""
 import os
+from difflib import get_close_matches
 from pathlib import Path
 import unicodedata
 
@@ -12,6 +13,11 @@ class SourceError(ValueError):
         self.token = token
         prefix = f"{token.source}: " if token.source else ""
         super().__init__(f"{prefix}Linha {token.line}, coluna {token.col}: {message}")
+
+
+def suggestion(name, candidates):
+    matches = get_close_matches(name, candidates, n=1, cutoff=0.65)
+    return f"; você quis dizer '{matches[0]}'?" if matches else ""
 
 
 def source_text(token, fallback=None):

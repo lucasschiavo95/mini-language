@@ -166,7 +166,10 @@ class Workspace:
             local = self.index(path, source)
         except ValueError:
             return None
-        symbol = local.at(position)
+        symbol, capture = local.at(position), None
+        if symbol and symbol.token in local.captures and len(symbol.uses) == 1:
+            # The body does not use this name of a case, which may be a variant. Only the types tell.
+            symbol, capture = None, symbol
         if symbol and (symbol.kind == "module" or symbol.kind == "variable" and not symbol.exported):
             return Resolved(path, symbol, [(path, t) for t in symbol.uses], {path: source}, local)
         files = {**self.files(path, documents), path: source}
@@ -177,7 +180,7 @@ class Workspace:
             target, symbol = find(path, position, elsewhere) or find(
                 path, position, self.member_uses(files, indexes, [path])) or (None, None)
             if symbol is None:
-                return None
+                return capture and Resolved(path, capture, [(path, capture.token)], {path: source}, local)
         # A text with the name of the function would keep the old one.
         doubtful = any(name == symbol.name and symbol.scope is indexes[target].root and self.module(p, module) == target
                        for p, index in indexes.items() for module, name in index.quoted)
@@ -185,7 +188,8 @@ class Workspace:
             members = self.member_uses(files, indexes, [p for p in indexes if symbol.name in files[p]])
             elsewhere.update(members)
             doubtful = any(t.value == symbol.name and (p, key(t)) not in elsewhere
-                           for p, index in indexes.items() for t in index.doubts)
+                           for p, index in indexes.items()
+                           for t in (*index.doubts, *(index.captures if symbol.kind == "variant" else ())))
         uses = {(target, key(t)): t for t in symbol.uses}
         uses.update({place: t for place, (_, other, t) in elsewhere.items() if other is symbol})
         return Resolved(target, symbol, [(p, t) for (p, _), t in uses.items()], files, indexes[target], doubtful)

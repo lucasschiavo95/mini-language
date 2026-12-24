@@ -2,7 +2,7 @@
 import unittest
 
 from mini_runtime.runtime.builtin_runtime import builtin_call
-from mini_runtime.semantics.builtin_catalog import CORE_ARITIES, FORMAT, FUNCTIONAL
+from mini_runtime.semantics.builtin_catalog import COPY, CORE_ARITIES, FORMAT, FUNCTIONAL
 from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.typesystem import AUTOMATION, BUILTINS, SCRIPT_NAMES
 
@@ -10,7 +10,7 @@ from mini_runtime.semantics.typesystem import AUTOMATION, BUILTINS, SCRIPT_NAMES
 class BuiltinTests(unittest.TestCase):
     def test_builtin_catalog_covers_core(self):
         special = {"spawn", "parallel_map", "join_task", "cancel_task"}
-        self.assertEqual(set(CORE_ARITIES) - {FORMAT}, BUILTINS - AUTOMATION - SCRIPT_NAMES - special - set(FUNCTIONAL))
+        self.assertEqual(set(CORE_ARITIES) - {FORMAT}, BUILTINS - AUTOMATION - SCRIPT_NAMES - special - set(FUNCTIONAL) - {COPY})
         for name, arity in CORE_ARITIES.items():
             with self.subTest(name=name):
                 with self.assertRaises(ValueError):

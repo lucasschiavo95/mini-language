@@ -74,6 +74,26 @@ print(value)
             diagnostic = diagnostics((root / "main.mini").as_uri(), "import mod\nprint(mod.f())")[0]
             self.assertEqual(diagnostic["relatedInformation"][0]["location"]["uri"], module.resolve().as_uri())
 
+    def test_rename_inside_cases(self):
+        files = {
+            "geo": "struct Ponto { x: int, y: int }\nenum Forma { Circulo(p: Ponto), Nada }\n",
+            "main": "import geo\nfn f(o: Option[geo.Forma], p: geo.Ponto) -> int {\n"
+                    "    match o { Some(Nada) { } Some(Circulo(geo.Ponto(1..5, y))) { return y } else { } }\n"
+                    "    return copy(p, x: 2).x\n}\n",
+        }
+        cases = {("geo", 1, 8): {"geo": 2, "main": 2}, ("geo", 1, 16): {"geo": 1, "main": 2},
+                 ("geo", 2, 14): {"geo": 1, "main": 1}, ("geo", 2, 33): {"geo": 1, "main": 1}, ("main", 3, 59): {"main": 2},
+                 ("main", 3, 20): {"geo": 1, "main": 1}}
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory).resolve()
+            for name, text in files.items():
+                (folder / f"{name}.mini").write_text(text, encoding="utf-8")
+            for (name, line, column), expected in cases.items():
+                with self.subTest(file=name, line=line, column=column):
+                    changes = self.rename(folder / f"{name}.mini", files[name], line, column)
+                    self.assertEqual({path.stem: len(edits) for path, edits in changes.items()}, expected)
+                    self.check_renamed(folder, files, changes)
+
     def test_lsp_rename_only_selected_scope(self):
         uri = (ROOT / "sample.mini").as_uri()
         lines = self.source.splitlines()

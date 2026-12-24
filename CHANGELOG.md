@@ -1,5 +1,15 @@
 # Alterações do Mini
 
+## 2.29.0
+
+- Um caso do `match` pode ter outros dentro, como `Some(Circulo(Ponto(0, y), raio))`, e também aceita estruturas.
+- Um caso aceita faixas de inteiros, como `1..5`, com os dois extremos.
+- `copy(conta, saldo: 10)` cria uma cópia de uma estrutura com campos trocados. `copy` também copia listas e dicionários.
+- O `match` recusa um caso que nunca seria escolhido e mostra por inteiro o que falta, como `Some(false)`.
+- Dentro de um caso, um nome igual ao de uma variante do enum daquele lugar agora é a variante, e não um nome novo.
+- Uma função pode terminar com um `while true` sem `break`, sem precisar de um `return` depois.
+- O erro de usar um `Option` ou `Result` sem abri-lo diz como obter o valor.
+
 ## 2.28.0
 
 - Um caso do `match` pode ter uma condição, como em `Some(n) if n > 10 { ... }`.

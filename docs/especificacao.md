@@ -1,4 +1,4 @@
-# Especificação do Mini 2.20
+# Especificação do Mini 2.21
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -34,8 +34,13 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   e a repetição maior, ou a menor quando seguida de `?`. As ocorrências não se sobrepõem; depois de uma vazia,
   a busca segue no próximo caractere. O trabalho da busca conta no limite de instruções.
 - `match` avalia o valor uma vez e executa um único caso. Os casos devem ser do
-  mesmo tipo do valor, sem repetição, e cobrir todas as possibilidades; `else`
-  só pode ser o último. Sem isso, o programa é recusado antes de rodar.
+  mesmo tipo do valor e cobrir todas as possibilidades; `else` só pode ser o último. Um caso ou opção cujos
+  valores já são todos aceitos pelos anteriores sem condição é um erro. Sem isso, o programa é recusado antes de rodar.
+- Em um caso, `a..b` aceita os `int` de `a` a `b`, inclusive os dois, e `a` não pode ser maior que `b`. Valores `int` e
+  `string` sempre exigem `else`, ou `_` ou um nome dentro de outro caso.
+- O que está dentro de `Some`, `Ok`, `Err`, de uma variante ou de uma estrutura é outro caso. Um nome sozinho ali é uma
+  variante, se o tipo daquele lugar for um enum que a tenha, e senão guarda o valor. `_` aceita qualquer valor. Sem
+  parênteses, uma variante ou estrutura com campos aceita qualquer conteúdo. Um caso com várias opções não tem nomes.
 - Um caso do `match` pode ter uma condição `bool` depois de `if`, que usa os nomes do caso e só é avaliada se o valor
   servir. Se ela for `false`, os casos seguintes são tentados. Um caso com condição não conta para cobrir as
   possibilidades, e o mesmo valor pode aparecer em outros casos depois dele. `else` não aceita condição.
@@ -89,6 +94,9 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   chama a função uma vez por elemento e mantém a ordem dos empates.
 - `any` e `all` chamam a função na ordem da lista e param no primeiro elemento que decide o resultado. Em uma lista
   vazia, `any` é `false` e `all` é `true`.
+- `copy(valor)` cria uma lista, um dicionário ou uma estrutura com os mesmos elementos ou campos, que não são copiados.
+  `copy(estrutura, campo: novo)` troca os campos indicados. O valor é avaliado primeiro, e os campos, na ordem escrita.
+- Um `while true` sem `break` próprio nunca termina, e a função não precisa de `return` depois dele.
 - `sum` soma da esquerda para a direita, a partir de zero ou do segundo argumento, com os erros de `+`.
 - `read_line` retorna uma linha da entrada padrão sem a quebra `\n` ou `\r\n`, ou `Nothing` no fim. Uma linha que
   não é UTF-8 gera erro, e a leitura pode continuar na seguinte.
@@ -153,9 +161,10 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     condicional  = "if" expressao bloco [ "else" ( bloco | condicional ) ] ;
     selecao      = "match" expressao "{" caso { caso } "}" ;
     caso         = padrao [ "if" expressao ] bloco ;
-    padrao       = constante { "," constante } | "else" | "Nothing" [ "(" ")" ]
-                   | ( "Some" | "Ok" | "Err" ) "(" nome ")"
-                   | nome "(" [ nome { "," nome } ] ")" | nome { "," nome } ;
+    padrao       = "else" | opcao { "," opcao } ;
+    opcao        = constante | [ "-" ] inteiro ".." [ "-" ] inteiro | "Nothing" [ "(" ")" ]
+                   | ( "Some" | "Ok" | "Err" ) "(" opcao ")"
+                   | nome [ "." nome ] "(" [ opcao { "," opcao } ] ")" | nome ;
     constante    = [ "-" ] inteiro | string | "true" | "false" ;
     chamada      = nome_qualificado "(" [ argumentos ] ")"
                    | expressao "." nome "(" [ argumentos ] ")"

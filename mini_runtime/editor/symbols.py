@@ -2,13 +2,15 @@
 from dataclasses import dataclass, fields, is_dataclass
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, BlockValue, Call, CallValue, Enum, Extern, Function, If, Import, ListLiteral, Literal, Match,
+    Assign, BlockValue, Call, CallValue, Constant, Enum, Extern, Function, If, Import, ListLiteral, Literal, Match,
     Member, Struct, Variable,
 )
 from mini_runtime.frontend.closures import member_call
 from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.frontend.methods import owner, short_name
-from mini_runtime.semantics.type_algebra import collection, list_type, split_type, substitute
+from mini_runtime.semantics.builtin_catalog import COPY
+from mini_runtime.semantics.type_algebra import RESERVED_TYPES, collection, list_type, split_type, substitute
 
 
 def key(token):
@@ -62,8 +64,10 @@ class Symbols:
         self.quoted = []  # Names of functions of other modules inside texts: (module, name).
         self.modules = {}  # The module of each name that an import gives.
         self.aliases = {}  # The symbols of the names given with as.
+        self.captures = []  # Tokens inside cases that may be variants instead of new names, as the type is unknown here.
         self.doubts = []  # Tokens of fields and variants whose type is unknown here.
         self.members = {}
+        self.variant_names = set()  # Those of every enum of the file.
         self.type_params = {}  # Those of each generic structure and enum.
         type_names = []
         nodes = parse_source(source, type_names=type_names)
@@ -117,12 +121,15 @@ class Symbols:
         """Define the variants of an enum and their fields."""
         members = self.members[self.root.lookup(node.name)] = {}
         scope = Scope()
-        for (token, *field_tokens), (name, _) in zip(node.variant_tokens, node.variants):
+        self.variant_names.update(name for name, _ in node.variants)
+        for (token, *field_tokens), (name, parts) in zip(node.variant_tokens, node.variants):
             members[name] = self.define(token, "variant", scope, member=True)
             members[name].type_name = node.name
             inner = Scope()
-            self.parameters.setdefault(members[name], {}).update(
-                {field.value: self.define(field, "field", inner, member=True) for field in field_tokens})
+            fields = self.parameters.setdefault(members[name], {})
+            for field, (_, kind) in zip(field_tokens, parts):
+                fields[field.value] = self.define(field, "field", inner, member=True)
+                fields[field.value].type_name = kind
 
     def method(self, node):
         """Define a method among the fields or variants of its type."""
@@ -178,6 +185,8 @@ class Symbols:
             if symbol and symbol.kind in ("variable", "parameter"):
                 return self.result_of(symbol.type_name)
             symbol = self.root.lookup(head)
+            if symbol is None and node.name == COPY and node.args:
+                return self.type_of(node.args[0], scope)
             return node.name if symbol and symbol.kind == "struct" else symbol.type_name if symbol else None
         if isinstance(node, Member):
             symbol, kind = self.member(node, scope)
@@ -289,8 +298,7 @@ class Symbols:
         base, args = collection(kind)
         if node.structure:
             owner = self.declared(node.structure)
-            arguments = dict(zip(self.type_params.get(owner, ()), split_type(kind)[1]))
-            types = [substitute(field.type_name, arguments) for field in self.members.get(owner, {}).values() if field.kind == "field"]
+            types = self.inner_types(self.members.get(owner, {}), owner, split_type(kind)[1])
         else:
             types = [args[0]] * len(node.targets) if base == "list" else []
         for target, item in zip(node.targets, types):
@@ -316,8 +324,12 @@ class Symbols:
             self.qualify(node.token, node.part_tokens[1], None if "." in variant else node)
         else:
             self.use(node.token, scope)
+            symbol = scope.lookup(node.name)
+            if node.labels and symbol is None and node.name == COPY:
+                symbol = self.declared(self.type_of(node.args[0], scope))
+                self.doubts.extend(token for token in node.label_tokens if token and symbol is None)
             if node.labels:
-                self.named_calls.append((scope.lookup(node.name), node))
+                self.named_calls.append((symbol, node))
         if node.name in ("spawn", "parallel_map") and node.args and isinstance(node.args[0], Literal):
             module, _, name = str(node.args[0].value).rpartition(".")
             symbol = scope.lookup(name)
@@ -361,21 +373,47 @@ class Symbols:
 
     def visit_Match(self, node, scope):
         self.visit(node.value, scope)
-        members = self.case_variants(node, scope)
+        kind = self.type_of(node.value, scope)
         for case in node.cases:
-            for option in case.values if case.tag == "enum" else ():
-                if option.value in members:
-                    self.refer(members[option.value], option.token)
-                else:
-                    self.doubts.append(option.token)
-            names = [token for token in case.name_tokens if case.tag != "enum" or token.value != "_"]
+            names = [token for pattern in case.patterns for token in self.pattern_names(pattern, kind)]
             self.block(case.body, scope, *names, guard=case.guard)
 
-    def case_variants(self, node, scope):
-        """Return the variants of the enum that a match selects from, if this file alone tells it."""
-        if node.family != "enum":
-            return {}
-        return self.members.get(self.declared(self.type_of(node.value, scope)), {})
+    def pattern_names(self, pattern, kind):
+        """Refer to what a pattern uses and return the tokens of the names that it gives to values."""
+        if isinstance(pattern, Constant):
+            return []
+        base, args = split_type(kind or "")
+        owner = self.root.lookup(base)
+        symbol = self.members.get(owner, {}).get(pattern.name) if owner and owner.kind == "enum" else None
+        if pattern.capture and not (symbol and symbol.kind == "variant"):
+            if pattern.name == "_":
+                return []
+            if owner is None and base not in RESERVED_TYPES:
+                self.captures.append(pattern.token)
+            return [pattern.token]
+        kinds = []
+        if pattern.name in VARIANTS:
+            kinds = args[-1:] if pattern.name == "Err" else args[:1]
+        elif symbol:
+            self.refer(symbol, pattern.token)
+            kinds = self.inner_types(self.parameters[symbol], owner, args)
+        elif pattern.member_token:
+            self.qualify(pattern.token, pattern.member_token)
+        else:
+            structure = self.root.lookup(pattern.name)
+            if structure and structure.kind == "struct" and pattern.name not in self.variant_names:
+                self.refer(structure, pattern.token)
+                kinds = self.inner_types(self.members[structure], structure, args if owner is structure else ())
+            else:
+                self.doubts.append(pattern.token)
+        parts = pattern.parts or ()
+        kinds = [*kinds, *[None] * len(parts)]
+        return [token for part, inner in zip(parts, kinds) for token in self.pattern_names(part, inner)]
+
+    def inner_types(self, members, owner, args):
+        """Return the types of the fields of a structure or variant, given the arguments of its type."""
+        arguments = dict(zip(self.type_params.get(owner, ()), args))
+        return [substitute(field.type_name, arguments) for field in members.values() if field.kind == "field"]
 
     def named(self, kind, names):
         """Return the symbol of a field or variant, or of a field of a variant."""

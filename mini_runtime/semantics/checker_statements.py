@@ -1,14 +1,15 @@
 """Static checks for statements and control flow."""
 from dataclasses import dataclass
 
-from mini_runtime.frontend.ast_nodes import Call, CallValue, Lambda, ListLiteral
+from mini_runtime.frontend.ast_nodes import Break, Call, CallValue, For, Function, Lambda, ListLiteral, Literal, While
 from mini_runtime.frontend.block_values import LABELS
+from mini_runtime.frontend.defaults import children
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.enums import check_cases
-from mini_runtime.frontend.lowering import ITEM, binding, structure_problem, subject, update
+from mini_runtime.frontend.lowering import ITEM, branches, structure_problem, subject, update
+from mini_runtime.frontend.matching import Cases
 from mini_runtime.runtime.collections_ops import NOT_A_LIST, wrong_size
 from mini_runtime.semantics.checker_scope import Scope
-from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, merge_types, split_type
+from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, merge_types, split_type, unwrapping
 
 # The result type of a function that only runs its statements. Outside functions it is None.
 NO_VALUE = ""
@@ -22,6 +23,13 @@ class Branches:
     label: str
     expected: str | None
     type_name: str | None = None
+
+
+def has_break(node):
+    """Tell whether a break inside the body of a loop leaves this loop."""
+    if isinstance(node, (For, While, Function, Lambda)):
+        return False
+    return isinstance(node, Break) or any(map(has_break, children(node)))
 
 
 class StatementChecks:
@@ -163,26 +171,21 @@ class StatementChecks:
 
     def check_Match(self, node, scope, result_type):
         kind = self.expression(node.value, scope)
-        base, args = split_type(kind)
-        if node.family == "enum":
-            if base not in self.enums:
-                self.error(node.value, f"os casos são de um enum, recebido {kind}")
-            check_cases(node, base, self.enums[base])
-            for case in node.cases:
-                for option in case.values:
-                    self.used(base, (option.value,), option.token)
-        elif node.family and base != node.family:
-            self.error(node.value, f"os casos exigem {node.family}, recebido {kind}")
+        try:
+            Cases(self.enums, self.structs, self.variants_of, self.fields_of, self.used).check(node, kind)
+        except SourceError as error:
+            raise SourceError(self.written(node, str(error.message)), error.token) from None
+        node.checked = True
         outer = Scope(scope)
         outer.types[subject(node).name] = kind
         returns = True
-        for case in node.cases:
+        for _, names, guard, body in branches(node):
             inner = Scope(outer)
-            for name in binding(case):
+            for name in names:
                 self.declaration(name, inner)
-            if case.guard is not None:
-                self.require(case.guard, self.expression(case.guard, inner), "bool")
-            returns = self.statements(case.body, inner, result_type) and returns
+            if guard is not None:
+                self.require(guard, self.expression(guard, inner), "bool")
+            returns = self.statements(body, inner, result_type) and returns
         return returns
 
     def check_Try(self, node, scope, result_type):
@@ -197,6 +200,8 @@ class StatementChecks:
     def check_While(self, node, scope, result_type):
         self.require(node.condition, self.expression(node.condition, scope), "bool")
         self.loop(node, Scope(scope), result_type)
+        # What comes after while true only runs if a break leaves it.
+        return isinstance(node.condition, Literal) and node.condition.value is True and not has_break(node.body)
 
     def check_For(self, node, scope, result_type):
         iterable = self.expression(node.iterable, scope)
@@ -212,7 +217,7 @@ class StatementChecks:
         if iterable == "string":
             return "string"
         if base not in ("list", "dict"):
-            self.error(node, "for exige lista, dicionário ou string")
+            self.error(node, f"for exige lista, dicionário ou string, recebido {iterable}{unwrapping(iterable)}")
         if args[0] == "?":
             self.error(node, "declare o tipo da coleção antes de iterar")
         return args[0]

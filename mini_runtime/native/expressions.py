@@ -9,6 +9,7 @@ from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, member_field, unbox
 from mini_runtime.runtime.errors import hide_module_prefix
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
+from mini_runtime.semantics.builtin_catalog import COPY
 from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, merge_types, split_type
 
 SCALARS = ("int", "float", "bool")
@@ -294,6 +295,8 @@ class NativeExpressions:
         if name in ("freeze", "thaw"):
             return self.temp(kind, self.clones.copy(
                 types[0] if name == "freeze" else split_type(types[0])[1][0], args[0]))
+        if name == COPY:
+            return self.temp(kind, self.copy_call(kind, node.labels[1:], args))
         if name in FUNCTIONAL:
             return self.functional_call(name, kind, types, args)
         if name == "find":
@@ -327,6 +330,17 @@ class NativeExpressions:
         else:
             symbol = self.specialize(name, types, getattr(node, "full_type", None)) if functions[name].type_params else self.functions[name]
         return f"{symbol}({', '.join(args)})"
+
+    def copy_call(self, kind, names, args):
+        """Return the C call that copies a list, dictionary or structure, given the new fields of a structure."""
+        source, changes = args[0], dict(zip(names, args[1:]))
+        base = split_type(kind)[0]
+        if base in ("list", "dict"):
+            return f"{base}_copy({source})"
+        fields = self.checker.fields_of(kind)
+        values = [self.field_value(kind, inner, changes[name]) if name in changes else f"{source}->f_{name}"
+                  for name, inner in fields.items()]
+        return f"{self.constructor_symbol(base)}({', '.join(values)})"
 
     def error_info(self, kind, code, message):
         result = self.temp(kind, "dict_new('s')")

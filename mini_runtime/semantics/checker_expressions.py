@@ -1,12 +1,12 @@
 """Static checks for expressions."""
 from mini_runtime.frontend.ast_nodes import Formatted, Variable
-from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.enums import constant_variant, suggestion
+from mini_runtime.frontend.diagnostics import SourceError, suggestion
+from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.lowering import ITEM
 from mini_runtime.runtime.conversions import format_problem
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, PRIMITIVES, collection, compatible, generic, is_list, list_type, split_type, value_type,
+    BUILTINS, PRIMITIVES, collection, compatible, generic, is_list, list_type, split_type, unwrapping, value_type,
 )
 
 NUMBERS = ("int", "float")
@@ -75,8 +75,9 @@ class ExpressionChecks:
         """Return the type of a field, given that of the structure that has it."""
         fields = self.fields_of(value)
         if fields is None or node.name not in fields:
-            self.error(node, f"campo {node.name} não existe em {value}" + suggestion(node.name, fields or ()))
-        self.used(self.declared_type(value), (node.name,), node.name_token)
+            self.error(node, f"campo {node.name} não existe em {value}" + (suggestion(node.name, fields or ()) or unwrapping(value)))
+        if node.name_token:
+            self.used(self.declared_type(value), (node.name,), node.name_token)
         return fields[node.name]
 
     def type_of_Index(self, node, scope):
@@ -90,7 +91,7 @@ class ExpressionChecks:
         if value == "string":
             return "string"
         if base not in ("list", "dict"):
-            self.error(node, "índice exige string, lista ou dicionário")
+            self.error(node, f"índice exige string, lista ou dicionário, recebido {value}{unwrapping(value)}")
         return args[-1]
 
     def type_of_If(self, node, scope):

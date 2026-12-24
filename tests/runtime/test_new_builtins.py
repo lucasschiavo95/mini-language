@@ -152,3 +152,31 @@ print(values({"a": 1, "b": 2})); print(find([], 1)); print(find([[1], [2]], [2])
             self.assertEqual(output(prepare(source, directory, typed=True)), ["1"])
             with self.assertRaisesRegex(ValueError, "módulo util.mini usa a função sort"):
                 prepare(source + "fn sort(x: int) -> int { return x }\n", directory, typed=True)
+
+    def test_copy(self):
+        source = """
+struct P { x: int, xs: list[int]
+    fn com(p, x: int) -> P { return copy(p, x: x) } }
+struct C[T] { v: T, n: int }
+let p = P(1, [1])
+let q = copy(p, x: 2)
+append(q.xs, 5)
+print(p); print(q); print(p.com(9)); print(copy(C(Some(1), 2), v: Nothing()))
+let d = {"a": 1}
+let e = copy(d)
+e["b"] = 2
+print(d); print(map([[1], [2]], copy))
+"""
+        expected = ["P(x=1, xs=[1, 5])", "P(x=2, xs=[1, 5])", "P(x=9, xs=[1, 5])", "C(v=Nothing, n=2)", "{'a': 1}", "[[1], [2]]"]
+        self.assertEqual(output(prepare(source, ".", typed=True)), expected)
+        self.assertEqual(output(prepare(source, ".", typed=False)), expected)
+        prefix = "struct P { x: int, xs: list[int] }; let p = P(1, []); "
+        for call, message in {
+            "copy(p, y: 1)": "campo y não existe em P", "copy(p, 1)": "copy exige o valor", "copy()": "copy exige o valor",
+            "copy(5)": "copy exige", "copy([1], x: 1)": "copy", "copy(p, x: 1, x: 2)": "Argumento repetido: x",
+            "copy(x: 1)": "copy exige o valor", "copy(p, x: true)": "int",
+        }.items():
+            for typed in (True, False):
+                with self.subTest(call=call, typed=typed), self.assertRaisesRegex(ValueError, message):
+                    output(prepare(prefix + f"print({call})", ".", typed=typed))
+        self.assertEqual(output(prepare("fn copy(a: int, b: int) -> int { return a - b }; print(copy(b: 1, a: 3))", ".", typed=True)), ["2"])

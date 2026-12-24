@@ -104,13 +104,14 @@ for posicao, nome in ["Ana", "Bia"] {
 ```
 
 `match` escolhe um bloco pelo valor. Ele aceita constantes `int`, `string` e
-`bool`, várias por caso, e as variantes de `Option`, `Result` e `enum`.
+`bool`, faixas de inteiros, estruturas e as variantes de `Option`, `Result` e `enum`. Um caso pode ter várias opções.
 
 ```mini
 fn tipo_de_dia(dia: int) -> string {
     match dia {
         0, 6 { return "descanso" }
-        else { return "trabalho" }
+        1..5 { return "trabalho" }
+        else { return "dia inválido" }
     }
 }
 match parse_int("42") {
@@ -118,6 +119,8 @@ match parse_int("42") {
     Err(erro) { print(erro) }
 }
 ```
+
+Uma faixa como `1..5` inclui os dois extremos, ao contrário de `range(1, 5)`, que para antes do 5.
 
 O nome entre parênteses guarda o valor da variante e só existe no bloco do
 caso. Todas as possibilidades devem ser tratadas: as duas variantes, `true` e
@@ -140,6 +143,30 @@ print(avaliar(Some(3.0)))
 ```
 
 Como a condição pode ser falsa, a mesma variante ainda precisa de um caso sem condição ou de um `else`.
+
+Entre os parênteses pode haver outro caso, em qualquer profundidade. Uma estrutura é escrita com um valor, um nome
+ou `_` para cada campo:
+
+```mini
+struct Ponto { x: int, y: int }
+enum Forma { Circulo(centro: Ponto, raio: int), Linha(de: Ponto, ate: Ponto) }
+
+fn descrever(forma: Option[Forma]) -> string {
+    return match forma {
+        Some(Circulo(_, 0)) { "vazio" }
+        Some(Circulo(Ponto(0, 0), 1..9)) { "pequeno, na origem" }
+        Some(Circulo(Ponto(x, y), _)) { $"círculo em {x}, {y}" }
+        Some(Linha(_, _)) { "linha" }
+        Nothing { "nada" }
+    }
+}
+print(descrever(Some(Forma.Circulo(Ponto(3, 4), 2))))
+```
+
+Dentro de outro caso, um nome sozinho é uma variante se o tipo naquele lugar for um enum que a tenha, como em
+`Some(Vermelho)`, e nos outros lugares guarda o valor. O verificador mostra o que falta por inteiro, como
+`Some(Linha)`, e recusa um caso que nunca seria escolhido porque os anteriores já o cobrem.
+Um caso com várias opções não dá nomes a valores.
 
 `if` e `match` também podem ser usados como valores. O resultado é o último valor do bloco executado, que
 pode ter outros comandos antes.
@@ -259,6 +286,24 @@ for i, Nota(nome, _, extra) in notas {
 
 As variáveis são novas: mudar `valor` não altera o campo. É preciso um nome ou `_` para cada campo, e a estrutura de um
 módulo leva o nome dele, como em `let geometria.Ponto(x, y) = ponto`. Para ler as variantes de um enum, use `match`.
+
+Duas variáveis podem guardar a mesma estrutura, lista ou dicionário, e uma mudança feita por uma aparece na outra.
+`copy` cria outro valor e pode trocar campos de uma estrutura:
+
+```mini
+struct Conta { dono: string, saldo: int }
+let antes = Conta("Ana", 100)
+let depois = copy(antes, saldo: 150)
+print(antes.saldo)
+print(depois)
+
+let original = [1, 2]
+let copia = copy(original)
+append(copia, 3)
+print(original)
+```
+
+A cópia é só do primeiro nível: uma lista guardada em um campo continua a mesma nos dois valores.
 
 ### Métodos
 
@@ -463,7 +508,8 @@ Os valores de um enum não mudam depois de criados e podem ser comparados com
         Retangulo { print("retângulo") }
     }
 
-Nos casos do `match`, escreva só o nome da variante.
+Nos casos do `match`, escreva só o nome da variante. A estrutura de um módulo leva o nome dele, como em
+`Circulo(geometria.Ponto(x, _), raio)`.
 
 Com `as`, o módulo recebe outro nome no arquivo que o importa. Aí só o apelido vale:
 
@@ -696,7 +742,7 @@ como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
 ## Nomes das funções da linguagem
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
-A exceção são as que chegaram depois da versão 2.9: `all`, `any`, `as_float`, `ceil`, `fail`, `filter`,
+A exceção são as que chegaram depois da versão 2.9: `all`, `any`, `as_float`, `ceil`, `copy`, `fail`, `filter`,
 `find`, `floor`, `insert`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
 `random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `replace`,
 `reverse`, `round`, `shuffle`, `slice`, `sort`, `sort_by`,
