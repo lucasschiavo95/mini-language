@@ -78,6 +78,12 @@ Em `collections_ops.py`, `COLLECTION_OPS` associa cada instrução à sua funç�
 Escopos ficam em `environment.py`, a validação de mutações em `mutations.py`
 e os erros com posição e pilha de chamadas em `errors.py`.
 
+O verificador recusa tipos incompletos e parâmetros sem tipo, então um programa aprovado por ele não precisa de outra
+conferência em execução. `Code.typed` guarda essa aprovação, e a VM usa `TypedEnvironment`, que não percorre os elementos de
+uma coleção. Sem ela, no modo dinâmico, `Environment` e `mutations.py` conferem cada valor e cada mudança. As tarefas seguem o
+programa que as criou. Um arquivo `.mbc` só é aceito como aprovado a partir de `TRUSTED_VERSION`, em `bytecode/format.py`.
+Um ciclo entre coleções é recusado nos dois casos.
+
 O verificador em `semantics/checker.py` coordena os módulos
 `checker_expressions.py`, `checker_calls.py`, `checker_functions.py`,
 `checker_statements.py` e `checker_declarations.py`. Escopos estáticos e sugestões ficam em

@@ -32,6 +32,7 @@ def prepare(source, directory, typed=False, optimize=False, cache_dir=None):
     if optimize:
         from mini_runtime.bytecode.optimizer import optimize_code
         code = optimize_code(code)
+    code.typed = typed
     if key is not None:
         from mini_runtime.bytecode.cache import write_cached
         try:

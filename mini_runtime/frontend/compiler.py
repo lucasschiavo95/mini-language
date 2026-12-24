@@ -19,6 +19,8 @@ from mini_runtime.semantics.typesystem import RESERVED_BUILTINS
 
 
 class Code(list):
+    typed = False  # Whether the whole program passed the type checker, so that the VM does not repeat its checks.
+
     def __init__(self):
         super().__init__()
         self.locations = []

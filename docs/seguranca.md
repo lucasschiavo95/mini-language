@@ -106,6 +106,7 @@ da confiança no arquivo local.
     python -m tools.fuzz_semantics --cases 5000 --seed 20261217
     python -m tools.audit_native_memory
 
-Bytecode carregado é verificado estruturalmente. Isso não torna seguro
+Bytecode carregado é verificado estruturalmente. A VM confia no arquivo que diz ter passado pelo verificador de
+tipos e não confere de novo as anotações dele. As permissões e os limites valem do mesmo jeito. Isso não torna seguro
 executar código desconhecido sem isolamento. Para código hostil, use uma
 VM dedicada e mantenha o host atualizado.

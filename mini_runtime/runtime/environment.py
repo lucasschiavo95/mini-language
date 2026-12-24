@@ -6,6 +6,11 @@ def check_type(name, value, annotation):
     """Refuse a value of another type. Its numbers were already checked where they appeared."""
     if annotation and not matches(value, annotation):
         raise ValueError(f"'{name}' exige {annotation}, recebeu {received(value)}")
+    learn_type(name, value, annotation)
+
+
+def learn_type(name, value, annotation):
+    """Tell a value of a generic type what its fields did not, without a check of what the type checker proved."""
     if annotation and type(value) is Record and value.bindings:
         value.settle(annotation)
 
@@ -23,7 +28,9 @@ def boolean(value):
 
 
 class Environment:
+    """The variables of a scope, whose values are checked because the program may not have been."""
     constants = frozenset()
+    check = staticmethod(check_type)
 
     def __init__(self, parent=None):
         self.parent = parent
@@ -57,7 +64,7 @@ class Environment:
     def declare(self, name, value, annotation, constant=False):
         if name in self.values:
             raise ValueError(f"Variável já declarada: {name}")
-        check_type(name, value, annotation)
+        self.check(name, value, annotation)
         self.values[name] = value
         self.types[name] = annotation
         if constant:
@@ -73,5 +80,10 @@ class Environment:
         if name in owner.constants:
             raise ValueError(f"constante não pode ser reatribuída: {name}")
         annotation = owner.types[name]
-        check_type(name, value, annotation)
+        self.check(name, value, annotation)
         owner.values[name] = value
+
+
+class TypedEnvironment(Environment):
+    """A scope of a program that passed the type checker, where a check would only repeat it for every element."""
+    check = staticmethod(learn_type)

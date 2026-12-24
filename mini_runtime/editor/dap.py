@@ -87,6 +87,7 @@ class Adapter(DapProtocol, DapRequests):
             nodes = link(parse_source(source, source_name=str(self.program)), self.program.parent)
             check(nodes)
             code = Compiler().program(nodes)
+            code.typed = True
             with contextlib.redirect_stdout(Output(self)):
                 execute(code, trace=self.trace, limits=Limits(
                     policy=None if self.allow_system_access else Policy()))
