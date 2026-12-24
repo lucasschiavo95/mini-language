@@ -225,6 +225,12 @@ CASES = {
     "variants": 'print(Some(1) == Some(1)); print(value_or(Nothing(), 7))',
     "finally": "fn f() -> int { try { return 2 } finally { print(1) } }; print(f())",
     "loops": "for i in range(5) { if i == 2 { continue }; if i == 4 { break }; print(i) }",
+    "list_loops": 'struct P { n: string; v: float }; let ps = [P("é", 1.5), P("b", -2.0), P("c", 3.0)]; print([p.n for p in ps if p.v > 0.0]); print([(i, c) for i, c in "aéz"]); '
+                  'print([k + $"{v}" for k, v in {"a": 1, "b": 2}]); print([[x * y for y in range(3)] for x in range(3)]); print([(x, y) for x in range(4) if x != 2 for y in range(x) if y != 1]); '
+                  'print([a + b for (a, b) in zip([1, 2], [3, 4])]); print([f(10) for f in [fn(y: int) => x * y for x in [1, 2]]]); let m: list[list[Option[string]]] = [[Nothing() for _ in [1]] for _ in "ab"]; print(m); '
+                  'print([[] for _ in [1, 2]]); fn g(xs: list[string]) -> Result[list[int], string] { for _ in [1] { return Ok([parse_int(x)? for x in xs for _ in [1, 2]]) }; return Err("") }; print(g(["1", "2"])); print(not is_ok(g(["1", "b"]))); '
+                  'fn h[T](xs: list[T], f: fn(T) -> bool) -> list[(T, int)] { return [(x, i) for i, x in xs if f(x)] }; print(h([1.5, 2.5], fn(x) => x > 2.0)); print(h(["a"], fn(x) => true)); '
+                  'try { print([10 // d for d in [5, 0]]) } catch e { print("erro") }; print(len([[c] for a in range(200) for c in "abc"])); print([match x { 1 { "um" } else { $"{x}" } } for x in range(3)])',
     "loop_names": 'a: for i, x in ["p", "q", "r", "s"] { b: for k, v in {"m": 1, "n": 2} { for c in "xyz" { try { if c == "y" and v == 1 { continue b }; '
                   'if i == 1 { continue a }; if i == 3 { break a }; if c == "z" { fail("e") }; print(x + k + c) } catch e { print(e); break b } '
                   'finally { print(i * 10 + v) } } }; print(x) }; let n = 0; w: while true { while true { n += 1; if n > 5 { break w }; continue w } }; print(n); '

@@ -715,6 +715,31 @@ ou `Err`. `try`, `catch` e `finally` tratam erros de execução.
 O bloco `finally` também executa em saídas por `return`, `break` e
 `continue`.
 
+### Listas criadas com `for`
+
+Um `for` entre colchetes cria uma lista a partir de outra coleção. O `if` escolhe os elementos que entram.
+
+```mini
+struct Aluno { nome: string, nota: float }
+let alunos = [Aluno("Ana", 9.5), Aluno("Rui", 5.0), Aluno("Bia", 7.0)]
+let aprovados = [a.nome for a in alunos if a.nota >= 7.0]
+print(aprovados) # ['Ana', 'Bia']
+print([$"{i + 1}. {a.nome}" for i, a in alunos])
+```
+
+Ele aceita tudo o que o comando `for` aceita: listas, dicionários, conjuntos, textos, dois nomes e a separação de
+tuplas, listas e estruturas. Os nomes só existem dentro dos colchetes.
+
+Pode haver mais de um `for`, e o último é o que anda mais depressa. Cada um vê os nomes dos anteriores.
+
+```mini
+print([(x, y) for x in range(3) for y in range(x)]) # [(1, 0), (2, 0), (2, 1)]
+print([[x * y for y in range(1, 4)] for x in range(1, 4)]) # uma lista de listas
+```
+
+Para um conjunto, use `set([x % 3 for x in numeros])`. Se a conta de cada elemento não cabe bem em uma linha, um laço
+com `append` é mais fácil de ler.
+
 ## Conjuntos
 
 Um conjunto, `set[T]`, guarda valores `int`, `bool` ou `string` sem repetição e responde rápido se um valor está nele. Os

@@ -70,6 +70,7 @@ class Symbols(LocalTypes):
         self.captures = []  # Tokens inside cases that may be variants instead of new names, as the type is unknown here.
         self.doubts = []  # Tokens of fields and variants whose type is unknown here.
         self.members = {}
+        self.collected_type = None  # That of the values of the last list built by a for inside brackets.
         self.variant_names = set()  # Those of every enum of the file.
         self.type_params = {}  # Those of each generic structure and enum.
         type_names = []
@@ -399,6 +400,14 @@ class Symbols(LocalTypes):
         self.visit(node.iterable, scope)
         self.block(node.body, scope, *node.name_tokens)
 
+    def visit_ListLoop(self, node, scope):
+        self.visit(node.loop, scope)
+        node.element_type = self.collected_type
+
+    def visit_Collect(self, node, scope):
+        self.visit(node.value, scope)
+        self.collected_type = self.type_of(node.value, scope)
+
     def visit_Function(self, node, scope):
         self.define(node.name_token, "function", scope)
         self.function(node, scope)
@@ -426,8 +435,10 @@ class Symbols(LocalTypes):
             scope = child
         result = {}
         while scope:
+            # In [x * 2 for x in xs] the name comes after its use.
+            whole = scope.start and scope.start.value == "["
             for name, symbol in scope.names.items():
-                if symbol.kind in ("function", "parameter", *TYPES) or key(symbol.token) <= position:
+                if whole or symbol.kind in ("function", "parameter", *TYPES) or key(symbol.token) <= position:
                     result.setdefault(name, symbol)
             scope = scope.parent
         return {**dict.fromkeys(self.modules), **result}

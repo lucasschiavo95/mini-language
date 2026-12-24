@@ -102,11 +102,16 @@ class TokenCursor:
     def items(self, closing, parse_item, required=False):
         """Parse items separated by commas, with an optional last one, up to the closing symbol."""
         outer = self.open()
-        result = []
-        while self.current.value != closing or required and not result:
+        return self.other_items([], closing, parse_item, outer, required)
+
+    def other_items(self, result, closing, parse_item, outer, required=False):
+        """Parse the items after those in the result, up to the closing symbol."""
+        more = not result or self.accept(",")
+        while more and (self.current.value != closing or required and not result):
             result.append(parse_item())
-            if not self.accept(",") and self.current.value != closing:
-                self.expected(f"',' ou {closing!r}")
+            more = self.accept(",")
+        if self.current.value != closing:
+            self.expected(f"',' ou {closing!r}")
         self.close(closing, outer)
         return result
 

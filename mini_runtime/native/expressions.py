@@ -4,7 +4,7 @@ import math
 from mini_runtime.frontend.ast_nodes import Binary, Literal, Variable
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.enums import constant_variant
-from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, joined
+from mini_runtime.frontend.lowering import BLOCK_VALUE, COLLECTED, ITEM, joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, key_field, member_field, order_text, unbox
 from mini_runtime.runtime.errors import hide_module_prefix
@@ -129,6 +129,11 @@ class NativeExpressions:
         for i, item in enumerate(node.items):
             value = self.expr(item, scope, symbols)
             self.line(f"{result}->items[{i}].{member_field(types[0])} = {value};")
+        return result
+
+    def expr_ListLoop(self, node, kind, scope, symbols):
+        result = self.temp(kind, "list_new(0)")
+        self.visit_node("emit_", node.loop, scope, {**symbols, COLLECTED: (result, split_type(kind)[1][0])})
         return result
 
     def expr_DictLiteral(self, node, kind, scope, symbols):

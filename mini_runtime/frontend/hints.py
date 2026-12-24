@@ -62,6 +62,8 @@ def syntax_advice(tokens, index, wanted=""):
         return "; o bloco de um caso vem logo depois dele, sem =>" if wanted == "'{'" else "; use fn(x) => valor"
     if before is None:
         return ""
+    if token == "for" and wanted.endswith(("')'", "'}'")):
+        return "; um for dentro de um valor cria uma lista, entre colchetes, como em [x * 2 for x in xs]"
     if before.value == "." and tokens[index].kind == "NUMBER":
         return "; para ler um valor de uma tupla, use nome[0]"
     if before.value == "case" and wanted == "'{'":

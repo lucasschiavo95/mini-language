@@ -1,5 +1,11 @@
 # Alterações do Mini
 
+## 2.37.0
+
+- Um `for` entre colchetes cria uma lista: `[a.nome for a in alunos if a.nota >= 7.0]`. Ele aceita as mesmas formas do comando
+  `for`, mais de um `if` e mais de um `for`.
+- O formato do bytecode é a versão 20. As anteriores continuam sendo lidas.
+
 ## 2.36.0
 
 - Um laço pode ter um nome, para `break` e `continue` agirem nele de dentro de outro laço: em
