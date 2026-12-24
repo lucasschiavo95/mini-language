@@ -117,6 +117,11 @@ def is_tuple(name):
     return name.startswith("(")
 
 
+def is_ordered(kind):
+    """Tell whether the values of a type can be compared with < and sorted."""
+    return kind in ("int", "float", "string", "?") or is_tuple(kind) and all(map(is_ordered, split_type(kind)[1]))
+
+
 def described_type(name):
     """Return the name of a structure or enum as messages show it."""
     return f"uma tupla de {name[1:-1]} valores" if is_tuple(name) else name

@@ -22,7 +22,7 @@ STATEMENTS = ("import m", "return 1", "break", "continue", "struct Q { a: list }
               "match q { Ok(v) { return v } Err(e) { } }", "if true { } else if false { }",
               "if let Some(v) = q { print(v) }", "while let Ok(v), Err(v) = q { break }", "let w = if let 1..3 = n { 1 } else { 2 }",
               "type A = list[int]", "type B = A", "let q: A = xs", "print(unique(xs))", "print(repeat(xs, 2))", "print(count(xs, fn(x) => x > 1))", "print(max(xs))", "let q = set(xs)", "let (a, b) = (n, xs)", "for (i, x) in zip(xs, xs) { print(i + x) }", "let u: (int, string) = (1, \"a\")", "print((n, xs)[0])",
-              "match (n, true) { (1, _) { } (k, true) { print(k) } _ { } else { } }", "(n, xs[0]) = (xs[0], n)", "add(q, 1)", 'test "a" { assert(n == 1) }', "print(union(q, set([1])))", "let q: set[int] = set()", "print(remove(q, 1))",
+              "match (n, true) { (1, _) { } (k, true) { print(k) } _ { } else { } }", "(n, xs[0]) = (xs[0], n)", "print(sort_by(xs, fn(x) => (-x, 1)))", "print((n, 1) < (1, n))", "add(q, 1)", 'test "a" { assert(n == 1) }', "print(union(q, set([1])))", "let q: set[int] = set()", "print(remove(q, 1))",
               "enum E { A(n: int); B }", "match e { A(n) { print(n) } B { } }", "print(E.A(1))", "let e = E.B",
               "fn g(a: int = 1, b: list[int] = [2]) -> int { return a }", "g()", "print(g(b: [1]))",
               "struct S { a: int = 1; b: list[int] = [] }", "print(S())", "let s = S(b: [1])",

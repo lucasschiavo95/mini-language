@@ -1,0 +1,7 @@
+fn dividir(a: int, b: int) -> (int, int) { return (a // b, a % b) }
+let (quociente, resto) = dividir(17, 5)
+print((quociente, resto))
+for i, (nome, nota) in zip(["Ana", "Rui"], [7.5, 4.0, 9.0]) {
+    print($"{i} {nome} {nota}")
+}
+match (resto, "x") { (2, letra) { print(letra) } (_, _) { print("outro") } }

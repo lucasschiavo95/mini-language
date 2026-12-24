@@ -3,9 +3,9 @@
 Each entry receives the result type, the argument types and the C names of the
 arguments.
 """
-from mini_runtime.native.types import box, c_string, key_field, member_field, unbox
+from mini_runtime.native.types import box, c_string, key_field, member_field, order_text, unbox
 from mini_runtime.semantics.builtin_catalog import FORMAT
-from mini_runtime.semantics.typesystem import split_type
+from mini_runtime.semantics.typesystem import is_tuple, split_type
 
 VARIANT_TAGS = {"Nothing": 0, "Some": 1, "Ok": 2, "Err": 3}
 
@@ -88,7 +88,7 @@ def number_range(kind, types, args):
 
 def sort(kind, types, args):
     element = split_type(kind)[1][0]
-    return f"list_sort({args[0]}, '{member_field(element)}')"
+    return f"list_sort({args[0]}, {order_text(element)})"
 
 
 def take_slice(kind, types, args):
@@ -132,10 +132,11 @@ def total(kind, types, args):
 def extreme(name):
     def call(kind, types, args):
         if len(args) == 1:
-            return unbox(kind, f"list_extreme({args[0]}, '{member_field(kind)}', {'true' if name == 'min' else 'false'})")
+            return unbox(kind, f"list_extreme({args[0]}, {order_text(kind)}, {'true' if name == 'min' else 'false'})")
         first, second = args
         op = "<" if name == "min" else ">"
-        chosen = f"strcmp({second}, {first}) {op} 0" if kind == "string" else f"{second} {op} {first}"
+        chosen = (f"strcmp({second}, {first}) {op} 0" if kind == "string" else
+                  f"tuple_order({order_text(kind)}, {second}, {first}) {op} 0" if is_tuple(kind) else f"{second} {op} {first}")
         return f"({chosen} ? {second} : {first})"
     return call
 
@@ -192,7 +193,7 @@ BUILTIN_CALLS = {
     "min": extreme("min"),
     "max": extreme("max"),
     "repeat": lambda kind, types, args: f"{'text' if kind == 'string' else 'list'}_repeat({args[0]}, {args[1]})",
-    "unique": lambda kind, types, args: f"list_unique({args[0]}, '{member_field(split_type(kind)[1][0])}')",
+    "unique": lambda kind, types, args: f"list_unique({args[0]}, {order_text(split_type(kind)[1][0])})",
     "char_code": helper("char_code"),
     "char_from_code": helper("char_from_code"),
     "fail": lambda kind, types, args: f"(fail_reported({args[0]}), false)",

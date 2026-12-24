@@ -60,6 +60,17 @@ def key_field(kind):
     return member_field(kind)
 
 
+def order_text(kind):
+    """Return the C text that tells how to compare the values of a type."""
+    return f'"{order_code(kind)}"'
+
+
+def order_code(kind):
+    if is_tuple(kind):
+        return f"({''.join(map(order_code, split_type(kind)[1]))})"
+    return "i" if kind == "?" else member_field(kind)  # No value has an unknown type.
+
+
 def unbox(kind, expression):
     return f"(({ctype(kind)})({expression}.{member_field(kind)}))"
 

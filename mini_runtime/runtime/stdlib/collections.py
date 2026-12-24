@@ -1,15 +1,15 @@
 """Collection built-ins."""
 from mini_runtime.runtime.keys import holds
 from mini_runtime.runtime.numeric import check_number
+from mini_runtime.runtime.order import arranged, order_keys
 from mini_runtime.runtime.sets import Set, difference, intersection, make_set, two_sets, union
 from mini_runtime.semantics.type_algebra import (
-    Variant, compatible, element_type, generic, is_list, list_type, merge_types, split_type, tuple_name,
+    Variant, compatible, element_type, generic, is_list, is_ordered, list_type, merge_types, split_type, tuple_name,
 )
 
 NAMES = {"range", "append", "sort", "slice", "remove", "insert", "reverse", "find", "values", "sum",
          "min", "max", "repeat", "unique", "set", "add", "union", "intersection", "difference", "zip"}
-SORTABLE = (int, float, str)
-SORTABLE_TYPES = ("int", "float", "string")
+SORTABLE = "int, float ou string, ou tupla com eles"
 
 
 def typecheck(name, types):
@@ -38,17 +38,17 @@ def unique_type(types):
 
 
 def sortable_list(name, types):
-    if len(types) != 1 or not is_list(types[0]) or element_type(types[0]) not in (*SORTABLE_TYPES, "?"):
+    if len(types) != 1 or not is_list(types[0]) or not is_ordered(element_type(types[0])):
         hint = "; use values(conjunto)" if types and split_type(types[0])[0] == "set" else ""
-        raise ValueError(f"{name} exige lista de int, float ou string{hint}")
+        raise ValueError(f"{name} exige lista de {SORTABLE}{hint}")
     return types[0]
 
 
 def extreme_type(name):
     def rule(types):
         items = [element_type(types[0])] if len(types) == 1 and is_list(types[0]) else types if len(types) == 2 else [""]
-        if items[0] not in SORTABLE_TYPES or items[-1] != items[0]:
-            raise ValueError(f"{name} exige uma lista ou dois valores do mesmo tipo, que pode ser int, float ou string")
+        if not is_ordered(items[0]) or "?" in items[0] or items[-1] != items[0]:
+            raise ValueError(f"{name} exige uma lista ou dois valores do mesmo tipo, que pode ser {SORTABLE}")
         return items[0]
     return rule
 
@@ -169,33 +169,34 @@ def make_range(values, budget):
 
 
 def sort(values, budget):
-    return sorted(sortable_items("sort", values))
+    return arranged(*sortable_items("sort", values))
 
 
 def unique(values, budget):
     """Keep the first of the equal elements."""
-    return list(dict.fromkeys(sortable_items("unique", values)))
+    found = {}
+    for item, key in zip(*sortable_items("unique", values)):
+        found.setdefault(key, item)
+    return list(found.values())
 
 
 def sortable_items(name, values):
-    if len(values) != 1 or type(values[0]) is not list or not same_sortable(values[0]):
-        raise ValueError(f"{name} exige lista de int, float ou string")
-    return values[0]
-
-
-def same_sortable(items):
-    kinds = set(map(type, items))
-    return len(kinds) <= 1 and kinds.issubset(SORTABLE)
+    """Return the elements of the list that a built-in received and the keys that give their order."""
+    keys = order_keys(values[0]) if len(values) == 1 and type(values[0]) is list else None
+    if keys is None:
+        raise ValueError(f"{name} exige lista de {SORTABLE}")
+    return values[0], keys
 
 
 def extreme(name, choose):
     def action(values, budget):
         items = values[0] if len(values) == 1 and type(values[0]) is list else values
-        if not same_sortable(items) or items is values and len(values) != 2:
-            raise ValueError(f"{name} exige uma lista ou dois valores do mesmo tipo, que pode ser int, float ou string")
+        keys = order_keys(items)
+        if keys is None or items is values and len(values) != 2:
+            raise ValueError(f"{name} exige uma lista ou dois valores do mesmo tipo, que pode ser {SORTABLE}")
         if not items:
             raise ValueError(f"{name} exige uma lista com elementos")
-        return choose(items)
+        return choose(items) if keys is items else items[choose(range(len(items)), key=keys.__getitem__)]
     return action
 
 

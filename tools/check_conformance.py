@@ -113,6 +113,11 @@ CASES = {
               'for i, (n, m) in zip(ns, range(9)) { if i == 1 { continue }; print($"{n}{m}") }; let v: list[int] = []; print(zip(v, ns)); print(zip(z, zip([1.5], [Some(1)]))); print(sort_by(z, fn(p) => p[1])[0][0]); '
               'print(find(z, ("b", "bb"))); print(("a", "aa") in z); for n in range(-1, 3) { print(match (n, n % 2 == 0) { (0, _) { "zero" } (k, true) if k > 1 { "par" } (_, false) { "impar" } (_, _) { "outro" } }) }; '
               'let g: list[((int, int), string)] = []; for i in range(300) { append(g, ((i, i * i), to_string_of(i))) }; fn to_string_of(i: int) -> string { return "n" + unwrap(to_string(i)) }; print(g[299]); print(reduce(g, (0, 0), fn(s, x) => (s[0] + x[0][0], s[1] + len(x[1]))))',
+    "tuple_order": 'struct A { t: string; n: string; v: float }; let xs = [A("B", "r", 7.5), A("A", "é", 9.0), A("B", "a", 7.5), A("A", "z", -0.5)]; print(map(sort_by(xs, fn(a) => (a.t, a.n)), fn(a) => a.n)); '
+                   'print(map(sort_by(xs, fn(a) => (-a.v, a.n)), fn(a) => a.n)); let p = [(2, "b"), (1, "z"), (2, "a"), (1, "é"), (1, "z"), (1, "")]; print(sort(p)); print(min(p)); print(max(p)); print(unique(p)); '
+                   'print(min((1, 2), (1, 1))); print(max((1, 2), (1, 3))); let a = (1, (2.5, "a"), 3); let b = (1, (2.5, "a"), 4); print(a < b); print(a <= a); print(a > b); print(b >= a); print(b < a); '
+                   'print(sort([((1, "b"), 2.0), ((1, "a"), 9.5), ((0, "z"), -0.5), ((1, "a"), -9.5)])); let v: list[(int, string)] = []; print(sort(v)); print(unique(v)); try { print(max(v)) } catch e { print("vazia") }; '
+                   'print(sort_by(range(40), fn(i) => (i % 3, -(i % 5)))); print(sort(zip([3, 1], [1, 2])))',
     "slices": 'let xs = [1, 2, 3, 4, 5]; print(xs[1:3]); print(xs[:2]); print(xs[-2:]); print(xs[4:1]); print("ação😀"[1:-1]); '
               "print(xs[1:4][1:]); print(-7 // 2); print(7 // -2); let n = 17; n //= 5; print(n); "
               'let m = -9223372036854775808; try { print(m // -1) } catch e { print("limite") }; try { print(m // 0) } catch e { print("zero") }',

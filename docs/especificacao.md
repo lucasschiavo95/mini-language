@@ -1,4 +1,4 @@
-# Especificação do Mini 2.26
+# Especificação do Mini 2.27
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -88,7 +88,9 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Um conjunto não tem índices, não vira JSON e não é aceito por `freeze`.
 - `(a, b)` cria uma tupla, de 2 a 8 valores, com o tipo `(A, B)`. Os valores são avaliados da esquerda para a direita e não
   podem ser trocados depois. `t[0]` lê um valor, e a posição é um inteiro escrito no código, a partir de zero. Duas tuplas do
-  mesmo tipo são iguais se os valores são iguais. Uma tupla não é aceita em `<`, `in`, `for`, `len`, chaves, conjuntos, JSON e `freeze`.
+  mesmo tipo são iguais se os valores são iguais. Uma tupla não é aceita à direita de `in` nem em `for`, `len`, chaves, conjuntos, JSON e `freeze`.
+- Têm ordem os números, as strings e as tuplas formadas só por eles ou por outras tuplas com ordem. Duas tuplas do mesmo tipo são
+  comparadas pelo primeiro valor em que diferem. `<`, `<=`, `>`, `>=`, `sort`, `sort_by`, `min`, `max` e `unique` seguem essa ordem.
 - `let (a, b) = tupla`, `(a, b) = tupla` e `for (a, b) in lista` separam os valores como as formas entre colchetes fazem com
   uma lista, com o número de nomes conferido antes da execução. Um caso `(p, q)` do `match` tem outro caso em cada posição.
 - `zip(a, b)` cria uma lista de tuplas com os elementos que estão na mesma posição de duas listas, até o fim da menor.
@@ -255,7 +257,7 @@ das variáveis. Só há um teste quando um texto vem depois de `test`, que conti
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 17 e grava na versão 17.
+O runtime lê bytecode nas versões 1 a 18 e grava na versão 18.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

@@ -1,13 +1,14 @@
 """Static checks for functions used as values."""
 from mini_runtime.frontend.ast_nodes import Call, CallValue, ExpressionStatement, FunctionName, Return
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.runtime.stdlib.collections import SORTABLE
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import UNKNOWN
 from mini_runtime.semantics.typesystem import (
-    FUNCTIONAL, bind_type, compatible, element_type, generic, is_list, list_type, merge_types, split_type, substitute,
+    FUNCTIONAL, bind_type, compatible, element_type, generic, is_list, is_ordered, list_type, merge_types, split_type,
+    substitute,
 )
 
-SORT_KEYS = ("int", "float", "string")
 FUNCTIONAL_ARGUMENTS = {"reduce": "lista, valor inicial e função"}
 TESTS = ("filter", "any", "all", "count")  # Built-ins whose function tells whether an element is accepted.
 
@@ -151,8 +152,8 @@ class FunctionChecks:
             self.error(function, f"{name} exige função que retorne um valor")
         if name == "map":
             return list_type(result)
-        if result not in SORT_KEYS:
-            self.error(function, f"sort_by exige função que retorne int, float ou string, recebido {result}")
+        if not is_ordered(result) or "?" in result:
+            self.error(function, f"sort_by exige função que retorne {SORTABLE}, recebido {result}")
         return kind
 
     def refuse_functions(self, node, kind):
