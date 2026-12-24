@@ -6,6 +6,7 @@ from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.type_algebra import PRIMITIVE_NAMES, Variant
 
 INTEGER = re.compile(r"[+-]?[0-9]+")
+BASES = "xXob"  # The letters of the formats in another base, as in {value:x}.
 MAX_WIDTH, MAX_PLACES = 1000, 15  # The largest format of a value in a $"..." string.
 NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
 
@@ -48,6 +49,8 @@ def format_problem(kind, align, places, marks):
         return f"casas decimais exigem float, recebido {kind}" + ("; use as_float(valor)" if kind == "int" else "")
     if align == "0" and kind not in ("int", "float"):
         return f"zeros à esquerda exigem int ou float, recebido {kind}"
+    if marks and marks in BASES and kind != "int":
+        return f"o formato em outra base exige int, recebido {kind}"
     if marks and kind not in ("int", "float"):
         return f"separador de milhar exige int ou float, recebido {kind}"
     return None
@@ -63,11 +66,11 @@ def marked(text, marks):
 def format_value(value, align, width, places, marks=""):
     """Return the text of a value of a $"..." string with a format. Without places, places is -1.
 
-    Files made by versions without separators of thousands do not give the marks.
+    The marks may be the letter of a base. Files made by versions without separators of thousands do not give them.
     """
     if type(value) not in (int, float, bool, str) or align not in ("", "<", ">", "^", "0") or not (
             type(width) is type(places) is int and 0 <= width <= MAX_WIDTH and -1 <= places <= MAX_PLACES) or (
-            marks not in ("", ",", ",.", ".,") or align == "0" and len(marks) == 2):
+            marks not in ("", ",", ",.", ".,", *BASES) or align == "0" and len(marks) == 2):
         raise ValueError("formato inválido")
     problem = format_problem(PRIMITIVE_NAMES[type(value)], align, None if places == -1 else places, marks)
     if problem:
@@ -75,7 +78,9 @@ def format_value(value, align, width, places, marks=""):
     text = to_string(value) if places == -1 else f"{value:.{places}f}"
     if places != -1 and not text.strip("-0."):
         text = text.removeprefix("-")  # A value that rounds to zero has no sign.
-    if marks:
+    if marks and marks in BASES:
+        text = format(value, marks)
+    elif marks:
         text = marked(text, marks)
     if align == "0":
         sign = "-" if text.startswith("-") else ""

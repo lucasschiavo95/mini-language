@@ -208,6 +208,17 @@ static const char *marked_text(const char *text, const char *marks) {
     result[at] = 0;
     return result;
 }
+/* The text of an integer in the base of a letter, or with the marks of thousands. */
+static const char *based_text(int64_t value, const char *marks) {
+    char buffer[66], *at = buffer + 65;
+    int bits = *marks == 'b' ? 1 : *marks == 'o' ? 3 : 4;
+    if (!*marks || !strchr("xXob", *marks)) return marked_text(integer_text(value), marks);
+    uint64_t rest = value < 0 ? 0 - (uint64_t)value : (uint64_t)value;
+    *at = 0;
+    do *--at = (*marks == 'X' ? "0123456789ABCDEF" : "0123456789abcdef")[rest & ((1u << bits) - 1)]; while (rest >>= bits);
+    if (value < 0) *--at = '-';
+    return text_piece(at, strlen(at));
+}
 static const char *format_text(const char *text, const char *align, int64_t width, bool number) {
     size_t size = strlen(text);
     int64_t length = text_len(text);

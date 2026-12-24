@@ -31,6 +31,10 @@ CASES = {
                   "fn i() -> int { c[0] += 1; return 1 }; fn up(q: P) { if q.x > 5 { return }; q.x += 5 }; "
                   'up(p); up(p); p.ys[i()] *= -3; print(p); print(c); let d = {"a": 1.5}; d["a"] /= 2.0; print(d); '
                   'p.ys = []; print(len(p.ys)); let s = "a"; s += "b"; print(s)',
+    "bits": 'const A = 1 << 3; fn sh(x: int, n: int) -> int { return x << n } fn sr(x: int, n: int) -> int { return x >> n } let xs = [1, -1, 0, 9223372036854775807, -9223372036854775807 - 1, 255]; '
+            'for x in xs { print([~x, x & 0xF0, x | 256, x ^ -1, sr(x, 63), sr(x, 1), sh(x, 0)]); print($"{x:x}|{x:X}|{x:o}|{x:b}|{x:>20x}|{x:020x}|{x:<5b}|") } '
+            'for p in [(1, 62), (1, 63), (-1, 63), (-2, 63), (3, 62), (1, 64), (1, -1), (0, 63)] { try { print(sh(p[0], p[1])) } catch e { print("erro") }; try { print(sr(p[0], p[1])) } catch e { print("erro") } } '
+            'let m = 0; for i in range(40) { m |= A << i; m ^= i }; m &= ~2; m >>= 3; m <<= 1; xs[0] <<= 4; print([m, xs[0], 1 | 2 ^ 3 & 6 << 1]); print(m & 1 == 0)',
     "separators": 'let v = 1234567.5; let n = -9876543; let p = 999; print($"{v:.,2}|{v:,.2}|{v:,2}|{v:.}|{v:,}|{n:.}|{n:,}|{p:.}|{1000:,}|{0:.}"); '
                   'print($"{v:15.,2}|{v:<15.,2}|{v:^16,.2}|{n:12.}|{n:<12,}|{1.0e20:,}|{1.5e300:.}|{1.0e20:.,1}|{v:012,2}|{-1.5:08,2}|"); '
                   'print($"{-0.001:.,2}|{-1000.0:.,0}|{999999.995:.,2}|{-9223372036854775807:.}|{0.5:.}|{-123456.0:.,3}|{12345678901234567.0:,}")',

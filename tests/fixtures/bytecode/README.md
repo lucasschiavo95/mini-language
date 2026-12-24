@@ -67,3 +67,6 @@ da versão 2.37.0 publicada. O formato gerado é a versão 20, com listas criada
 
 `mini-2.38.0.mbc` foi gerado de `mini-2.38.0.mini` pelo comando `mini build`
 da versão 2.38.0 publicada. O formato gerado é a versão 21, com dicionários criados com `for` e textos com formato.
+
+`mini-2.39.0.mbc` foi gerado de `mini-2.39.0.mini` pelo comando `mini build`
+da versão 2.39.0 publicada. O formato gerado é a versão 22, com separadores de milhar.

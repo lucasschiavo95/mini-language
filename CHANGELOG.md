@@ -1,5 +1,14 @@
 # Alterações do Mini
 
+## 2.40.0
+
+- Operadores de bits para `int`: `&`, `|`, `^`, `~`, `<<` e `>>`, e as atribuições `&=`, `|=`, `^=`, `<<=` e `>>=`. Eles vêm
+  antes das comparações, então `valor & LER != 0` dispensa parênteses.
+- Números em hexadecimal, binário e octal: `0xFF`, `0b1010` e `0o17`.
+- `{valor:x}`, `{valor:X}`, `{valor:b}` e `{valor:o}` mostram um `int` nessas bases, e `{valor:02x}` completa com zeros.
+- `&&` e `||` continuam recusados, com a sugestão de usar `and` e `or`.
+- O formato do bytecode é a versão 23. As anteriores continuam sendo lidas.
+
 ## 2.39.0
 
 - Separador de milhar nos textos: `$"{valor:.,2}"` mostra `1.234.567,50`, e `$"{valor:,.2}"` mostra `1,234,567.50`. O primeiro

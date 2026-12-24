@@ -18,6 +18,8 @@ DECLARATIONS = {
     "test": "os blocos de teste devem ficar",
 }
 
+ASSIGNMENTS = ("=", "+=", "-=", "*=", "/=", "//=", "%=", "&=", "|=", "^=", "<<=", ">>=")
+
 
 class Parser(TokenCursor, ExpressionParser, DeclarationParser):
     def parse(self):
@@ -213,7 +215,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
             targets = [self.unpack_target(position, target) for position, target in enumerate(value.args)]
             self.advance()
             return Unpack(self.expression(), targets, structure=value.name)
-        if operator not in ("=", "+=", "-=", "*=", "/=", "//=", "%="):
+        if operator not in ASSIGNMENTS:
             return ExpressionStatement(value)
         # A plain assignment to a name was already parsed; here the name is between parentheses.
         if not isinstance(value, (Index, Member) if operator == "=" else (Variable, Index, Member)):
@@ -302,7 +304,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
             return self.finds_block()
         if following.value != "(":
             return (following.kind in ("NAME", "NUMBER", "STRING", "OPEN") and following.value not in ("and", "or", "in")
-                    or following.value == "-")
+                    or following.value in ("-", "~"))
         if self.finds_block():
             return True
         after = self.tokens[self.end_of_brackets(self.index + 1)]
@@ -328,7 +330,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
                 while self.tokens[following].kind == "NEWLINE":
                     following += 1
                 return self.tokens[following].value == "{"
-            if token.kind == "EOF" or token.value in (";", ",", ":", ")", "]", "}", "=", "+=", "-=", "*=", "/=", "//=", "%="):
+            if token.kind == "EOF" or token.value in (";", ",", ":", ")", "]", "}") or token.value in ASSIGNMENTS:
                 return False
             if token.value == "{":
                 # After an operator the brace opens a dictionary.

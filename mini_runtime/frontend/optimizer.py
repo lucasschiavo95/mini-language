@@ -49,6 +49,8 @@ def constant(node):
         value = node.operand.value
         if node.op == "-" and type(value) in (int, float):
             return check_number(-value)
+        if node.op == "~" and type(value) is int:
+            return ~value
         return not value if node.op == "not" and type(value) is bool else None
     if not isinstance(node, Binary) or not isinstance(node.left, Literal):
         return None

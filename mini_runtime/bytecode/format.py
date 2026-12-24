@@ -17,8 +17,9 @@ from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, gene
 # 14 adds the name of a structure to UNPACK; 15 accepts Option in PROPAGATE; 16 adds the type set; 17 adds tuples;
 # 18 accepts tuples in LT, LE, GT and GE; 19 adds to ESCAPE how many loops it leaves before the one that it names;
 # 20 adds APPEND; 21 adds PUT;
-# 22 adds the marks of numbers to the format of texts.
-VERSION = 22
+# 22 adds the marks of numbers to the format of texts;
+# 23 adds BAND, BOR, BXOR, SHL and SHR, and other bases to the format of texts.
+VERSION = 23
 # Older files may come from type checkers that accepted more, so the VM still checks the values of their programs.
 TRUSTED_VERSION = 15
 MAX_BYTES = 16_000_000
@@ -95,7 +96,7 @@ OPERANDS = {
     **dict.fromkeys((
         "PROPAGATE", "ENTER", "LEAVE", "INDEX", "SLICE", "RETURN", "RETURN_NOTHING", "NEG", "NOT", "CHECK_BOOL", "ADD", "SUB",
         "MUL", "DIV", "IDIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "PRINT", "POP", "ITER_INIT", "ITER_END",
-        "ITER_PAIRS", "ITER_VALUE", "APPEND", "PUT"), ((), "")),
+        "ITER_PAIRS", "ITER_VALUE", "APPEND", "PUT", "BAND", "BOR", "BXOR", "SHL", "SHR"), ((), "")),
     "PUSH": ((constant,), "Constante inválida"),
     "LOAD": ((text,), "Variável inválida"),
     **dict.fromkeys(("DECLARE", "CONST", "STORE"), ((text, valid_type), "Variável inválida")),

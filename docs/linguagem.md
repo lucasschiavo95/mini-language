@@ -8,7 +8,7 @@ Use `mini check arquivo.mini` para verificar um programa. A interface
 
 Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
 Strings usam aspas duplas e escapes JSON. Comentários começam com `#`.
-Números aceitam `1_000_000` e `1.5e3`.
+Números aceitam `1_000_000` e `1.5e3`, e um `int` também pode ser escrito em hexadecimal, `0xFF`, binário, `0b1010`, ou octal, `0o17`.
 Comandos terminam em quebra de linha ou ponto e vírgula. Listas, dicionários, chamadas e
 expressões entre parênteses podem ocupar várias linhas, e o último item pode ter vírgula.
 
@@ -51,6 +51,8 @@ Depois do valor, `:` e um formato definem as casas decimais e a largura:
 | `{1234.5:,.2}` | `1,234.50` | Vírgula nos milhares e ponto nas casas decimais |
 | `{1234567:.}` | `1.234.567` | Só o separador de milhar, `.` ou `,`, também para `int` |
 | `{1234.5:,2}` | `1234,50` | Vírgula nas casas decimais, sem separar os milhares |
+| `{255:x}` | `ff` | Hexadecimal, só para `int`; `X` usa maiúsculas, `b` é binário e `o` é octal |
+| `{10:02x}` | `0a` | Hexadecimal completado com zeros |
 
 O separador de milhar vem depois da largura, como em `{total:>12.,2}`, e não se combina com zeros à esquerda.
 O formato é escrito no próprio texto e não aceita variáveis. Para casas decimais de um `int`, converta-o
@@ -879,6 +881,37 @@ operações básicas. `json_parse` retorna `Result`, enquanto `json_get`,
 `pow(base, expoente)` calcula potências de dois `int` ou de dois `float`. Com `int`, o expoente
 começa em 0, e um resultado fora de 64 bits gera erro.
 Veja [automação](automacao.md) para arquivos, processos e integração C.
+
+## Operadores de bits
+
+Os operadores de bits trabalham com os 64 bits de um `int`:
+
+| Operador | Resultado |
+| --- | --- |
+| `a & b` | Os bits ligados nos dois |
+| `a \| b` | Os bits ligados em ao menos um |
+| `a ^ b` | Os bits ligados em só um deles |
+| `~a` | Todos os bits trocados, o mesmo que `-a - 1` |
+| `a << n` | Os bits movidos `n` posições para a esquerda |
+| `a >> n` | Os bits movidos `n` posições para a direita, mantendo o sinal |
+
+```mini
+const LER = 1 << 0
+const GRAVAR = 1 << 1
+
+let acesso = LER | GRAVAR
+print(acesso & GRAVAR != 0) # true
+acesso &= ~GRAVAR
+print($"{acesso:04b}") # 0001
+
+let cor = 0xFF8800
+print(cor >> 8 & 0xFF) # 136
+print($"#{cor:06x}") # #ff8800
+```
+
+Eles vêm depois da soma e antes das comparações. Entre eles, a ordem é `<<` e `>>`, `&`, `^` e `|`. O deslocamento vai de 0 a 63,
+e um `<<` cujo resultado não cabe em 64 bits gera erro, como na soma. Para `bool`, use `and`, `or` e `not`; para potências, `pow`.
+Veja `examples/linguagem/bits.mini`.
 
 ## Sorteios
 

@@ -57,7 +57,7 @@ class TextTests(MiniTestCase):
             'print($"{true:5,}")': "separador de milhar exige int ou float, recebido bool",
         })
         for arguments in ((1, "x", 5, -1), (1, "", -1, -1), (1, "", True, -1), (1, "", 1001, -1), (1.0, "", 1, 16), (None, "", 1, -1),
-                          (1, "", 1, 0), (True, "0", 5, -1), (1, "", 5, -1, "x"), (1, "0", 5, -1, ",."), (True, "", 5, -1, ",.")):
+                          (1, "", 1, 0), (True, "0", 5, -1), (1, "", 5, -1, "z"), (1, "", 5, -1, "xX"), (1, "0", 5, -1, ",."), (True, "", 5, -1, ",.")):
             with self.subTest(arguments=arguments), self.assertRaises(ValueError):
                 format_value(*arguments)
 

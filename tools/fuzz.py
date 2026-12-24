@@ -27,7 +27,7 @@ STATEMENTS = ("import m", "return 1", "break", "continue", "a: for z in xs { whi
               "fn g(a: int = 1, b: list[int] = [2]) -> int { return a }", "g()", "print(g(b: [1]))",
               "struct S { a: int = 1; b: list[int] = [] }", "print(S())", "let s = S(b: [1])",
               "for k, v in d { }", "for i, x in xs { print(x) }", "print(xs[1:])", "xs += [1]", "print(xs + xs)", "let [q, w] = xs", "[n, xs[0], _] = [1, 2, 3]", "xs[:2]", "x //= 2", "insert(xs, 0, 1)", "find(xs, 1)",
-              "xs[f(1)] += 1", "p.x = 1", "return", 'print($"a {1} {{ {n}")', 'print($"{n:>5} {1.5:.2}")', 'print($"{n:9.} {1.5:.,2} {n:,}")', 'let t = """\n  a\n  """', "fn p(a: int) { return }", "q %= 2",
+              "xs[f(1)] += 1", "p.x = 1", "return", 'print($"a {1} {{ {n}")', 'print($"{n:>5} {1.5:.2}")', 'print($"{n:9.} {1.5:.,2} {n:,}")', "n |= 1 << 3 & 0xFF", 'print($"{~n ^ 0b11 >> 1:04x}")', 'let t = """\n  a\n  """', "fn p(a: int) { return }", "q %= 2",
               "let h = fn(x: int) => x", "let h: fn(int) -> int = f", "print(map(xs, fn(x) => x))", "print(sort_by(xs, f))",
               "fn g(f: fn(int) -> int) -> int { return f(1) }", "h(1)", "xs[0](1)", "p.x(1)", "let h = fn() { x += 1 }",
               "print(reduce(xs, 0, fn(a, b) => a + b))", "spawn(f, 1)", "print(filter(xs, fn(x) => x > 1))",

@@ -87,6 +87,10 @@ class Compiler(NodeVisitor):
 
     def expression_Unary(self, node):
         self.expression(node.operand)
+        if node.op == "~":
+            self.emit("PUSH", -1)
+            self.emit("BXOR")
+            return
         if node.op != "?":
             self.emit("NOT" if node.op == "not" else "NEG")
             return

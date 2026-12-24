@@ -15,6 +15,12 @@ def check_number(value):
     return value
 
 
+def shift(op, value, count):
+    if not 0 <= count <= 63:
+        raise ValueError("o deslocamento deve ficar entre 0 e 63")
+    return check_number(value << count) if op == "SHL" else value >> count
+
+
 def arithmetic(op, left, right):
     if type(left) is not type(right) or type(left) not in (int, float):
         raise ValueError("operação numérica exige dois valores do mesmo tipo")
