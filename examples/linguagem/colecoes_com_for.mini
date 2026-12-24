@@ -1,4 +1,4 @@
-# Um for entre colchetes cria uma lista a partir de outra coleção.
+# Um for entre colchetes cria uma lista a partir de outra coleção, e entre chaves cria um dicionário.
 
 struct Aluno { nome: string, turma: string, nota: float }
 
@@ -20,3 +20,9 @@ print([(coluna, linha) for coluna in "AB" for linha in range(1, 3)])
 
 let tabuada = [[a * b for b in range(1, 4)] for a in range(1, 4)]
 for linha in tabuada { print(linha) }
+
+let nota_de = {a.nome: a.nota for a in alunos}
+print(nota_de["Bia"])
+
+let por_turma = {turma: [a.nome for a in alunos if a.turma == turma] for turma in unique([a.turma for a in alunos])}
+for turma, nomes in por_turma { print($"turma {turma}: {join_text(nomes, ", ")}") }

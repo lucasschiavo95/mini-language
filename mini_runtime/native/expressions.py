@@ -131,9 +131,10 @@ class NativeExpressions:
             self.line(f"{result}->items[{i}].{member_field(types[0])} = {value};")
         return result
 
-    def expr_ListLoop(self, node, kind, scope, symbols):
-        result = self.temp(kind, "list_new(0)")
-        self.visit_node("emit_", node.loop, scope, {**symbols, COLLECTED: (result, split_type(kind)[1][0])})
+    def expr_CollectionLoop(self, node, kind, scope, symbols):
+        _, types = split_type(kind)
+        result = self.temp(kind, "list_new(0)" if node.base == "list" else f"dict_new('{key_field(types[0])}')")
+        self.visit_node("emit_", node.loop, scope, {**symbols, COLLECTED: (result, types)})
         return result
 
     def expr_DictLiteral(self, node, kind, scope, symbols):

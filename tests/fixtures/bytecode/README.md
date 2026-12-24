@@ -61,3 +61,6 @@ da versão 2.35.0 publicada. O formato gerado é a versão 18, com `break` e `co
 
 `mini-2.36.0.mbc` foi gerado de `mini-2.36.0.mini` pelo comando `mini build`
 da versão 2.36.0 publicada. O formato gerado é a versão 19, com saídas de mais de um laço dentro de `try`.
+
+`mini-2.37.0.mbc` foi gerado de `mini-2.37.0.mini` pelo comando `mini build`
+da versão 2.37.0 publicada. O formato gerado é a versão 20, com listas criadas com `for`.

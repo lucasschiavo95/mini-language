@@ -140,8 +140,10 @@ class NativeStatements:
         self.line(f"{symbols[BLOCK_VALUE]} = {self.expr(node.value, scope, symbols)};")
 
     def emit_Collect(self, node, scope, symbols):
-        result, kind = symbols[COLLECTED]
-        self.line(f"list_append({result}, {box(kind, self.expr(node.value, scope, symbols))});")
+        result, types = symbols[COLLECTED]
+        key = node.key and box(types[0], self.expr(node.key, scope, symbols))
+        value = box(types[-1], self.expr(node.value, scope, symbols))
+        self.line(f"dict_put({result}, '{key_field(types[0])}', {key}, {value});" if key else f"list_append({result}, {value});")
 
     def emit_Match(self, node, scope, symbols):
         inner, symbols = Scope(scope), symbols.copy()

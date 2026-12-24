@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.29 specification."""
+"""Executable examples for the Mini 2.30 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.29"
+SPEC_VERSION = "2.30"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -172,6 +172,11 @@ CASES = [
     ("let xs = [[] for x in [1]]", None, "declare o tipo"),
     ("print([x for x in [1] if x])", None, "esperado bool"),
     ("let xs = [x for x in [1]]; print(x)", None, "não declarada"),
+    ("print({x: x * x for x in range(4) if x != 1}); print({x % 2: x for x in range(5)})", ["{0: 0, 2: 4, 3: 9}", "{0: 4, 1: 3}"], None),
+    ("print({k: {v: i for i in range(2)} for k, v in {\"a\": 1, \"b\": 2}})", ["{'a': {1: 1}, 'b': {2: 1}}"], None),
+    ("let d: dict[int, list[int]] = {x: [] for x in [1, 2]}; append(d[1], 3); print(d)", ["{1: [3], 2: []}"], None),
+    ("print({1.5: x for x in [1]})", None, "chaves de dicionário devem ser"),
+    ("print({x for x in [1]})", None, "use set([x for x in xs])"),
 ]
 
 

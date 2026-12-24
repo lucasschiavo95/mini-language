@@ -1,6 +1,6 @@
 """Recursive-descent parser for Mini statements."""
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Block, Break, Call, Case, Collect, Constant, Continue, Enum, ExpressionStatement, For, Function, If, Index, Item, ListLiteral, Literal,
+    Assign, Block, Break, Call, Case, Clause, Collect, Constant, Continue, Enum, ExpressionStatement, For, Function, If, Index, Item, ListLiteral, Literal,
     Match, Member, Print, Return, SetField, SetIndex, Shape, Struct, Try, Unpack, Update, Variable, While,
 )
 from mini_runtime.frontend.cursor import KEYWORDS, TokenCursor
@@ -449,18 +449,18 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
             return self.loop_body(label, self.block)
         return self.for_loop(self.subject, body)
 
-    def list_clause(self, value, start):
-        """Parse the rest of [value for ... if ...] as the statements that collect the values."""
+    def clause(self, item, value, start):
+        """Parse the rest of [value for ... if ...] or {item: value for ...} as the statements that collect the values."""
         token = self.current
 
         def inner():
-            return Block([self.list_clause(value, start)], start, self.current)
+            return Clause([self.clause(item, value, start)], start, self.current)
         if self.accept("for"):
             node = self.for_loop(self.expression, inner)
         elif self.accept("if"):
             node = If(self.expression(), inner(), [])
         else:
-            node, token = Collect(value), value.token
+            node, token = Collect(item, value), value.token
         return self.mark(node, token)
 
     def for_loop(self, parse_iterable, parse_body):

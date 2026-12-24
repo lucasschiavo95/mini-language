@@ -3,7 +3,7 @@ from copy import copy, deepcopy
 from dataclasses import fields, is_dataclass
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, CallValue, DictLiteral, Enum, Function, Lambda, ListLiteral, ListLoop, Literal, Member, Struct, Unary, Variable,
+    Assign, Call, CallValue, CollectionLoop, DictLiteral, Enum, Function, Lambda, ListLiteral, Literal, Member, Struct, Unary, Variable,
 )
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant
@@ -132,7 +132,7 @@ class Constants:
 
     def problem(self, node):
         """Tell why a constant with this node may change or cannot be known before the program runs, or None."""
-        if isinstance(node, (ListLiteral, ListLoop, DictLiteral)) or isinstance(node, Call) and node.name in self.structs and not is_tuple(node.name):
+        if isinstance(node, (ListLiteral, DictLiteral, CollectionLoop)) or isinstance(node, Call) and node.name in self.structs and not is_tuple(node.name):
             return "tem uma lista, um dicionário ou uma estrutura, e estes podem mudar"
         if new_set(node, self.creates_sets):
             return "tem um conjunto, que pode mudar"

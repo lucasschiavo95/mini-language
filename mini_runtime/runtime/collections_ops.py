@@ -169,6 +169,14 @@ def collect(args, stack, environments, max_items):
     append(environments, stack[-1], value, max_items)
 
 
+def put(args, stack, environments, max_items):
+    """Add the key and value on top of the stack to the dictionary under them, which stays there."""
+    key, value = take(stack, 2)
+    if type(stack[-1]) is not dict:
+        raise ValueError("Dicionário inválido")
+    set_key(environments, stack[-1], key, value, max_items)
+
+
 def build_dict(args, stack, environments, max_items):
     if args[0] > max_items:
         raise ValueError(LIMIT_MESSAGE)
@@ -249,5 +257,5 @@ def current_item(iterator):
 
 COLLECTION_OPS = {
     "SET_INDEX": set_index, "FIELD": field, "SET_FIELD": set_field, "IS_VARIANT": is_variant, "VARIANT_FIELD": variant_field,
-    "DICT": build_dict, "LIST": build_list, "APPEND": collect, "INDEX": index, "SLICE": take_slice, "UNPACK": unpack,
+    "DICT": build_dict, "LIST": build_list, "APPEND": collect, "PUT": put, "INDEX": index, "SLICE": take_slice, "UNPACK": unpack,
 }
