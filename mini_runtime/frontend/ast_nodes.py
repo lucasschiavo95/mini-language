@@ -20,6 +20,10 @@ class Block(list):
         self.end = end
 
 
+class Clause(Block):
+    """What a for or if inside brackets governs. The names of the for are also visible before it."""
+
+
 @dataclass
 class Literal:
     value: object
@@ -81,9 +85,13 @@ class ListLiteral:
 
 
 @dataclass
-class ListLoop:
-    """A list like [x * 2 for x in xs if x > 0]. The innermost statement of the loop is a Collect."""
+class CollectionLoop:
+    """A list like [x * 2 for x in xs if x > 0] or a dictionary like {x: x * 2 for x in xs}.
+
+    The innermost statement of the loop is a Collect.
+    """
     loop: object
+    base: str  # The type without its arguments: list or dict.
 
 
 @dataclass
@@ -188,7 +196,8 @@ class BlockValue:
 
 @dataclass
 class Collect:
-    """Add a value to the list that the loops around it build."""
+    """Add a value to the list, or a key and its value to the dictionary, that the loops around it build."""
+    key: object
     value: object
 
 

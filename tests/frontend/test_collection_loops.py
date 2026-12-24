@@ -16,7 +16,7 @@ def output(source, typed=True, optimize=True, **options):
     return result.getvalue().splitlines()
 
 
-class ListLoops(unittest.TestCase):
+class CollectionLoops(unittest.TestCase):
     def check(self, source, *expected):
         for typed, optimize in ((True, True), (True, False), (False, True)):
             with self.subTest(source=source, typed=typed, optimize=optimize):
@@ -61,10 +61,27 @@ class ListLoops(unittest.TestCase):
         self.check("a: for i in range(2) { let xs = [if y > 0 { b: for z in [1] { break b }; y } else { 0 } for y in range(2)]; "
                    "if i == 0 { continue a }; print(xs) }", "[0, 1]")
 
+    def test_dictionaries(self):
+        self.check('print({c: i for i, c in "aba"}); print({v: k for k, v in {"a": 1, "b": 2}})', "{'a': 2, 'b': 1}", "{1: 'a', 2: 'b'}")
+        self.check("print({x: [y for y in range(x)] for x in range(3) if x != 1}); print({\n    x: 1\n    for x in [2]\n})", "{0: [], 2: [0, 1]}", "{2: 1}")
+        self.check('fn f(xs: list[string]) -> Option[dict[string, int]] { return Some({x: ok(x)? for x in xs}) }; '
+                   'fn ok(x: string) -> Option[int] { return if x == "" { Nothing() } else { Some(len(x)) } }; print(f(["a", "bb"])); print(f(["a", ""]))',
+                   "Some({'a': 1, 'bb': 2})", "Nothing")
+        self.check("let d: dict[string, Option[int]] = {k: Nothing() for k in \"ab\"}; print(d)", "{'a': Nothing, 'b': Nothing}")
+        self.refuse("let d = {x: [] for x in [1]}", "declare o tipo da coleção")
+        self.refuse("let d = {[x]: 1 for x in [1]}", "chaves de dicionário devem ser")
+        self.refuse("let d: dict[string, int] = {x: 1 for x in [1]}", "esperado string, recebido int")
+        self.refuse("let d = {x for x in [1]}", r"use set\(\[x for x in xs\]\)", True)
+        self.refuse("let d = {x: 1 for x in [1], 2: 3}", "esperado '}'", True)
+        with self.assertRaisesRegex(ValueError, "chave"):
+            output('print({if x > 0 { x } else { "a" }: 1 for x in range(2)})', False)
+
     def test_limit(self):
         for typed in (True, False):
             with self.assertRaisesRegex(ValueError, "[Ll]imite"):
                 output("print([1 for a in range(10) for b in range(10)])", typed, limits=Limits(max_collection_items=50))
+            with self.assertRaisesRegex(ValueError, "[Ll]imite"):
+                output("print({a * 10 + b: 1 for a in range(10) for b in range(10)})", typed, limits=Limits(max_collection_items=50))
 
     def test_refusals(self):
         self.refuse("let a = [x for x in 5]", "for exige lista")
@@ -73,7 +90,6 @@ class ListLoops(unittest.TestCase):
         self.refuse("let a = [x for x in [1], 2]", "esperado ']'", True)
         self.refuse("let a = [x for x, x in [1]]", "nome repetido", True)
         self.refuse("print(sum(x for x in [1]))", r"entre colchetes, como em \[x \* 2 for x in xs\]", True)
-        self.refuse("let d = {x: 1 for x in [1]}", "entre colchetes", True)
         self.refuse("a: for i in [1] { let xs = [if true { break a } else { 1 } for x in [1]] }", "break não pode sair", True)
         self.refuse("fn f(xs: list[int] = [x for x in [1]]) { }; f()", "valor padrão")
         self.refuse("const a = [x for x in [1]]; fn f(n: list[int] = a) { }; f()", "tem uma lista", True)

@@ -134,14 +134,16 @@ class Compiler(NodeVisitor):
             self.expression(item)
         self.emit("LIST", len(node.items))
 
-    def expression_ListLoop(self, node):
-        # The list stays on the stack, under what each turn puts there.
-        self.emit("LIST", 0)
+    def expression_CollectionLoop(self, node):
+        # The collection stays on the stack, under what each turn puts there.
+        self.emit(node.base.upper(), 0)
         self.visit_node("statement_", node.loop)
 
     def statement_Collect(self, node):
+        if node.key is not None:
+            self.expression(node.key)
         self.expression(node.value)
-        self.emit("APPEND")
+        self.emit("APPEND" if node.key is None else "PUT")
 
     def expression_IsVariant(self, node):
         self.expression(node.value)

@@ -49,12 +49,12 @@ class ExpressionChecks:
     def type_of_ListLiteral(self, node, scope):
         return list_type(self.common(node, [self.expression(item, scope) for item in node.items], "lista"))
 
-    def type_of_ListLoop(self, node, scope, expected=None):
+    def type_of_CollectionLoop(self, node, scope, expected=()):
         outer = self.collected, self.collect_errors
         self.collected, self.collect_errors = expected, False  # The statement around the expression reports its first error.
         try:
             self.visit_node("check_", node.loop, scope, None)
-            return list_type(self.collected)
+            return generic(node.base, *self.collected)
         finally:
             self.collected, self.collect_errors = outer
 

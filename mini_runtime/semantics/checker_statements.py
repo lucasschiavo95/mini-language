@@ -9,7 +9,8 @@ from mini_runtime.frontend.lowering import ITEM, branches, structure_problem, su
 from mini_runtime.frontend.matching import Cases
 from mini_runtime.runtime.collections_ops import NOT_A_LIST, TUPLE_CHANGE, wrong_size
 from mini_runtime.semantics.checker_scope import Scope
-from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, described_type, is_tuple, merge_types, split_type, unwrapping
+from mini_runtime.semantics.checker_types import KEY_PROBLEMS
+from mini_runtime.semantics.typesystem import ENDING_BUILTINS, KEY_TYPES, collection, described_type, is_tuple, merge_types, split_type, unwrapping
 
 # The result type of a function that only runs its statements. Outside functions it is None.
 NO_VALUE = ""
@@ -173,10 +174,15 @@ class StatementChecks:
 
     def check_Collect(self, node, scope, result_type):
         expected = self.collected
-        kind = self.contextual(node.value, scope, expected)
+        key = [] if node.key is None else [self.expression(node.key, scope)]
+        if key and expected:
+            self.require(node.key, key[0], expected[0])
+        elif key and key[0] not in KEY_TYPES:
+            self.error(node.key, KEY_PROBLEMS["dict"])
+        value = self.contextual(node.value, scope, expected[-1] if expected else None)
         if expected:
-            self.require(node.value, kind, expected)
-        self.collected = kind
+            self.require(node.value, value, expected[-1])
+        self.collected = (*key, value)
 
     def check_Print(self, node, scope, result_type):
         self.expression(node.value, scope)

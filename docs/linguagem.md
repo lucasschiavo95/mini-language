@@ -715,7 +715,7 @@ ou `Err`. `try`, `catch` e `finally` tratam erros de execução.
 O bloco `finally` também executa em saídas por `return`, `break` e
 `continue`.
 
-### Listas criadas com `for`
+### Listas e dicionários criados com `for`
 
 Um `for` entre colchetes cria uma lista a partir de outra coleção. O `if` escolhe os elementos que entram.
 
@@ -735,6 +735,14 @@ Pode haver mais de um `for`, e o último é o que anda mais depressa. Cada um v�
 ```mini
 print([(x, y) for x in range(3) for y in range(x)]) # [(1, 0), (2, 0), (2, 1)]
 print([[x * y for y in range(1, 4)] for x in range(1, 4)]) # uma lista de listas
+```
+
+Entre chaves, com `chave: valor`, o `for` cria um dicionário. Uma chave repetida fica com o último valor.
+
+```mini
+let preco_de = {nome: preco for (nome, preco) in zip(["café", "chá"], [12, 8])}
+print(preco_de["chá"]) # 8
+print({preco: nome for nome, preco in preco_de}) # {12: 'café', 8: 'chá'}
 ```
 
 Para um conjunto, use `set([x % 3 for x in numeros])`. Se a conta de cada elemento não cabe bem em uma linha, um laço

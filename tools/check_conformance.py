@@ -231,6 +231,11 @@ CASES = {
                   'print([[] for _ in [1, 2]]); fn g(xs: list[string]) -> Result[list[int], string] { for _ in [1] { return Ok([parse_int(x)? for x in xs for _ in [1, 2]]) }; return Err("") }; print(g(["1", "2"])); print(not is_ok(g(["1", "b"]))); '
                   'fn h[T](xs: list[T], f: fn(T) -> bool) -> list[(T, int)] { return [(x, i) for i, x in xs if f(x)] }; print(h([1.5, 2.5], fn(x) => x > 2.0)); print(h(["a"], fn(x) => true)); '
                   'try { print([10 // d for d in [5, 0]]) } catch e { print("erro") }; print(len([[c] for a in range(200) for c in "abc"])); print([match x { 1 { "um" } else { $"{x}" } } for x in range(3)])',
+    "dictionary_loops": 'struct P { n: string; v: float }; let ps = [P("é", 1.5), P("b", -2.0), P("é", 3.0)]; print({p.n: p.v for p in ps}); print({v: k for k, v in {"a": 1, "b": 2, "c": 1}}); '
+                        'print({x > 1: [y for y in range(x)] for x in range(4)}); print({k: {y: k * y for y in range(2)} for k in range(2)}); print({x: 1 for x in range(3) if x > 5}); '
+                        'print(len({a * 100 + b: $"{a}{b}" for a in range(60) for b in range(60) if a != b})); let m: dict[string, list[Option[int]]] = {s: [Nothing()] for s in "ab"}; append(m["a"], Some(1)); print(m); '
+                        'fn g(xs: list[string]) -> Result[dict[string, int], string] { for _ in [1] { return Ok({x + y: parse_int(x)? for x in xs for y in "pq"}) }; return Err("") }; print(g(["1", "2"])); print(is_ok(g(["1", "b"]))); '
+                        'let fs = {n: fn(x: int) => x * n for n in [2, 3]}; print(fs[3](5)); for k, v in {x: x + 1 for x in [1, 2]} { print(k * v) }; print({x: 0 for x in "abc"} == {"a": 0, "b": 0, "c": 0})',
     "loop_names": 'a: for i, x in ["p", "q", "r", "s"] { b: for k, v in {"m": 1, "n": 2} { for c in "xyz" { try { if c == "y" and v == 1 { continue b }; '
                   'if i == 1 { continue a }; if i == 3 { break a }; if c == "z" { fail("e") }; print(x + k + c) } catch e { print(e); break b } '
                   'finally { print(i * 10 + v) } } }; print(x) }; let n = 0; w: while true { while true { n += 1; if n > 5 { break w }; continue w } }; print(n); '

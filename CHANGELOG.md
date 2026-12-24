@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## 2.38.0
+
+- Um `for` entre chaves cria um dicionário: `{a.nome: a.nota for a in alunos if a.nota >= 7.0}`. Ele aceita o mesmo que o `for`
+  entre colchetes. Uma chave repetida fica com o último valor.
+- `{x for x in xs}` é recusado com uma mensagem que mostra como criar um conjunto.
+- O formato do bytecode é a versão 21. As anteriores continuam sendo lidas.
+
 ## 2.37.0
 
 - Um `for` entre colchetes cria uma lista: `[a.nome for a in alunos if a.nota >= 7.0]`. Ele aceita as mesmas formas do comando

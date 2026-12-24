@@ -3,7 +3,7 @@ from dataclasses import dataclass, fields, is_dataclass
 
 from mini_runtime.editor.local_types import LocalTypes
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Constant, Enum, Extern, Function, Import, Literal, Member, Struct, TypeAlias, Variable, is_test,
+    Assign, Clause, Constant, Enum, Extern, Function, Import, Literal, Member, Struct, TypeAlias, Variable, is_test,
 )
 from mini_runtime.frontend.closures import member_call
 from mini_runtime.frontend.compiler import parse_source
@@ -40,6 +40,7 @@ class Symbol:
 class Scope:
     def __init__(self, parent=None, start=None, end=None):
         self.parent, self.start, self.end = parent, start, end
+        self.whole = False  # Whether its variables are also visible before their declaration, as in [x * 2 for x in xs].
         self.names = {}
         self.children = []
         if parent:
@@ -70,7 +71,7 @@ class Symbols(LocalTypes):
         self.captures = []  # Tokens inside cases that may be variants instead of new names, as the type is unknown here.
         self.doubts = []  # Tokens of fields and variants whose type is unknown here.
         self.members = {}
-        self.collected_type = None  # That of the values of the last list built by a for inside brackets.
+        self.collected_types = []  # Those of the last list or dictionary built by a for inside brackets.
         self.variant_names = set()  # Those of every enum of the file.
         self.type_params = {}  # Those of each generic structure and enum.
         type_names = []
@@ -194,6 +195,7 @@ class Symbols(LocalTypes):
     def block(self, body, parent, *names, guard=None):
         """Visit a block in its own scope, which may declare names first and a condition that uses them."""
         scope = Scope(parent, body.start if guard is None else guard.token, body.end)
+        scope.whole = isinstance(body, Clause)
         for name in names:
             if name.value in scope.names:
                 self.refer(scope.names[name.value], name)  # Another option of the same case.
@@ -400,13 +402,13 @@ class Symbols(LocalTypes):
         self.visit(node.iterable, scope)
         self.block(node.body, scope, *node.name_tokens)
 
-    def visit_ListLoop(self, node, scope):
+    def visit_CollectionLoop(self, node, scope):
         self.visit(node.loop, scope)
-        node.element_type = self.collected_type
+        node.collected_types = self.collected_types
 
     def visit_Collect(self, node, scope):
-        self.visit(node.value, scope)
-        self.collected_type = self.type_of(node.value, scope)
+        self.children(node, scope)
+        self.collected_types = [self.type_of(part, scope) for part in (node.key, node.value) if part]
 
     def visit_Function(self, node, scope):
         self.define(node.name_token, "function", scope)
@@ -435,10 +437,8 @@ class Symbols(LocalTypes):
             scope = child
         result = {}
         while scope:
-            # In [x * 2 for x in xs] the name comes after its use.
-            whole = scope.start and scope.start.value == "["
             for name, symbol in scope.names.items():
-                if whole or symbol.kind in ("function", "parameter", *TYPES) or key(symbol.token) <= position:
+                if scope.whole or symbol.kind in ("function", "parameter", *TYPES) or key(symbol.token) <= position:
                     result.setdefault(name, symbol)
             scope = scope.parent
         return {**dict.fromkeys(self.modules), **result}

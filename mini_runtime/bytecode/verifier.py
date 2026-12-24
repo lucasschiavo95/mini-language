@@ -10,7 +10,7 @@ STACK = {
                      "INDEX", "APPEND"), (2, -1)),
     **dict.fromkeys(("ENTER", "LEAVE", "UNWIND", "ITER_END", "JUMP", "LOOP_DISPATCH", "ESCAPE", "RETURN",
                      "RETURN_NOTHING", "DEF", "EXTERN", "STRUCT", "ENUM", "TRY"), (0, 0)),
-    "SLICE": (3, -2),
+    **dict.fromkeys(("SLICE", "PUT"), (3, -2)),
     "SET_INDEX": (3, -3),
     "SET_FIELD": (2, -2),
 }

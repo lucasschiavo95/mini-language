@@ -1,7 +1,7 @@
 """Expression grammar for the Mini parser."""
 from mini_runtime.frontend.ast_nodes import (
-    Binary, Block, Call, CallValue, DictLiteral, Formatted, Index, Interpolation, Lambda, ListLiteral, ListLoop, Literal, Member, Return,
-    Slice, Unary, Variable,
+    Binary, Block, Call, CallValue, CollectionLoop, DictLiteral, Formatted, Index, Interpolation, Lambda, ListLiteral, Literal, Member,
+    Return, Slice, Unary, Variable,
 )
 from mini_runtime.frontend.block_values import give_value
 from mini_runtime.frontend.diagnostics import SourceError
@@ -150,9 +150,9 @@ class ExpressionParser:
             self.close(")", outer)
             return self.tuple_value(items, token) if comma else items[0]
         if self.accept("{"):
-            return self.mark(DictLiteral(self.items("}", self.dictionary_entry)), token)
+            return self.mark(self.collection(token, DictLiteral, "}", self.dictionary_entry), token)
         if self.accept("["):
-            return self.mark(self.list_value(token), token)
+            return self.mark(self.collection(token, ListLiteral, "]", self.expression), token)
         if token.value == "fn":
             return self.mark(self.anonymous_function(), token)
         if token.value == "if" or token.value == "match" and self.starts_match_value():
@@ -163,13 +163,17 @@ class ExpressionParser:
             return self.name_or_call(token)
         self.expected("valor, variável, lista ou '('")
 
-    def list_value(self, start):
+    def collection(self, start, literal, closing, parse_item):
+        """Parse a list or dictionary, given by its items or by a for after the first one."""
         outer = self.open()
-        items = [] if self.current.value == "]" else [self.expression()]
+        items = [] if self.current.value == closing else [parse_item()]
         if not items or self.current.value != "for":
-            return ListLiteral(self.other_items(items, "]", self.expression, outer))
-        node = ListLoop(self.list_clause(items[0], start))
-        self.close("]", outer)
+            return literal(self.other_items(items, closing, parse_item, outer))
+        if literal is DictLiteral:
+            node = CollectionLoop(self.clause(*items[0], start), "dict")
+        else:
+            node = CollectionLoop(self.clause(None, items[0], start), "list")
+        self.close(closing, outer)
         return node
 
     def tuple_value(self, items, token):
@@ -204,6 +208,8 @@ class ExpressionParser:
 
     def dictionary_entry(self):
         key = self.expression()
+        if self.current.value == "for":
+            self.error("esperado ':' depois da chave; para um conjunto, use set([x for x in xs])")
         if self.current.value in (",", "}"):
             self.error("esperado ':' depois da chave; para um conjunto, use set([a, b])")
         self.expect(":")

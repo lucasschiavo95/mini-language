@@ -1,0 +1,5 @@
+let nomes = ["Ana", "Rui", "Bia"]
+print([$"{i}{n}" for i, n in nomes if n != "Rui"])
+print([(x, y) for x in range(3) for y in range(x)])
+fn inteiros(textos: list[string]) -> Result[list[int], string] { return Ok([parse_int(t)? for t in textos]) }
+print(inteiros(["1", "2"]))
