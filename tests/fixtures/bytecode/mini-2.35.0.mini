@@ -1,0 +1,10 @@
+for n in range(5) {
+    try {
+        if n == 1 { continue }
+        if n == 3 { break }
+        print(n)
+    } finally {
+        print($"fim {n}")
+    }
+}
+print(sort([(2, "b"), (1, "z"), (2, "a")]))

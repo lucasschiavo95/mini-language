@@ -1,4 +1,4 @@
-# Especificação do Mini 2.27
+# Especificação do Mini 2.28
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -122,7 +122,7 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   vazia, `any` é `false` e `all` é `true`.
 - `copy(valor)` cria uma lista, um dicionário, um conjunto ou uma estrutura com os mesmos elementos ou campos, que não são copiados.
   `copy(estrutura, campo: novo)` troca os campos indicados. O valor é avaliado primeiro, e os campos, na ordem escrita.
-- Um `while true` sem `break` próprio nunca termina, e a função não precisa de `return` depois dele.
+- Um `while true` sem um `break` que saia dele nunca termina, e a função não precisa de `return` depois dele.
 - `sum` soma da esquerda para a direita, a partir de zero ou do segundo argumento, com os erros de `+`.
 - `read_line` retorna uma linha da entrada padrão sem a quebra `\n` ou `\r\n`, ou `Nothing` no fim. Uma linha que
   não é UTF-8 gera erro, e a leitura pode continuar na seguinte.
@@ -176,11 +176,11 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
                  | "(" destino "," destino { "," destino } ")" "=" expressao
                  | destino atribuicao expressao | "print" "(" expressao ")"
                  | condicional | selecao
-                 | "while" ( expressao | teste ) bloco
-                 | "for" ( nome [ "," ( nome | nomes | campos ) ] | nomes | campos ) "in" expressao bloco
+                 | [ nome ":" ] "while" ( expressao | teste ) bloco
+                 | [ nome ":" ] "for" ( nome [ "," ( nome | nomes | campos ) ] | nomes | campos ) "in" expressao bloco
                  | "try" bloco ( "catch" nome bloco [ "finally" bloco ]
                               | "finally" bloco )
-                 | "break" | "continue" | "return" [ expressao ] | expressao ;
+                 | ( "break" | "continue" ) [ nome ] | "return" [ expressao ] | expressao ;
     nomes        = "[" nome { "," nome } "]" | "(" nome "," nome { "," nome } ")" ;
     campos       = nome [ "." nome ] "(" nome { "," nome } ")" ;
     atribuicao   = "=" | "+=" | "-=" | "*=" | "/=" | "//=" | "%=" ;
@@ -242,7 +242,10 @@ Esse valor segue as mesmas regras e não pode ter listas, dicionários, conjunto
 nome que também seja de um parâmetro da função. `and` e `or` usam curto-circuito.
 Laços percorrem uma cópia dos elementos de listas, conjuntos e strings ou das chaves
 de dicionários. Com dois nomes, o primeiro recebe a chave ou a posição, a partir
-de zero, e o segundo recebe o valor. `break` e `continue` afetam o laço mais próximo.
+de zero, e o segundo recebe o valor. `break` e `continue` afetam o laço mais próximo
+ou, com um nome, o laço em volta que tem esse nome, na mesma função. O nome de um laço não é uma variável, e um laço não pode
+ter o nome de outro em volta dele. Cada `finally` entre o comando e o laço executa, do mais interno para o mais externo, e uma
+saída dentro de `finally` substitui a que estava em andamento.
 Blocos criam escopos locais. `catch` recebe a mensagem do erro em uma
 variável local. `finally` executa ao sair do bloco.
 
@@ -257,7 +260,7 @@ das variáveis. Só há um teste quando um texto vem depois de `test`, que conti
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 18 e grava na versão 18.
+O runtime lê bytecode nas versões 1 a 19 e grava na versão 19.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

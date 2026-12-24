@@ -55,3 +55,6 @@ virou função da linguagem na versão seguinte do formato.
 
 `mini-2.34.0.mbc` foi gerado de `mini-2.34.0.mini` pelo comando `mini build`
 da versão 2.34.0 publicada. O formato gerado é a versão 17, com tuplas e `zip`.
+
+`mini-2.35.0.mbc` foi gerado de `mini-2.35.0.mini` pelo comando `mini build`
+da versão 2.35.0 publicada. O formato gerado é a versão 18, com `break` e `continue` dentro de `try`.

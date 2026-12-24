@@ -30,7 +30,8 @@ class CompatibilityTests(unittest.TestCase):
                  "mini-2.27.1": (14, ["Ok(16)", "false"]),
                  "mini-2.31.0": (15, ["Ana: 9", "Rui: 5", "16"]),
                  "mini-2.33.0": (16, ["{'Rui'}", "21"]),
-                 "mini-2.34.0": (17, ["(3, 2)", "0 Ana 7.5", "1 Rui 4.0", "x"])}
+                 "mini-2.34.0": (17, ["(3, 2)", "0 Ana 7.5", "1 Rui 4.0", "x"]),
+                 "mini-2.35.0": (18, ["0", "fim 0", "fim 1", "2", "fim 2", "fim 3", "[(1, 'z'), (2, 'a'), (2, 'b')]"])}
         for name, (version, expected) in cases.items():
             with self.subTest(name=name):
                 fixture = FIXTURES / f"{name}.mbc"

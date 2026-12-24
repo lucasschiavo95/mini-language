@@ -54,12 +54,13 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return Block(body, start, end)
 
     def statement(self):
+        name = self.loop_name()
         token = self.current
         if self.current.value in STATEMENTS and self.starts_statement():
             if self.depth and token.value in DECLARATIONS:
                 self.error(DECLARATIONS[token.value] + " no nível principal")
             self.advance()
-            node = STATEMENTS[token.value](self)
+            node = STATEMENTS[token.value](self, name) if name else STATEMENTS[token.value](self)
         elif self.current.value in ("let", "const") or (
             self.current.kind == "NAME" and self.tokens[self.index + 1].value == "="
         ):
@@ -67,6 +68,39 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         else:
             node = self.expression_statement()
         return self.mark(node, token)
+
+    def loop_name(self):
+        """Parse the name in name: for ... or name: while ..., if there is one."""
+        if (self.current.kind != "NAME" or self.current.value in KEYWORDS or self.tokens[self.index + 1].value != ":"
+                or self.tokens[self.index + 2].value not in ("for", "while")):
+            return None
+        name = self.identifier()
+        if any(outer and outer.value == name.value for outer in self.loops):
+            raise SourceError(f"o laço de fora já tem o nome {name.value}", name)
+        self.expect(":")
+        return name
+
+    def loop_body(self, label, parse):
+        self.loops.append(label)
+        body = parse()
+        self.loops.pop()
+        return body
+
+    def loop_exit(self, kind):
+        """Parse the name of the loop that break or continue affects, which is the nearest one without a name."""
+        word, token = self.previous.value, self.current
+        if token.kind == "NUMBER":
+            self.error(f"{word} usa o nome do laço, como em linhas: for linha in tabela {{ {word} linhas }}")
+        if token.kind != "NAME" or token.value in KEYWORDS:
+            return kind()
+        self.advance()
+        for levels, name in enumerate(reversed(self.loops)):
+            if name and name.value == token.value:
+                node = kind(levels)
+                node.name_token, node.loop_token = token, name
+                return node
+        raise SourceError(f"nenhum laço em volta deste {word}, na mesma função, tem o nome {token.value}; "
+                          f"dê o nome antes do laço, como em {token.value}: for ...", token)
 
     def optional_block(self, keyword):
         """Parse a block introduced by a keyword that may follow line breaks."""
@@ -409,7 +443,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         token = self.current
         return literal(self.factor(), token)
 
-    def for_statement(self):
+    def for_statement(self, label=None):
         names, start = [], self.current
         parts, structure = self.pattern()
         if not parts:
@@ -427,7 +461,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         self.expect("in")
         iterable = self.subject()
         self.separators()
-        body = self.block()
+        body = self.loop_body(label, self.block)
         variables = [name.value for name in names]
         if parts:
             # The body starts by taking apart the element, as let [a, b] does.
@@ -438,22 +472,22 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         node.name_tokens = names
         return node
 
-    def while_statement(self):
+    def while_statement(self, label=None):
         token = self.previous
         if self.accept("let"):
             # The loop leaves in the case that accepts the other values.
             leave = Block([self.mark(Break(), token)], token, token)
-            loop = self.matching_block(self.previous, lambda: leave)
+            loop = self.loop_body(label, lambda: self.matching_block(self.previous, lambda: leave))
             return While(self.mark(Literal(True), token), Block([loop], loop.cases[0].body.start, self.previous))
         condition = self.subject()
         self.separators()
-        return While(condition, self.block())
+        return While(condition, self.loop_body(label, self.block))
 
     def break_statement(self):
-        return Break()
+        return self.loop_exit(Break)
 
     def continue_statement(self):
-        return Continue()
+        return self.loop_exit(Continue)
 
     def print_statement(self):
         self.expect("(")

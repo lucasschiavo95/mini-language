@@ -22,6 +22,7 @@ class TokenCursor:
         self.joined = False  # Whether line breaks are ignored, as inside parentheses, lists and dictionaries.
         self.header = False  # Whether a block follows the expression, as in if and while.
         self.tuples = {}  # The first token that needs a tuple of each size.
+        self.loops = []  # The token with the name of each open loop of the function, or None.
         self.tests = set()  # The names of the test blocks.
 
     @property

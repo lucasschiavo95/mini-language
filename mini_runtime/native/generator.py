@@ -83,8 +83,8 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         self.counter = 0
         self.indent = 0
         self.cleanups = []
-        self.loop_depth = 0
-        self.loop_resources = []
+        self.loops = []  # Those around the statement in the source.
+        self.open_loops = []  # Those around it in the C code, which a finally copied to an exit may not see.
         self.text_temporaries = None
         self.printers = {}  # Functions that print each structure or enum.
         self.main_scope = None
@@ -177,18 +177,19 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         self.root_pointer(name, kind)
         return name
 
-    def finalizers(self, loop_exit=False):
-        saved = self.cleanups
+    def finalizers(self, target=None):
+        """Emit the finally blocks between the statement and the loop that it leaves, or all of them in a return."""
+        saved, loops = self.cleanups, self.loops
         try:
             for i in range(len(saved) - 1, -1, -1):
-                frame, final, scope, symbols, depth = saved[i]
-                if loop_exit and depth < self.loop_depth:
+                frame, final, scope, symbols, around = saved[i]
+                if target and target not in around:
                     break
-                self.cleanups = saved[:i]
+                self.cleanups, self.loops = saved[:i], around
                 self.line(f"mini_handler = {frame}.prev;")
                 self.statements(final, Scope(scope), symbols.copy())
         finally:
-            self.cleanups = saved
+            self.cleanups, self.loops = saved, loops
 
     @contextmanager
     def braces(self, opening=None, closing="}"):

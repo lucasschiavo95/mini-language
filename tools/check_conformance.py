@@ -225,6 +225,11 @@ CASES = {
     "variants": 'print(Some(1) == Some(1)); print(value_or(Nothing(), 7))',
     "finally": "fn f() -> int { try { return 2 } finally { print(1) } }; print(f())",
     "loops": "for i in range(5) { if i == 2 { continue }; if i == 4 { break }; print(i) }",
+    "loop_names": 'a: for i, x in ["p", "q", "r", "s"] { b: for k, v in {"m": 1, "n": 2} { for c in "xyz" { try { if c == "y" and v == 1 { continue b }; '
+                  'if i == 1 { continue a }; if i == 3 { break a }; if c == "z" { fail("e") }; print(x + k + c) } catch e { print(e); break b } '
+                  'finally { print(i * 10 + v) } } }; print(x) }; let n = 0; w: while true { while true { n += 1; if n > 5 { break w }; continue w } }; print(n); '
+                  'fn f() -> int { a: for i in range(3) { for x in ["a", "b"] { try { for y in [1, 2] { print(y); return i } } finally { if i < 2 { continue a }; print("f") } } }; '
+                  'return -1 }; print(f()); fn g() -> int { for i in range(3) { try { for j in "ab" { return 1 } } finally { print(i); break } }; return 9 }; print(g())',
     "numeric_limits": 'const n = 9223372036854775807; print(n); try { print(n + 1) } catch e { print("overflow") }',
 }
 

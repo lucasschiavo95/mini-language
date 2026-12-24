@@ -32,15 +32,15 @@ def mark_values(node):
     node.gives_value = True
 
 
-def refuse_exits(node, in_loop=False):
+def refuse_exits(node, loops=0):
     """Refuse what would leave the expression before it has a value."""
     if isinstance(node, (list, tuple)):
         for item in node:
-            refuse_exits(item, in_loop)
-    elif isinstance(node, Return) or isinstance(node, (Break, Continue)) and not in_loop:
+            refuse_exits(item, loops)
+    elif isinstance(node, Return) or isinstance(node, (Break, Continue)) and node.levels >= loops:
         word = "return" if isinstance(node, Return) else "break" if isinstance(node, Break) else "continue"
         raise SourceError(f"{word} não pode sair de um if ou match usado como valor", node.token)
     # Functions have exits of their own, and an inner value was already checked.
     elif is_dataclass(node) and not isinstance(node, (Function, Lambda)) and not getattr(node, "gives_value", False):
         for field in fields(node):
-            refuse_exits(getattr(node, field.name), in_loop or isinstance(node, (While, For)))
+            refuse_exits(getattr(node, field.name), loops + isinstance(node, (While, For)))

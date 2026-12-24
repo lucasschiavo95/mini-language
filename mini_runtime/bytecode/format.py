@@ -15,8 +15,8 @@ from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, gene
 # 10 adds function types, FUNCTION, LAMBDA, CALL_VARIABLE and CALL_VALUE;
 # 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD; 13 adds type parameters to STRUCT and ENUM;
 # 14 adds the name of a structure to UNPACK; 15 accepts Option in PROPAGATE; 16 adds the type set; 17 adds tuples;
-# 18 accepts tuples in LT, LE, GT and GE.
-VERSION = 18
+# 18 accepts tuples in LT, LE, GT and GE; 19 adds to ESCAPE how many loops it leaves before the one that it names.
+VERSION = 19
 # Older files may come from type checkers that accepted more, so the VM still checks the values of their programs.
 TRUSTED_VERSION = 15
 MAX_BYTES = 16_000_000
@@ -101,7 +101,7 @@ OPERANDS = {
     "UNPACK": ((count, text), "Separação inválida"),
     **dict.fromkeys(("JUMP", "JUMP_IF_FALSE", "ITER_NEXT"), ((count,), "Salto inválido")),
     "LOOP_DISPATCH": ((count, count, count), "Destino de laço inválido"),
-    "ESCAPE": ((lambda value: value in ("break", "continue"),), "Saída de laço inválida"),
+    "ESCAPE": ((lambda value: value in ("break", "continue"), count), "Saída de laço inválida"),
     **dict.fromkeys(("FIELD", "SET_FIELD", "METHOD"), ((text,), "Campo inválido")),
     "SET_INDEX": ((optional_text,), "Destino inválido"),
     "CALL": ((text, count), "Chamada inválida"),
@@ -120,7 +120,7 @@ OPERANDS = {
     "TRY": ((anything, optional_text, anything, anything), "Captura inválida"),
 }
 # These may leave out the last operand.
-OPTIONAL = ("STRUCT", "ENUM", "UNPACK")
+OPTIONAL = ("STRUCT", "ENUM", "UNPACK", "ESCAPE")
 
 
 def encode_function(function):

@@ -1,9 +1,19 @@
 """Statement emission for the C backend."""
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+
 from mini_runtime.frontend.ast_nodes import Break, Call, CallValue
 from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, branches, subject, update
 from mini_runtime.native.types import box, ctype, key_field, member_field, unbox
 from mini_runtime.semantics.checker import Scope
 from mini_runtime.semantics.typesystem import collection, split_type
+
+
+@dataclass(eq=False)
+class Loop:
+    copies: list  # The lists that whoever leaves the loop early has to discard.
+    labels: dict = field(default_factory=dict)  # Where a goto continues, for the exits that need one.
+
 
 PRINTERS = {
     "int": 'printf("%" PRId64 "\\n", {0});',
@@ -156,7 +166,7 @@ class NativeStatements:
             self.line(f"volatile int {phase} = 0; const char * volatile {error} = NULL, * volatile {place} = NULL;")
             with self.braces(f"if (setjmp({frame}.env) != 0) {{"):
                 self.line(f"if ({phase} == 0) {phase} = 1; else {phase} = 3;" if node.name else f"{phase} = 3;")
-            self.cleanups.append((frame, node.final, scope, symbols.copy(), self.loop_depth))
+            self.cleanups.append((frame, node.final, scope, symbols.copy(), self.loops))
             with self.braces(f"if ({phase} == 0) {{"):
                 self.nested(node.body, scope, symbols)
                 self.line(f"{phase} = 2;")
@@ -209,9 +219,9 @@ class NativeStatements:
         with self.braces(f"for (size_t {index} = 0; {index} < {items}->len; ++{index}) {{"):
             self.line("mini_collect();")
             names = {name: (kind, self.temp(kind, value)) for name, (kind, value) in names.items()}
-            self.loop_resources.extend(copies)
-            self.loop_body(node, scope, symbols, names)
-            del self.loop_resources[-len(copies):]
+            with self.loop(copies) as loop:
+                self.with_names(node.body, scope, symbols, names)
+        self.loop_end(loop)
         for copied in reversed(copies):
             self.line(f"list_discard({copied});")
 
@@ -223,34 +233,56 @@ class NativeStatements:
         name = self.unique("v")
         with self.braces(f"for (volatile int64_t {name} = {start}; {name} < {end}; {name} = add_i({name}, 1)) {{"):
             self.line("mini_collect();")
-            self.loop_body(node, scope, symbols, {node.name: ("int", name)})
+            with self.loop() as loop:
+                self.with_names(node.body, scope, symbols, {node.name: ("int", name)})
+        self.loop_end(loop)
 
-    def loop_body(self, node, scope, symbols, names):
-        self.loop_depth += 1
-        self.with_names(node.body, scope, symbols, names)
-        self.loop_depth -= 1
+    @contextmanager
+    def loop(self, copies=()):
+        """Emit the body of a loop, which ends where a continue from an inner loop goes."""
+        loops, loop = self.loops, Loop(copies)
+        self.loops = [*loops, loop]
+        self.open_loops.append(loop)
+        yield loop
+        self.open_loops.pop()
+        self.loops = loops
+        if "continue" in loop.labels:
+            self.line(f"{loop.labels['continue']}: ;")
+
+    def loop_end(self, loop):
+        if "break" in loop.labels:
+            self.line(f"{loop.labels['break']}: ;")
 
     def emit_While(self, node, scope, symbols):
         with self.braces("while (true) {"):
             self.line("mini_collect();")
             condition = self.expr(node.condition, scope, symbols)
             self.line(f"if (!{condition}) break;")
-            self.loop_depth += 1
-            self.nested(node.body, scope, symbols)
-            self.loop_depth -= 1
+            with self.loop() as loop:
+                self.nested(node.body, scope, symbols)
+        self.loop_end(loop)
 
     def emit_Break(self, node, scope, symbols):
-        self.finalizers(loop_exit=True)
-        self.line("break;" if isinstance(node, Break) else "continue;")
+        loop = self.loops[-1 - node.levels]
+        self.finalizers(loop)
+        word = "break" if isinstance(node, Break) else "continue"
+        if loop is self.open_loops[-1]:
+            self.line(f"{word};")
+            return
+        self.discard_copies(self.open_loops[self.open_loops.index(loop) + 1:])
+        self.line(f"goto {loop.labels.setdefault(word, self.unique(f'after_{word}'))};")
 
     emit_Continue = emit_Break
 
     def emit_Return(self, node, scope, symbols):
         self.leave_function("" if node.value is None else self.expr(node.value, scope, symbols))
 
+    def discard_copies(self, loops):
+        for copied in reversed([name for loop in loops for name in loop.copies]):
+            self.line(f"list_discard({copied});")
+
     def leave_function(self, value):
         self.finalizers()
-        for resource in reversed(self.loop_resources):
-            self.line(f"list_discard({resource});")
+        self.discard_copies(self.open_loops)
         self.line("mini_roots = root_frame.prev;")
         self.line(f"return {value};")
