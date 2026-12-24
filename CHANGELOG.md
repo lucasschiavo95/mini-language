@@ -1,5 +1,13 @@
 # Alterações do Mini
 
+## 2.35.0
+
+- `sort_by` aceita uma função que retorna uma tupla, para ordenar por mais de um critério: em
+  `sort_by(alunos, fn(a) => (a.turma, a.nome))`, o nome decide quando a turma empata.
+- `sort`, `min`, `max`, `unique`, `<`, `<=`, `>` e `>=` também aceitam tuplas de `int`, `float`, `string` e outras tuplas com
+  eles, como em `(2, 9, 1) < (2, 10, 0)`.
+- O formato do bytecode é a versão 18. As anteriores continuam sendo lidas.
+
 ## 2.34.0
 
 - Tuplas: `("Ana", 30)` leva juntos de 2 a 8 valores de tipos diferentes, com o tipo `(string, int)`. Uma função pode

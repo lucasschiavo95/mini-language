@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from mini_runtime.frontend.ast_nodes import CallValue, Variable
 from mini_runtime.frontend.lowering import at, method_call
-from mini_runtime.native.types import box, c_string, ctype, member_field, unbox
+from mini_runtime.native.types import box, c_string, ctype, member_field, order_text, unbox
 from mini_runtime.semantics.typesystem import list_type, split_type
 
 
@@ -119,7 +119,7 @@ class NativeFunctions:
             else:
                 self.line(f"{keys or result}->items[{index}].{member_field(produced)} = {value};")
         if keys:
-            self.line(f"list_arrange({result}, {items}, {keys}, '{member_field(produced)}');")
+            self.line(f"list_arrange({result}, {items}, {keys}, {order_text(produced)});")
         self.line(f"list_discard({items});")
         return result
 

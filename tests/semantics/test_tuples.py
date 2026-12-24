@@ -98,7 +98,11 @@ match geo.move((1, 2), d: (4, 5)) { ((x, _), geo.Caixa((_, y))) { print(x + y) }
             "let (a, b) = (1, 2, 3)": r"esperado uma tupla de 2 valores, recebido \(int, int, int\)",
             "let (a, b) = [1, 2]": r"para uma lista, use \[a, b\]", "let [a, b] = (1, 2)": r"para uma tupla, use \(a, b\)",
             "let (a, a) = (1, 2)": "já declarada: a", "let (a, b): int = (1, 2)": r"como \(int, string\)", "(a, 1) = (1, 2)": "atribuição exige",
-            "print((1, 2) < (3, 4))": "< não aceita", 'print((1, 2) == (1, "a"))': "não é possível comparar",
+            "print((1, true) < (3, true))": "só têm ordem as tuplas de", 'print((1, 2) < (1, "a"))': "< não aceita",
+            "print((1, 2) < (1, 2, 3))": "< não aceita", "sort([(1, true)])": "sort exige lista de", "sort([[(1, 2)]])": "sort exige lista de",
+            "sort_by([1], fn(x) => (x, [x]))": r"tupla com eles, recebido \(int, list\[int\]\)", "min([(1, 2)], [(1, 3)])": "min exige uma lista",
+            "fn f[T](a: T) -> list[(T, int)] { return sort([(a, 1)]) }": "sort exige lista de", "print((1, 2) + (3, 4))": r"\+ não aceita",
+            'print((1, 2) == (1, "a"))': "não é possível comparar",
             "for (a, b) in [1, 2] { }": "esperado uma tupla de 2 valores, recebido int", "for x in (1, 2) { }": "for exige lista",
             "print(len((1, 2)))": "len exige", "let d = {(1, 2): 3}": "chaves devem ser", "let d = set([(1, 2)])": "de um conjunto devem ser",
             "match (1, 2) { (1, _) { } }": "match incompleto", "match (1, true) { (_, true) { } }": r"falta \(_, false\)",
@@ -110,9 +114,21 @@ match geo.move((1, 2), d: (4, 5)) { ((x, _), geo.Caixa((_, y))) { print(x + y) }
             "type P = (int, int); P(1, 2)": r"outro nome para \(int, int\)",
         })
 
+    def test_order(self):
+        self.assert_output("""let p = [(2, "b"), (1, "z"), (2, "a"), (1, "é"), (1, "z")]; print(sort(p)); print(min(p)); print(max(p)); print(unique(p))
+print(min((1, 2), (1, 1))); print((1, 2) < (1, 3)); print((1, 2) <= (1, 2)); print((2, 0) > (1, 9)); print((1, 2) >= (1, 3))
+print(sort_by(["bb", "a", "aa", "c"], fn(s) => (-len(s), s))); print(sort_by(range(6), fn(i) => (i % 2, "x"))); print(p[0])
+print(sort([((1, "b"), 2.0), ((1, "a"), 9.5), ((0, "z"), -0.5)])); let v: list[(int, string)] = []; print(sort(v)); print(unique(v))""",
+                           ["[(1, 'z'), (1, 'z'), (1, 'é'), (2, 'a'), (2, 'b')]", "(1, 'z')", "(2, 'b')", "[(2, 'b'), (1, 'z'), (2, 'a'), (1, 'é')]",
+                            "(1, 1)", "true", "true", "true", "false", "['aa', 'bb', 'a', 'c']", "[0, 2, 4, 1, 3, 5]", "(2, 'b')",
+                            "[((0, 'z'), -0.5), ((1, 'a'), 9.5), ((1, 'b'), 2.0)]", "[]", "[]"])
+        self.assert_refused({"let v: list[(int, int)] = []; max(v)": "max exige uma lista com elementos"})
+
     def test_untyped_programs(self):
         self.assert_refused({
             "let i = 2; print((1, 2)[i])": "de 0 a 1, recebido 2", "print((1, 2)[-1])": "recebido -1", "let t = (1, 2); t[0] = 3": "exige lista",
+            "print((1, 2) < (1, true))": "Operação exige", 'sort([(1, 2), (1, "a")])': "sort exige lista", "sort([(1, 2), 3])": "sort exige lista",
+            "sort([(1, 2), (1, 2, 3)])": "sort exige lista", 'print((1, 2) < (1, "a"))': "Operação exige", "sort_by([1], fn(x) => (x, true))": "sort_by exige",
             "let (a, b) = [1, 2]": "esperado uma tupla de 2 valores", "zip(1, [2])": "zip exige duas listas",
             "let t: (int, string) = (1, 2)": r"exige \(int, string\), recebeu \(int, int\)",
             'fn f(p: (int, int)) -> int { return p[0] }; f((1, "a"))': r"exige \(int, int\)",

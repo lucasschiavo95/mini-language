@@ -6,7 +6,9 @@ from mini_runtime.frontend.defaults import missing_arguments
 from mini_runtime.frontend.methods import default_function
 from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import add, append, insert
+from mini_runtime.runtime.order import arranged, order_keys
 from mini_runtime.runtime.runtime_tasks import task_action
+from mini_runtime.runtime.stdlib.collections import SORTABLE
 from mini_runtime.runtime.environment import TypedEnvironment
 from mini_runtime.semantics.builtin_catalog import COMPARE, COPY, FORMAT, ZIP
 from mini_runtime.semantics.typesystem import (
@@ -15,7 +17,6 @@ from mini_runtime.semantics.typesystem import (
 )
 
 
-SORT_KEYS = (int, float, str)
 Method = namedtuple("Method", "name value")
 
 
@@ -212,14 +213,14 @@ class CallDispatcher:
         results = [self.call_value(function, [item], depth) for item in items]
         if name == "map":
             return results
-        kinds = set(map(type, results))
         if name in ("filter", "count"):
-            if not kinds <= {bool}:
+            if not set(map(type, results)) <= {bool}:
                 raise ValueError(f"{name} exige função que retorne bool")
             return sum(results) if name == "count" else [item for item, kept in zip(items, results) if kept]
-        if len(kinds) > 1 or not kinds.issubset(SORT_KEYS):
-            raise ValueError("sort_by exige função que retorne int, float ou string")
-        return [items[i] for i in sorted(range(len(items)), key=results.__getitem__)]
+        keys = order_keys(results)
+        if keys is None:
+            raise ValueError(f"sort_by exige função que retorne {SORTABLE}")
+        return arranged(items, keys)
 
     def search(self, name, items, function, depth):
         """Call the function until an element decides the result of any or all."""

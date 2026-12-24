@@ -1,0 +1,29 @@
+# Ordena por mais de um critério com uma tupla.
+struct Aluno { turma: string, nome: string, nota: float }
+
+let alunos = [
+    Aluno("B", "Rui", 7.5),
+    Aluno("A", "Bia", 9.0),
+    Aluno("B", "Ana", 7.5),
+    Aluno("A", "Leo", 4.0),
+]
+
+print("Por turma e, dentro dela, por nome:")
+for aluno in sort_by(alunos, fn(a) => (a.turma, a.nome)) {
+    print($"  {aluno.turma} {aluno.nome}")
+}
+
+print("Da maior nota para a menor e, no empate, por nome:")
+for aluno in sort_by(alunos, fn(a) => (-a.nota, a.nome)) {
+    print($"  {aluno.nota} {aluno.nome}")
+}
+
+# max também compara o primeiro valor e só depois o segundo.
+let (nota, nome) = max(map(alunos, fn(a) => (a.nota, a.nome)))
+print($"melhor nota: {nome}, com {nota}")
+
+let instalada = (2, 9, 1)
+let minima = (2, 10, 0)
+if instalada < minima {
+    print("atualize o programa")
+}

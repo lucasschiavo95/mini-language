@@ -7,11 +7,12 @@ from mini_runtime.frontend.lowering import ITEM
 from mini_runtime.runtime.conversions import format_problem
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, KEY_TYPES, PRIMITIVES, collection, compatible, generic, is_list, is_tuple, list_type, split_type, unwrapping,
+    BUILTINS, KEY_TYPES, PRIMITIVES, collection, compatible, generic, is_list, is_ordered, is_tuple, list_type, split_type, unwrapping,
     value_type,
 )
 
 NUMBERS = ("int", "float")
+ORDER = ("<", "<=", ">", ">=")
 
 
 class ExpressionChecks:
@@ -161,7 +162,7 @@ class ExpressionChecks:
             self.membership(node, left, right)
         elif node.op in ("==", "!="):
             self.equality(node, left, right)
-        elif node.op in ("<", "<=", ">", ">="):
+        elif node.op in ORDER:
             self.arithmetic(node, left, right)
         else:
             return self.arithmetic(node, left, right)
@@ -181,8 +182,8 @@ class ExpressionChecks:
 
     def arithmetic(self, node, left, right):
         """Check an operator of numbers, some of which also accept texts or lists, and return the type of the result."""
-        if left == right == "string" and node.op in ("+", "<", "<=", ">", ">="):
-            return "string"
+        if left == right == "string" and node.op in ("+", *ORDER) or left == right and node.op in ORDER and is_tuple(left) and is_ordered(left):
+            return left
         if node.op == "+" and is_list(left) and is_list(right):
             return self.common(node, (left, right), "+")
         if not self.numbers(node, left, right):
@@ -196,6 +197,8 @@ class ExpressionChecks:
             return '; use $"{valor}" para formar o texto'
         if op == "+" and is_list(left) and compatible(right, split_type(left)[1][0]):
             return "; use [valor] para juntar um elemento"
+        if op in ORDER and left == right and is_tuple(left):
+            return "; só têm ordem as tuplas de int, float, string e outras tuplas com eles"
         return unwrapping(left) or unwrapping(right)
 
     def membership(self, node, item, container):

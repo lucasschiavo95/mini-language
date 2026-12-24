@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.26 specification."""
+"""Executable examples for the Mini 2.27 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.26"
+SPEC_VERSION = "2.27"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -146,7 +146,14 @@ CASES = [
     ("let t = (1, 2); t[0] = 3", None, "uma tupla não muda"),
     ("let t = (1, 2); let i = 0; print(t[i])", None, "um número escrito no código"),
     ("let (a, b) = (1, 2, 3)", None, "esperado uma tupla de 2 valores"),
-    ("print((1, 2) < (2, 3))", None, "não aceita"),
+    ("print((1, \"b\") < (1, \"c\")); print((2, 0) <= (1, 9)); print((2, 9, 1) >= (2, 10, 0)); print((1, (2, 3)) > (1, (2, 1)))",
+     ["true", "false", "false", "true"], None),
+    ("let p = [(2, \"a\"), (1, \"b\"), (1, \"a\"), (1, \"b\")]; print(sort(p)); print(min(p)); print(max((1, 2), (1, 3))); print(unique(p))",
+     ["[(1, 'a'), (1, 'b'), (1, 'b'), (2, 'a')]", "(1, 'a')", "(1, 3)", "[(2, 'a'), (1, 'b'), (1, 'a')]"], None),
+    ("print(sort_by([\"bb\", \"a\", \"aa\", \"c\"], fn(s) => (-len(s), s)))", ["['aa', 'bb', 'a', 'c']"], None),
+    ("print((1, true) < (1, false))", None, "não aceita"),
+    ("print((1, 2) < (1, \"a\"))", None, "não aceita"),
+    ("print(sort([(1, [2])]))", None, "sort exige lista"),
     ("let d = {(1, 2): 3}", None, "chaves devem ser"),
 ]
 

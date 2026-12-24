@@ -5,7 +5,9 @@ from mini_runtime.runtime.numeric import arithmetic, check_number
 from mini_runtime.runtime.environment import boolean
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.keys import holds
+from mini_runtime.runtime.order import order_keys
 from mini_runtime.runtime.sets import Set
+from mini_runtime.semantics.type_algebra import Record
 
 BINARY = {
     "ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "DIV": operator.truediv, "MOD": operator.mod,
@@ -19,7 +21,8 @@ OPERATIONS = {
     "in": "IN",
 }
 ARITHMETIC = {"ADD", "SUB", "MUL", "DIV", "MOD", "IDIV"}
-TEXT = {"ADD", "LT", "LE", "GT", "GE"}
+ORDER = {"LT", "LE", "GT", "GE"}
+TEXT = {"ADD", *ORDER}
 NUMERIC = (int, float)
 DIRECT = {"ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "MOD": operator.mod}
 COMPARISONS = {op: BINARY[op] for op in ("EQ", "NE", "LT", "LE", "GT", "GE")}
@@ -80,8 +83,10 @@ def execute_binary(op, left, right):
     elif op in ("EQ", "NE"):
         if not same:
             raise ValueError("Tipos incompatíveis na comparação")
+    elif op in ORDER and same and kind is Record and (keys := order_keys([left, right])):
+        left, right = keys
     elif not same or not (kind is str and op in TEXT or kind is list and op == "ADD"):
-        raise ValueError("Operação exige números, duas strings para somar e comparar ou duas listas para juntar")
+        raise ValueError("Operação exige números, duas strings para somar e comparar, duas listas para juntar ou duas tuplas para comparar")
     return BINARY[op](left, right)
 
 

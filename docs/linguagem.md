@@ -483,7 +483,7 @@ original.
 | --- | --- |
 | `map(lista, funcao)` | Lista com o resultado da função para cada elemento |
 | `filter(lista, funcao)` | Lista com os elementos para os quais a função retorna `true` |
-| `sort_by(lista, funcao)` | Lista na ordem do `int`, `float` ou `string` que a função retorna; empates mantêm a ordem |
+| `sort_by(lista, funcao)` | Lista na ordem do `int`, `float`, `string` ou [tupla](#ordem-das-tuplas) que a função retorna; empates mantêm a ordem |
 | `any(lista, funcao)` | `true` se a função retorna `true` para algum elemento |
 | `all(lista, funcao)` | `true` se a função retorna `true` para todos os elementos |
 | `reduce(lista, inicio, funcao)` | Um valor: a função recebe o resultado até ali e o próximo elemento |
@@ -645,12 +645,12 @@ for comodo, [largura, altura] in medidas {
 
 | Função | Resultado |
 | --- | --- |
-| `sort(lista)` | Nova lista em ordem crescente, para `int`, `float` e `string` |
+| `sort(lista)` | Nova lista em ordem crescente, para `int`, `float`, `string` e [tuplas](#ordem-das-tuplas) |
 | `slice(valor, inicio, fim)` | O mesmo que `valor[inicio:fim]`; o fim é opcional |
 | `insert(lista, posicao, elemento)` | Coloca o elemento antes da posição; `len(lista)` coloca no final |
 | `sum(lista)` | Soma dos números; `sum(lista, inicio)` começa de outro valor |
-| `min(lista)` e `max(lista)` | Menor e maior elemento, para `int`, `float` e `string`; uma lista vazia gera erro |
-| `unique(lista)` | Nova lista sem os repetidos, na ordem em que aparecem, para `int`, `float` e `string` |
+| `min(lista)` e `max(lista)` | Menor e maior elemento, para os mesmos tipos de `sort`; uma lista vazia gera erro |
+| `unique(lista)` | Nova lista sem os repetidos, na ordem em que aparecem, para os mesmos tipos de `sort` |
 | `repeat(valor, vezes)` | Nova lista ou string com o valor repetido; zero ou menos dá uma vazia |
 | `reverse(valor)` | Nova lista ou string na ordem inversa |
 | `find(lista, elemento)` ou `find(texto, trecho)` | `Option[int]` com a primeira posição |
@@ -786,8 +786,29 @@ print(entrada(30, true))
 ```
 
 Duas tuplas do mesmo tipo são iguais se todos os valores são iguais. Uma tupla não serve de chave de dicionário nem de valor
-de conjunto, não tem ordem para `<` e `sort`, não vira JSON e não é percorrida por `for`. Se os valores precisam de nomes, prefira uma
+de conjunto, não vira JSON e não é percorrida por `for`. Se os valores precisam de nomes, prefira uma
 estrutura. Veja `examples/linguagem/tuplas.mini`.
+
+### Ordem das tuplas
+
+Para ordenar por mais de um critério, a função de `sort_by` retorna uma tupla. O primeiro valor decide, e o seguinte só conta
+quando há empate. Um sinal de menos em um número inverte a ordem dele.
+
+```mini
+struct Aluno { turma: string, nome: string, nota: float }
+let alunos = [Aluno("B", "Rui", 7.5), Aluno("A", "Bia", 9.0), Aluno("B", "Ana", 7.5)]
+
+for aluno in sort_by(alunos, fn(a) => (a.turma, a.nome)) {
+    print($"{aluno.turma} {aluno.nome}")
+}
+for aluno in sort_by(alunos, fn(a) => (-a.nota, a.nome)) {
+    print($"{aluno.nota} {aluno.nome}")
+}
+```
+
+`sort`, `min`, `max`, `unique` e os operadores `<`, `<=`, `>` e `>=` seguem a mesma ordem, como em
+`(2, 9, 1) < (2, 10, 0)`. Os valores da tupla devem ser `int`, `float`, `string` ou outra tupla com eles. Veja
+`examples/linguagem/ordem.mini`.
 
 ## Conversões e biblioteca
 

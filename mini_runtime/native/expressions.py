@@ -6,7 +6,7 @@ from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
-from mini_runtime.native.types import box, c_name, c_string, ctype, key_field, member_field, unbox
+from mini_runtime.native.types import box, c_name, c_string, ctype, key_field, member_field, order_text, unbox
 from mini_runtime.runtime.errors import hide_module_prefix
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.builtin_catalog import COPY, ZIP
@@ -285,6 +285,8 @@ class NativeExpressions:
                 return equal if op == "==" else f"(!{equal})"
         if operands[0] == "string":
             return f"text_add({left}, {right})" if op == "+" else f"(strcmp({left}, {right}) {op} 0)"
+        if is_tuple(operands[0]):
+            return f"(tuple_order({order_text(operands[0])}, {left}, {right}) {op} 0)"
         if op == "/":
             return f"divide({left}, {right})"
         if kind == "int":
