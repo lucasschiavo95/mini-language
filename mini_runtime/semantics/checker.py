@@ -2,7 +2,7 @@
 import re
 
 from mini_runtime.frontend.ast_nodes import (
-    Binary, Call, CallValue, DictLiteral, FunctionName, If, Lambda, ListLiteral, Match, Member, NodeVisitor,
+    Binary, Call, CallValue, DictLiteral, FunctionName, If, Lambda, ListLiteral, ListLoop, Match, Member, NodeVisitor,
 )
 from mini_runtime.frontend.diagnostics import SourceError, suggestion
 from mini_runtime.frontend.hints import TYPES, advice
@@ -29,6 +29,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         self.defaults = {}  # Parameters and fields of each function and structure that calls may leave out.
         self.global_scope = Scope()
         self.branches = None  # What the blocks of the if or match used as a value have in common.
+        self.collected = None  # The type of the values of the list that a for inside brackets builds, or what is expected.
         self.modules = {}  # What comes before the names of each module, by its file.
         self.type_vars = set()
         self.loop_depth = 0
@@ -120,6 +121,8 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
             for item in node.items:
                 self.require(item, self.contextual(item, scope, args[0]), args[0])
             return self.completed(node, expected, expected)
+        if isinstance(node, ListLoop) and base == "list":
+            return self.completed(node, self.type_of_ListLoop(node, scope, args[0]), expected)
         if isinstance(node, Binary) and node.op == "+" and base == "list":
             left, right = (self.contextual(side, scope, expected) for side in (node.left, node.right))
             return expected if compatible(left, expected) and compatible(right, expected) else self.expression(node, scope)
@@ -137,7 +140,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         merged = merge_types(actual, expected) if expected and "?" not in expected else None
         if merged is None:
             return actual
-        if isinstance(node, (Call, CallValue, Member, ListLiteral, DictLiteral)):
+        if isinstance(node, (Call, CallValue, Member, ListLiteral, ListLoop, DictLiteral)):
             node.full_type = merged
         return merged
 

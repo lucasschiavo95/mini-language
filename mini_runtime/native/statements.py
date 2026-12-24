@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from mini_runtime.frontend.ast_nodes import Break, Call, CallValue
-from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, branches, subject, update
+from mini_runtime.frontend.lowering import BLOCK_VALUE, COLLECTED, ITEM, branches, subject, update
 from mini_runtime.native.types import box, ctype, key_field, member_field, unbox
 from mini_runtime.semantics.checker import Scope
 from mini_runtime.semantics.typesystem import collection, split_type
@@ -138,6 +138,10 @@ class NativeStatements:
             self.emit_ExpressionStatement(node, scope, symbols)
             return
         self.line(f"{symbols[BLOCK_VALUE]} = {self.expr(node.value, scope, symbols)};")
+
+    def emit_Collect(self, node, scope, symbols):
+        result, kind = symbols[COLLECTED]
+        self.line(f"list_append({result}, {box(kind, self.expr(node.value, scope, symbols))});")
 
     def emit_Match(self, node, scope, symbols):
         inner, symbols = Scope(scope), symbols.copy()

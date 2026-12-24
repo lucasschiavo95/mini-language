@@ -81,6 +81,12 @@ class ListLiteral:
 
 
 @dataclass
+class ListLoop:
+    """A list like [x * 2 for x in xs if x > 0]. The innermost statement of the loop is a Collect."""
+    loop: object
+
+
+@dataclass
 class DictLiteral:
     items: list
 
@@ -177,6 +183,12 @@ class Print:
 @dataclass
 class BlockValue:
     """The value at the end of each block of an if or match used as an expression."""
+    value: object
+
+
+@dataclass
+class Collect:
+    """Add a value to the list that the loops around it build."""
     value: object
 
 

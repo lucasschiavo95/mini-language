@@ -1,6 +1,6 @@
 """Expression grammar for the Mini parser."""
 from mini_runtime.frontend.ast_nodes import (
-    Binary, Block, Call, CallValue, DictLiteral, Formatted, Index, Interpolation, Lambda, ListLiteral, Literal, Member, Return,
+    Binary, Block, Call, CallValue, DictLiteral, Formatted, Index, Interpolation, Lambda, ListLiteral, ListLoop, Literal, Member, Return,
     Slice, Unary, Variable,
 )
 from mini_runtime.frontend.block_values import give_value
@@ -152,7 +152,7 @@ class ExpressionParser:
         if self.accept("{"):
             return self.mark(DictLiteral(self.items("}", self.dictionary_entry)), token)
         if self.accept("["):
-            return self.mark(ListLiteral(self.items("]", self.expression)), token)
+            return self.mark(self.list_value(token), token)
         if token.value == "fn":
             return self.mark(self.anonymous_function(), token)
         if token.value == "if" or token.value == "match" and self.starts_match_value():
@@ -162,6 +162,15 @@ class ExpressionParser:
         if token.kind == "NAME":
             return self.name_or_call(token)
         self.expected("valor, variável, lista ou '('")
+
+    def list_value(self, start):
+        outer = self.open()
+        items = [] if self.current.value == "]" else [self.expression()]
+        if not items or self.current.value != "for":
+            return ListLiteral(self.other_items(items, "]", self.expression, outer))
+        node = ListLoop(self.list_clause(items[0], start))
+        self.close("]", outer)
+        return node
 
     def tuple_value(self, items, token):
         node = self.mark(Call(self.tuple_of(len(items), token), items), token)

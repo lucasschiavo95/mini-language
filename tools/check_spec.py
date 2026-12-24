@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.28 specification."""
+"""Executable examples for the Mini 2.29 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.28"
+SPEC_VERSION = "2.29"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -164,6 +164,14 @@ CASES = [
     ("a: for i in [1] { let f = fn() { break a } }", None, "nenhum laço em volta"),
     ("a: for i in [1] { a: for j in [1] { } }", None, "o laço de fora já tem o nome a"),
     ("fn f() -> int { a: while true { for i in [1] { break a } } }", None, "retorn"),
+    ("print([(x, y) for x in range(4) if x != 2 for y in range(x) if y != 1])", ["[(1, 0), (3, 0), (3, 2)]"], None),
+    ("let x = 2; print([x + i for i, x in [x, x * 2]]); print(x)", ["[2, 5]", "2"], None),
+    ("fn f(xs: list[int]) -> Option[list[int]] { return Some([if x > 0 { Some(x) } else { Nothing() }? for x in xs]) }; "
+     "print(f([1, 2])); print(f([1, 0]))", ["Some([1, 2])", "Nothing"], None),
+    ("let xs: list[Option[int]] = [Nothing() for _ in \"ab\"]; print(xs)", ["[Nothing, Nothing]"], None),
+    ("let xs = [[] for x in [1]]", None, "declare o tipo"),
+    ("print([x for x in [1] if x])", None, "esperado bool"),
+    ("let xs = [x for x in [1]]; print(x)", None, "não declarada"),
 ]
 
 

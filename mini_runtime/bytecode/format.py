@@ -15,8 +15,9 @@ from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, gene
 # 10 adds function types, FUNCTION, LAMBDA, CALL_VARIABLE and CALL_VALUE;
 # 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD; 13 adds type parameters to STRUCT and ENUM;
 # 14 adds the name of a structure to UNPACK; 15 accepts Option in PROPAGATE; 16 adds the type set; 17 adds tuples;
-# 18 accepts tuples in LT, LE, GT and GE; 19 adds to ESCAPE how many loops it leaves before the one that it names.
-VERSION = 19
+# 18 accepts tuples in LT, LE, GT and GE; 19 adds to ESCAPE how many loops it leaves before the one that it names;
+# 20 adds APPEND.
+VERSION = 20
 # Older files may come from type checkers that accepted more, so the VM still checks the values of their programs.
 TRUSTED_VERSION = 15
 MAX_BYTES = 16_000_000
@@ -93,7 +94,7 @@ OPERANDS = {
     **dict.fromkeys((
         "PROPAGATE", "ENTER", "LEAVE", "INDEX", "SLICE", "RETURN", "RETURN_NOTHING", "NEG", "NOT", "CHECK_BOOL", "ADD", "SUB",
         "MUL", "DIV", "IDIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "PRINT", "POP", "ITER_INIT", "ITER_END",
-        "ITER_PAIRS", "ITER_VALUE"), ((), "")),
+        "ITER_PAIRS", "ITER_VALUE", "APPEND"), ((), "")),
     "PUSH": ((constant,), "Constante inválida"),
     "LOAD": ((text,), "Variável inválida"),
     **dict.fromkeys(("DECLARE", "CONST", "STORE"), ((text, valid_type), "Variável inválida")),

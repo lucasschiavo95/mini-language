@@ -388,6 +388,14 @@ print(m.Outra(1).ver())
         self.assertEqual(len(self.rename(path, source, 3, 6)[path]), 3)
         self.assertEqual([symbol.name for symbol in Symbols(source).all if symbol.name.startswith("(")], [])
 
+    def test_list_loops(self):
+        source = "struct P { x: int }\nlet x = [P(1)]\nlet ys = [x.x + 1 for x in x if x.x > 0]\nlet ps = [p for p in x]\nprint(ps[0].x)\n"
+        path = Path(tempfile.gettempdir()).resolve() / "vazio-mini" / "main.mini"
+        for column, places in ((10, [(2, 10), (2, 22), (2, 32)]), (27, [(1, 4), (2, 27), (3, 21)]),
+                               (12, [(0, 11), (2, 12), (2, 34), (4, 12)])):
+            edits = self.rename(path, source, 3, column + 1)[path]
+            self.assertEqual(sorted((e["range"]["start"]["line"], e["range"]["start"]["character"]) for e in edits), places)
+
     def test_rename_loop(self):
         source = "let a = 1\na: for x in [a] {\n    while true { if x == a { break a }; continue a }\n}\n"
         path = Path(tempfile.gettempdir()).resolve() / "vazio-mini" / "main.mini"

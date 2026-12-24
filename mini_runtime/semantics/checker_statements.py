@@ -171,6 +171,13 @@ class StatementChecks:
                              + (unwrapping(kind) or unwrapping(branches.type_name)))
         branches.type_name = merged
 
+    def check_Collect(self, node, scope, result_type):
+        expected = self.collected
+        kind = self.contextual(node.value, scope, expected)
+        if expected:
+            self.require(node.value, kind, expected)
+        self.collected = kind
+
     def check_Print(self, node, scope, result_type):
         self.expression(node.value, scope)
 

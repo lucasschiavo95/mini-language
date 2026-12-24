@@ -1,0 +1,11 @@
+linhas: for i in range(3) {
+    for x in ["a", "b"] {
+        try {
+            if i == 1 { continue linhas }
+            if i == 2 { break linhas }
+            print(x)
+        } finally {
+            print($"fim {i}")
+        }
+    }
+}

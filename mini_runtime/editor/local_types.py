@@ -40,6 +40,10 @@ class LocalTypes:
         kind = self.type_of(node.items[0], scope) if node.items else None
         return kind and list_type(kind)
 
+    def type_of_ListLoop(self, node, scope):
+        kind = getattr(node, "element_type", None)
+        return kind and list_type(kind)
+
     def type_of_Index(self, node, scope):
         kind = self.type_of(node.value, scope) or ""
         base, args = collection(kind)

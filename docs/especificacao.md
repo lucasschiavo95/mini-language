@@ -1,4 +1,4 @@
-# Especificação do Mini 2.28
+# Especificação do Mini 2.29
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -93,6 +93,9 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   comparadas pelo primeiro valor em que diferem. `<`, `<=`, `>`, `>=`, `sort`, `sort_by`, `min`, `max` e `unique` seguem essa ordem.
 - `let (a, b) = tupla`, `(a, b) = tupla` e `for (a, b) in lista` separam os valores como as formas entre colchetes fazem com
   uma lista, com o número de nomes conferido antes da execução. Um caso `(p, q)` do `match` tem outro caso em cada posição.
+- `[valor for nome in colecao if condicao]` cria uma lista e a preenche como fariam os comandos `for` e `if` aninhados na ordem
+  escrita, com `append(lista, valor)` no mais interno. Cada `for` declara nomes novos, que valem no que vem depois dele e no
+  valor. A coleção de cada `for` é avaliada a cada volta dos anteriores. Um erro ou um `?` abandona a lista.
 - `zip(a, b)` cria uma lista de tuplas com os elementos que estão na mesma posição de duas listas, até o fim da menor.
 - Strings são ordenadas pelos pontos de código Unicode.
 - Em `$"..."`, cada expressão deve ter tipo primitivo e vira texto como em `to_string`.
@@ -204,6 +207,8 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
                    | "match" expressao "{" caso_com_valor { caso_com_valor } "}" ;
     caso_com_valor = padrao [ "if" expressao ] bloco_com_valor ;
     bloco_com_valor = "{" { separador | comando } ( expressao | valor_de_bloco ) { separador } "}" ;
+    lista_com_for = "[" expressao de { de | "if" expressao } "]" ;
+    de           = "for" ( nome [ "," ( nome | nomes | campos ) ] | nomes | campos ) "in" expressao ;
     anonima      = "fn" "(" [ nome [ ":" tipo ] { "," nome [ ":" tipo ] } ] ")" [ "->" tipo ]
                    ( bloco | "=>" ( expressao | "print" "(" expressao ")" ) ) ;
     tupla        = "(" expressao "," expressao { "," expressao } ")" ;
@@ -219,7 +224,7 @@ Toda sequência separada por vírgulas entre parênteses, colchetes ou chaves ac
 último item, assim como `print`. Ela não é aceita em uma sequência vazia, em uma expressão sozinha entre parênteses
 nem em um índice.
 
-Expressões incluem literais, nomes, chamadas, funções anônimas, `if` e `match` como valores, listas, dicionários, tuplas, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
+Expressões incluem literais, nomes, chamadas, funções anônimas, `if` e `match` como valores, listas, listas com `for`, dicionários, tuplas, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
 
 O operador postfixo `?` tem a mesma precedência de acesso por índice e
 campo. Ele extrai um `Ok` ou `Some`, ou retorna um `Err` ou `Nothing` da função atual.
@@ -260,7 +265,7 @@ das variáveis. Só há um teste quando um texto vem depois de `test`, que conti
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 19 e grava na versão 19.
+O runtime lê bytecode nas versões 1 a 20 e grava na versão 20.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.
