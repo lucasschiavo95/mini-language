@@ -3,7 +3,7 @@ from dataclasses import dataclass, fields, is_dataclass
 
 from mini_runtime.editor.local_types import LocalTypes
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Constant, Enum, Extern, Function, Import, Literal, Member, Struct, TypeAlias, Variable,
+    Assign, Constant, Enum, Extern, Function, Import, Literal, Member, Struct, TypeAlias, Variable, is_test,
 )
 from mini_runtime.frontend.closures import member_call
 from mini_runtime.frontend.compiler import parse_source
@@ -109,7 +109,7 @@ class Symbols(LocalTypes):
             elif isinstance(node, Enum):
                 symbol = self.define(node.name_token, "enum", self.root)
                 symbol.type_name, self.type_params[symbol] = node.name, node.type_params
-            elif isinstance(node, Extern) or isinstance(node, Function) and not node.method:
+            elif isinstance(node, Extern) or isinstance(node, Function) and not (node.method or is_test(node)):
                 symbol = self.define(node.name_token, "function", self.root)
                 symbol.type_name = node.result_type
                 symbol.dynamic = symbol.dynamic or isinstance(node, Extern)

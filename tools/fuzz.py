@@ -21,7 +21,7 @@ STATEMENTS = ("import m", "return 1", "break", "continue", "struct Q { a: list }
               "match 1 { 1, 2 { } else { } }", "match Some(1) { Some(v) { print(v) } Nothing { } }",
               "match q { Ok(v) { return v } Err(e) { } }", "if true { } else if false { }",
               "if let Some(v) = q { print(v) }", "while let Ok(v), Err(v) = q { break }", "let w = if let 1..3 = n { 1 } else { 2 }",
-              "type A = list[int]", "type B = A", "let q: A = xs", "print(unique(xs))", "print(repeat(xs, 2))", "print(count(xs, fn(x) => x > 1))", "print(max(xs))", "let q = set(xs)", "add(q, 1)", "print(union(q, set([1])))", "let q: set[int] = set()", "print(remove(q, 1))",
+              "type A = list[int]", "type B = A", "let q: A = xs", "print(unique(xs))", "print(repeat(xs, 2))", "print(count(xs, fn(x) => x > 1))", "print(max(xs))", "let q = set(xs)", "add(q, 1)", 'test "a" { assert(n == 1) }', "print(union(q, set([1])))", "let q: set[int] = set()", "print(remove(q, 1))",
               "enum E { A(n: int); B }", "match e { A(n) { print(n) } B { } }", "print(E.A(1))", "let e = E.B",
               "fn g(a: int = 1, b: list[int] = [2]) -> int { return a }", "g()", "print(g(b: [1]))",
               "struct S { a: int = 1; b: list[int] = [] }", "print(S())", "let s = S(b: [1])",
@@ -53,7 +53,7 @@ def changed_program(rng, programs, words):
 def accepts(source):
     """Take a source through every stage before execution and tell whether it is a typed program."""
     try:
-        nodes = link(parse_source(source), EXAMPLES)
+        nodes = link(parse_source(source), EXAMPLES, tests=True)
     except ValueError:
         return False
     diagnose(nodes)

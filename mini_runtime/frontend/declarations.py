@@ -115,6 +115,20 @@ class DeclarationParser:
         node.name_token, node.param_tokens = name, tokens
         return node
 
+    def test_statement(self):
+        """Parse a test block as a function without parameters, whose name no other can have."""
+        token = self.current
+        title = self.string_value() if token.kind == "STRING" else ""
+        if not title.strip() or not title.isprintable():
+            raise SourceError('dê ao teste um nome simples entre aspas, como em test "soma" { ... }', token)
+        if title in self.tests:
+            raise SourceError(f"já existe um teste com o nome {title}", token)
+        self.tests.add(title)
+        self.separators()
+        node = Function(f'teste "{title}"', [], None, self.block(), test=title)
+        node.name_token, node.param_tokens = token, []
+        return node
+
     def extern_statement(self):
         self.expect("fn")
         name = self.identifier()

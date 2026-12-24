@@ -117,7 +117,7 @@ terceiros, leia [segurança](docs/seguranca.md).
 | `mini run arquivo.mini` | Verifica os tipos e executa |
 | `mini check arquivo.mini` | Verifica os tipos sem executar |
 | `mini fmt arquivo.mini` | Formata o código |
-| `mini test` | Executa os arquivos `test_*.mini` |
+| `mini test` | Executa os blocos `test` e os arquivos `test_*.mini` |
 | `mini repl` | Abre o modo interativo |
 | `mini debug arquivo.mini` | Abre o depurador no terminal |
 | `mini build arquivo.mini -o programa.mbc` | Gera bytecode |

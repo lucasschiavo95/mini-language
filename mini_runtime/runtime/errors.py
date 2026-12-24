@@ -2,6 +2,7 @@
 import re
 
 FIRST_FRAMES, LAST_FRAMES = 10, 5
+MAX_VALUE = 200
 # The functions of modules had this prefix in the bytecode of versions before 2.18.
 OLD_MODULE_PREFIX = re.compile(r"__m[0-9a-f]{16}\.")
 
@@ -14,11 +15,26 @@ class ProgramFailure(ValueError):
     """An error raised by the program itself with fail."""
 
 
+class FailedComparison(ValueError):
+    """An assert that failed while comparing two values."""
+
+    def __init__(self, details):
+        super().__init__("Falha de assert")
+        self.details = details
+
+
+def brief(value):
+    """Return a value as part of a message, without the middle of a very long text."""
+    text = str(value).lower() if type(value) is bool else repr(value)
+    return text if len(text) <= MAX_VALUE else f"{text[:MAX_VALUE // 2]} … {text[-MAX_VALUE // 2:]}"
+
+
 class MiniRuntimeError(ValueError):
     def __init__(self, message):
         super().__init__(message)
         # The text given to fail, which catch receives without a position.
         self.reported = None
+        self.details = None  # The values that an assert compared.
         self.frames = []
 
     def add_frame(self, name, token):
@@ -45,7 +61,7 @@ def located(error, token):
     if token and token.source:
         location = f"{token.source}: " + location
     failure = MiniRuntimeError(location + hide_module_prefix(message))
-    failure.token = token
+    failure.token, failure.details = token, getattr(error, "details", None)
     if isinstance(error, ProgramFailure):
         failure.reported = str(error)
     return failure

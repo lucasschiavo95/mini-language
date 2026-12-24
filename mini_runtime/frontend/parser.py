@@ -15,6 +15,7 @@ from mini_runtime.semantics.type_algebra import collection
 DECLARATIONS = {
     "import": "importações só podem aparecer",
     **dict.fromkeys(("fn", "extern", "struct", "enum", "type"), "funções, estruturas, enums e tipos devem ser declarados"),
+    "test": "os blocos de teste devem ficar",
 }
 
 
@@ -223,12 +224,14 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return Block([self.statement()], start, self.previous)
 
     def starts_statement(self):
-        """Tell the statement from an anonymous function and from a variable or function with the name match, enum or type."""
+        """Tell the statement from an anonymous function and from a variable or function with the name match, enum, type or test."""
         following = self.tokens[self.index + 1]
         if self.current.value == "fn":
             return following.value != "(" or not self.depth
         if self.current.value in ("enum", "type"):
             return following.kind == "NAME" and following.value not in KEYWORDS
+        if self.current.value == "test":
+            return following.kind in ("STRING", "OPEN")
         return self.current.value != "match" or self.starts_match(following)
 
     def starts_match(self, following):
@@ -434,6 +437,7 @@ STATEMENTS = {
     "enum": Parser.enum_statement,
     "type": Parser.type_statement,
     "fn": Parser.function_statement,
+    "test": Parser.test_statement,
     "try": Parser.try_statement,
     "return": Parser.return_statement,
     "if": Parser.if_statement,

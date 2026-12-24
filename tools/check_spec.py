@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.24 specification."""
+"""Executable examples for the Mini 2.25 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.24"
+SPEC_VERSION = "2.25"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -131,6 +131,9 @@ CASES = [
     ("fn f(s: set[string] = set()) -> set[string] { add(s, \"a\"); return s }; print(f()); print(f()); let v: set[int] = set(); print(v); for x in f() { print(x) }",
      ["{'a'}", "{'a'}", "set()", "a"], None),
     ("fn add(a: int, b: int) -> int { return a + b }; print(add(1, 2))", ["3"], None),
+    ('test "a" { fail("x") }; test "b" { let n: int = "a" }; let test = 1; print(test)', ["1"], None),
+    ('fn f() { test "a" { } }', None, "nível principal"),
+    ('test "a" { }; test "a" { }', None, "já existe um teste"),
     ("let s = set([1.5])", None, "devem ser string, int ou bool"),
     ("let s = set()", None, "declare o tipo da coleção"),
     ("let s = set([1]); print(s[0])", None, "índice exige"),

@@ -1,5 +1,14 @@
 # Alterações do Mini
 
+## 2.33.0
+
+- Blocos de teste: `test "soma" { assert(soma(2, 2) == 4) }` fica no mesmo arquivo da função, em um programa ou módulo.
+  `mini test` executa cada bloco com sua própria cópia das variáveis. `mini run`, `mini build` e o backend C os ignoram.
+- `mini test` aceita uma pasta ou um arquivo. Quando `assert(a == b)` falha, o relatório mostra o trecho e os dois valores.
+- O relatório de `mini test` conta testes em vez de arquivos: `3/3 testes passaram`. Os arquivos `test_*.mini` continuam
+  valendo.
+- `test` continua disponível como nome de variáveis, funções e tipos.
+
 ## 2.32.0
 
 - Conjuntos: `let vistos = set([3, 1, 3])` guarda valores `int`, `bool` ou `string` sem repetição, com o tipo `set[int]`.

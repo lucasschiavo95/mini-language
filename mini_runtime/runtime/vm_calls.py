@@ -8,7 +8,7 @@ from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import add, append, insert
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.environment import TypedEnvironment
-from mini_runtime.semantics.builtin_catalog import COPY, FORMAT
+from mini_runtime.semantics.builtin_catalog import COMPARE, COPY, FORMAT
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, Set, bind_type, complete_bindings, generic, substitute, value_type,
 )
@@ -67,7 +67,7 @@ class CallDispatcher:
             return self.create_record(name, values)
         if name in self.actions:
             return self.actions[name](name, values, depth, token)
-        if name in BUILTINS or name == FORMAT:
+        if name in BUILTINS or name in (FORMAT, COMPARE):
             result = builtin_call(name, values, self.context)
             self.budget.check_value(result)
             return result

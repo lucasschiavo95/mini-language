@@ -37,7 +37,7 @@ def path_for(uri):
 def diagnostics(uri, source, overlays=None):
     path = path_for(uri)
     try:
-        errors = diagnose(link(parse_source(source), path.parent, overlays))
+        errors = diagnose(link(parse_source(source), path.parent, overlays, tests=True))
     except (ValueError, OSError, ArithmeticError) as error:
         errors = [error]
     return [{"severity": 1, "source": "Mini", "message": str(error), **place(path, source, error)} for error in errors]
