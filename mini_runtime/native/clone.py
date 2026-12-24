@@ -1,5 +1,5 @@
 """Generate deep copies of native lists and dictionaries for freeze/thaw."""
-from mini_runtime.native.types import each_pending, member_field
+from mini_runtime.native.types import each_pending, key_field
 from mini_runtime.semantics.typesystem import split_type
 
 
@@ -24,10 +24,10 @@ class CloneHelpers:
                 value = self.copy(args[0], self.unbox(args[0], "a->items[i]"))
                 lines += [f"        b->items[i] = {self.box(args[0], value)};", "    }"]
             else:
-                lines += [f"    MiniDict *b = dict_new('{member_field(args[0])}');",
+                lines += [f"    MiniDict *b = dict_new('{key_field(args[0])}');", "    dict_pack(a);",
                           "    for (size_t i = 0; i < a->len; ++i) {"]
                 value = self.copy(args[1], self.unbox(args[1], "a->items[i].value"))
-                lines += [f"        dict_put(b, a->items[i].key, {self.box(args[1], value)});", "    }"]
+                lines += [f"        dict_put(b, '{key_field(args[0])}', a->items[i].key, {self.box(args[1], value)});", "    }"]
             definitions.extend([*lines, "    return b;", "}"])
         prototypes = [f"static {self.ctype(kind)} {name}({self.ctype(kind)} a);"
                       for kind, name in self.names.items()]

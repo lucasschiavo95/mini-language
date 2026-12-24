@@ -4,6 +4,8 @@ import operator
 from mini_runtime.runtime.numeric import arithmetic, check_number
 from mini_runtime.runtime.environment import boolean
 from mini_runtime.runtime.frozen import Frozen
+from mini_runtime.runtime.keys import holds
+from mini_runtime.runtime.sets import Set
 
 BINARY = {
     "ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "DIV": operator.truediv, "MOD": operator.mod,
@@ -48,16 +50,18 @@ def direct(op, stack, safe_int, max_text):
 
 
 def contains(container, item):
-    """Tell whether a list or dictionary has an element or key, or a string has a piece of text."""
+    """Tell whether a collection has an element or key, or a string has a piece of text."""
     kind = type(container)
     if kind is str:
         if type(item) is not str:
             raise ValueError("in exige string para procurar em string")
         return item in container
     if kind is dict:
-        return type(item) in (str, int, bool) and item in container and type(next(iter(container))) is type(item)
+        return holds(container, item)
+    if kind is Set:
+        return item in container
     if kind not in (list, Frozen):
-        raise ValueError("in exige string, lista ou dicionário")
+        raise ValueError("in exige string, lista, dicionário ou conjunto")
     return any(type(value) is type(item) and value == item for value in container)
 
 

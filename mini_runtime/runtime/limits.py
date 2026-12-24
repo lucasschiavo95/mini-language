@@ -5,6 +5,7 @@ from time import monotonic
 from mini_runtime.runtime.numeric import INT_MAX, check_number
 from mini_runtime.runtime.policy.capabilities import Policy
 from mini_runtime.runtime.randomness import RandomNumbers
+from mini_runtime.runtime.sets import Set
 
 
 MAX_STEPS = 10_000_000  # Stops an endless loop in a few seconds.
@@ -100,7 +101,7 @@ class Budget:
         elif kind is str:
             if len(value) > self.limits.max_string_length:
                 raise ValueError("Limite de tamanho de string atingido")
-        elif (kind is list or kind is dict) and len(value) > self.limits.max_collection_items:
+        elif (kind is list or kind is dict or kind is Set) and len(value) > self.limits.max_collection_items:
             raise ValueError("Limite de tamanho de coleção atingido")
 
     def accepts(self, value):

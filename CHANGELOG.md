@@ -1,5 +1,19 @@
 # Alterações do Mini
 
+## 2.32.0
+
+- Conjuntos: `let vistos = set([3, 1, 3])` guarda valores `int`, `bool` ou `string` sem repetição, com o tipo `set[int]`.
+  `add` e `remove` dizem se o conjunto mudou, e `in`, `len`, `for`, `==`, `copy` e `values` também os aceitam.
+- `union`, `intersection` e `difference` combinam dois conjuntos.
+- Uma função do programa com o nome `add`, `set` ou outro desses continua valendo no lugar da nova. Uma `struct` ou um `enum`
+  não pode mais se chamar `set`.
+- Em C, um dicionário criado vazio dentro de uma lista ou de um `if`, como em `[{}, {"a": 1}]`, voltou a encontrar as chaves
+  de texto guardadas nele. Antes, `in` e `get` podiam não achá-las.
+- `remove` ficou rápido em dicionários grandes. Tirar 100 mil chaves e pôr outras levava 20 segundos na VM e agora leva 2.
+  Em C, tirar 60 mil chaves levava 35 segundos e agora é imediato.
+- Em C, uma função genérica que usaria como chave um valor de outro tipo é recusada, em vez de dar um resultado errado.
+- O formato do bytecode é a versão 16. As anteriores continuam sendo lidas.
+
 ## 2.31.1
 
 - Passar, devolver ou guardar uma lista ou um dicionário leva o mesmo tempo com qualquer tamanho. Antes, a VM conferia de

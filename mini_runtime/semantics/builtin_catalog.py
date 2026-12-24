@@ -49,7 +49,8 @@ REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replac
                         "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float",
                         "pow", "random_int", "random_float", "random_item", "random_seed", "shuffle",
                         "regex_test", "regex_find", "regex_find_all", "regex_replace",
-                        "sum", "read_line", "repeat", "unique", "char_code", "char_from_code", COPY, *FUNCTIONAL}
+                        "sum", "read_line", "repeat", "unique", "char_code", "char_from_code",
+                        "set", "add", "union", "intersection", "difference", COPY, *FUNCTIONAL}
 RESERVED_BUILTINS = BUILTINS - REPLACEABLE_BUILTINS
 # Calls that never come back to the next statement.
 ENDING_BUILTINS = {"fail", "exit"}
@@ -57,7 +58,8 @@ ENDING_BUILTINS = {"fail", "exit"}
 
 # Arguments of the built-ins without a table when they are used as values.
 OTHER_ARITIES = {"range": 1, "sort": 1, "reverse": 1, "values": 1, "round": 1, "append": 2, "remove": 2, "find": 2,
-                 "pow": 2, "min": 2, "max": 2, "repeat": 2, "unique": 1, "random_item": 1, "shuffle": 1, "sum": 1, COPY: 1}
+                 "pow": 2, "min": 2, "max": 2, "repeat": 2, "unique": 1, "random_item": 1, "shuffle": 1, "sum": 1, COPY: 1,
+                 "set": 1, "add": 2, "union": 2, "intersection": 2, "difference": 2}
 
 
 def value_arity(name):

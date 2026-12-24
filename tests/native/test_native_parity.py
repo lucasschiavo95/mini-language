@@ -33,6 +33,27 @@ class NativeParityTests(unittest.TestCase):
                   "let t = 0", "for k in m { t = t + m[k] }", "print(t)"]
         self.compare("\n".join(lines))
 
+    def test_removals_and_sets(self):
+        rng = random.Random(11)
+        lines = ["let n: dict[int, int] = {}", "let s: set[string] = set()", "let o: set[string] = set()"]
+        for i in range(700):
+            number, word = rng.randint(0, 60), "é" * rng.randint(0, 2) + str(rng.randint(0, 40))
+            lines.append(rng.choice((
+                f"n[{number}] = {i}", f"if {number} in n {{ print(remove(n, {number})) }}", f'print(add(s, "{word}"))',
+                f'print(remove(s, "{word}"))', f'add(o, "{word}")', "o = difference(s, o)", "print(union(o, s))",
+                "print(intersection(s, o) == s)", "print(s)", "print(n)", "print(keys(n))", "n = copy(n)")))
+        self.compare("\n".join(lines))
+
+    def test_dictionary_that_was_written_without_a_type(self):
+        self.compare("""let l = [{}, {"a": 1}]; l[0]["b" + trim("x ")] = 2; print("bx" in l[0]); print(get(l[0], "bx")); print(l)
+let d = if len(l) > 0 { {} } else { {"a": 1} }; d["c" + trim("y ")] = 3; print(d["cy"]); print(remove(d, "cy")); print(d)
+try { print(l[0]["nada"]) } catch e { print("sem") }""")
+
+    def test_keys_that_a_type_parameter_made_invalid(self):
+        for body in ("let d: dict[T, int] = {}; d[x] = 1; return len(d)", "return len(set([x]))"):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, "devem ser string, int ou bool"):
+                emit_c(link(parse_source(f"fn f[T](x: T) -> int {{ {body} }}; print(f([1]))"), "."))
+
     def test_csv_and_paths(self):
         quote = lambda value: json.dumps(value, ensure_ascii=False)
         inputs = ["", "\n", ",", '""', 'a,b\r\nc,d\n', '"a""b",c',

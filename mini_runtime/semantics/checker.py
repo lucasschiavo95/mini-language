@@ -12,8 +12,8 @@ from mini_runtime.semantics.checker_expressions import ExpressionChecks
 from mini_runtime.semantics.checker_functions import FunctionChecks
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
-from mini_runtime.semantics.checker_types import DeclaredTypes
-from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, split_type, merge_types, freezable, unwrapping
+from mini_runtime.semantics.checker_types import KEY_PROBLEMS, DeclaredTypes
+from mini_runtime.semantics.typesystem import KEY_TYPES, TYPE_ARITIES, compatible, split_type, merge_types, freezable, unwrapping
 
 # The type argument that says what each variant holds.
 VARIANT_TYPES = {"Some": 0, "Ok": 0, "Err": -1}
@@ -75,10 +75,10 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         elif base in TYPE_ARITIES:
             if len(args) != TYPE_ARITIES[base]:
                 self.error(node, f"quantidade incorreta de tipos em {name}")
-            if base == "dict" and args[0] not in {"int", "bool", "string", *variables}:
-                self.error(node, "chaves de dicionário devem ser string, int ou bool")
+            if base in KEY_PROBLEMS and args[0] not in {*KEY_TYPES, *variables}:
+                self.error(node, KEY_PROBLEMS[base])
             if base == "Frozen" and (split_type(args[0])[0] not in ("list", "dict") or not freezable(args[0])):
-                self.error(node, "Frozen exige coleção de valores primitivos")
+                self.error(node, "Frozen exige lista ou dicionário de valores primitivos")
             for arg in args:
                 self.validate_type(node, arg, variables)
         elif self.declared_type(name):

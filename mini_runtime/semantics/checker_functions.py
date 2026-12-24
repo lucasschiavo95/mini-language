@@ -133,7 +133,8 @@ class FunctionChecks:
         source, *initial, function = node.args
         kind = self.expression(source, scope)
         if not is_list(kind):
-            self.error(source, f"{name} exige lista, recebido {kind}")
+            hint = "; use values(conjunto)" if split_type(kind)[0] == "set" else ""
+            self.error(source, f"{name} exige lista, recebido {kind}{hint}")
         start = [self.expression(value, scope) for value in initial]
         params = [*start, element_type(kind)]
         expected = generic("fn", *params, "bool" if name in TESTS else params[0] if name == "reduce" else "?")

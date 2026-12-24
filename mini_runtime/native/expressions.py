@@ -6,7 +6,7 @@ from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, joined
 from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
-from mini_runtime.native.types import box, c_name, c_string, ctype, member_field, unbox
+from mini_runtime.native.types import box, c_name, c_string, ctype, key_field, member_field, unbox
 from mini_runtime.runtime.errors import hide_module_prefix
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.builtin_catalog import COPY
@@ -37,7 +37,7 @@ class NativeExpressions:
             self.line(f'fputs({value} ? "True" : "False", stdout);')
         elif kind == "string":
             self.line(f"print_repr_text({value});" if quoted else f"fputs({value}, stdout);")
-        elif base in ("list", "dict"):
+        elif base in ("list", "dict", "set"):
             self.display_collection(base, args, value)
         elif base == "Frozen" and not quoted:
             self.line('fputs("Frozen(", stdout);')
@@ -81,7 +81,12 @@ class NativeExpressions:
     def display_collection(self, base, args, value):
         index = self.unique("display")
         opening, closing = "[]" if base == "list" else "{}"
-        self.line(f"putchar('{opening}');")
+        if base != "list":
+            self.line(f"dict_pack({value});")
+        if base == "set":
+            self.line(f'if (!{value}->len) fputs("set()", stdout); else putchar(\'{{\');')
+        else:
+            self.line(f"putchar('{opening}');")
         with self.braces(f"for (size_t {index} = 0; {index} < {value}->len; ++{index}) {{"):
             self.line(f'if ({index}) fputs(", ", stdout);')
             entry = f"{value}->items[{index}]"
@@ -89,11 +94,12 @@ class NativeExpressions:
                 self.display(args[0], self.temp(args[0], unbox(args[0], entry)), True)
             else:
                 key = self.temp(args[0], unbox(args[0], f"{entry}.key"))
-                item = self.temp(args[1], unbox(args[1], f"{entry}.value"))
+                item = self.temp(args[1], unbox(args[1], f"{entry}.value")) if base == "dict" else None
                 self.display(args[0], key, True)
-                self.line('fputs(": ", stdout);')
-                self.display(args[1], item, True)
-        self.line(f"putchar('{closing}');")
+                if base == "dict":
+                    self.line('fputs(": ", stdout);')
+                    self.display(args[1], item, True)
+        self.line(f"{f'if ({value}->len) ' if base == 'set' else ''}putchar('{closing}');")
 
     def display_variant(self, base, args, value):
         self.line(f'if ({value}->tag == 0) fputs("Nothing", stdout);')
@@ -125,11 +131,11 @@ class NativeExpressions:
 
     def expr_DictLiteral(self, node, kind, scope, symbols):
         _, (key_type, value_type) = split_type(kind)
-        result = self.temp(kind, f"dict_new('{member_field(key_type)}')")
+        result = self.temp(kind, f"dict_new('{key_field(key_type)}')")
         for key, value in node.items:
             k = self.expr(key, scope, symbols)
             v = self.expr(value, scope, symbols)
-            self.line(f"dict_put({result}, {box(key_type, k)}, {box(value_type, v)});")
+            self.line(f"dict_put({result}, '{key_field(key_type)}', {box(key_type, k)}, {box(value_type, v)});")
         return result
 
     def expr_If(self, node, kind, scope, symbols):
@@ -151,7 +157,7 @@ class NativeExpressions:
         if base == "string":
             return self.temp(kind, f"text_at({value}, {index})")
         if base == "dict":
-            return self.temp(kind, unbox(kind, f"dict_get({value}, {box(types[0], index)})"))
+            return self.temp(kind, unbox(kind, f"dict_get({value}, '{key_field(types[0])}', {box(types[0], index)})"))
         return self.temp(kind, unbox(kind, f"{value}->items[list_index({value}, {index})]"))
 
     def expr_Slice(self, node, kind, scope, symbols):
@@ -241,8 +247,8 @@ class NativeExpressions:
             return self.temp("bool", f"(strstr({container}, {item}) != NULL)")
         if types[0] == "?":
             return self.temp("bool", "false")
-        if base == "dict":
-            return self.temp("bool", f"(dict_find({container}, {box(types[0], item)}) != {container}->len)")
+        if base in ("dict", "set"):
+            return self.temp("bool", f"(dict_find({container}, {box(types[0], item)}) != NO_ENTRY)")
         return self.temp("bool", f"({self.position(types[0], item_kind, container, item)} >= 0)")
 
     def position(self, kind, item_kind, container, item):
@@ -335,8 +341,8 @@ class NativeExpressions:
         """Return the C call that copies a list, dictionary or structure, given the new fields of a structure."""
         source, changes = args[0], dict(zip(names, args[1:]))
         base = split_type(kind)[0]
-        if base in ("list", "dict"):
-            return f"{base}_clone({source})"
+        if base in ("list", "dict", "set"):
+            return f"{'list' if base == 'list' else 'dict'}_clone({source})"
         fields = self.checker.fields_of(kind)
         values = [self.field_value(kind, inner, changes[name]) if name in changes else f"{source}->f_{name}"
                   for name, inner in fields.items()]
@@ -345,5 +351,5 @@ class NativeExpressions:
     def error_info(self, kind, code, message):
         result = self.temp(kind, "dict_new('s')")
         for key, value in (("code", code), ("message", message)):
-            self.line(f"dict_put({result}, {box('string', c_string(key))}, {box('string', value)});")
+            self.line(f"dict_put({result}, 's', {box('string', c_string(key))}, {box('string', value)});")
         return result

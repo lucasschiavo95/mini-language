@@ -1,10 +1,10 @@
 """Collection bytecode instructions."""
 from mini_runtime.runtime.environment import check_type, learn_type
 from mini_runtime.runtime.frozen import Frozen
+from mini_runtime.runtime.keys import KEY_TYPES, holds, key_type
 from mini_runtime.runtime.mutations import SCALARS, validate_acyclic, validate_update
-from mini_runtime.semantics.typesystem import Record, value_type
+from mini_runtime.semantics.typesystem import Record, Set, value_type
 
-KEY_TYPES = (str, int, bool)
 LIMIT_MESSAGE = "Limite de tamanho de coleção atingido"
 NOT_A_LIST = "atribuir a [a, b] exige lista"
 
@@ -57,6 +57,26 @@ def insert(environments, values, position, item, max_items):
         raise
 
 
+def add(environments, values, item, max_items):
+    """Put a value in a set and tell whether it was not there."""
+    if type(values) is not Set:
+        raise ValueError("add exige conjunto e valor")
+    if not values.accepts(item):
+        raise ValueError("os valores de um conjunto devem ser todos string, int ou bool")
+    if item in values:
+        return False
+    if len(values) >= max_items:
+        raise ValueError(LIMIT_MESSAGE)
+    values.add(item)
+    if len(values) == 1:
+        try:
+            validate_update(environments, values, item)
+        except (ValueError, RecursionError):
+            values.remove(item)
+            raise
+    return True
+
+
 def set_item(environments, values, position, item):
     if type(position) is not int:
         raise ValueError("Índice de lista exige int")
@@ -72,7 +92,7 @@ def set_item(environments, values, position, item):
 
 
 def set_key(environments, values, key, item, max_items):
-    if type(key) not in KEY_TYPES or (values and type(key) is not type(next(iter(values)))):
+    if type(key) not in KEY_TYPES or environments and values and type(key) is not key_type(values):
         raise ValueError("Tipo de chave inválido")
     exists = key in values
     if not exists and len(values) >= max_items:
@@ -158,10 +178,9 @@ def index(args, stack, environments, max_items):
     if type(value) is dict:
         if type(position) not in KEY_TYPES:
             raise ValueError("Chave inválida")
-        if value and type(position) is not type(next(iter(value))):
-            raise ValueError("Tipo de chave inválido")
-        if position not in value:
-            raise ValueError(f"Chave não encontrada: {position}")
+        if not holds(value, position):
+            other = value and type(position) is not key_type(value)
+            raise ValueError("Tipo de chave inválido" if other else f"Chave não encontrada: {position}")
     elif type(value) not in (str, list) or type(position) is not int:
         raise ValueError("Índice exige lista ou string e índice inteiro")
     stack.append(value[position])

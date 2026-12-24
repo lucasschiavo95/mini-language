@@ -18,7 +18,7 @@ from mini_runtime.semantics.typesystem import BUILTINS
 
 KEYWORDS = {"let", "const", "fn", "return", "if", "else", "match", "while", "struct", "enum", "type", "import", "try", "catch", "finally",
             "true", "false", "and", "or", "not", "print", "int", "float", "bool",
-            "string", "list", "dict", "Option", "Result", "Task", "for", "in", "break", "continue",
+            "string", "list", "dict", "set", "Option", "Result", "Task", "for", "in", "break", "continue",
             "extern", "from", "as", "json", "Frozen"}
 RESERVED = KEYWORDS | BUILTINS
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")

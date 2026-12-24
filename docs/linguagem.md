@@ -598,7 +598,7 @@ que tenham o mesmo nome. Veja `examples/linguagem/modulos.mini`.
 
 ## Coleções e erros
 
-Listas usam `list[T]` e dicionários usam `dict[K, V]`. Use `append`
+Listas usam `list[T]`, dicionários usam `dict[K, V]` e [conjuntos](#conjuntos) usam `set[T]`. Use `append`
 ou atribuição por índice para alterar coleções. `get` retorna uma
 `Option` para chaves ausentes. `freeze` cria uma cópia imutável profunda
 de listas e dicionários com valores primitivos. `thaw` cria uma cópia
@@ -654,8 +654,9 @@ for comodo, [largura, altura] in medidas {
 | `repeat(valor, vezes)` | Nova lista ou string com o valor repetido; zero ou menos dá uma vazia |
 | `reverse(valor)` | Nova lista ou string na ordem inversa |
 | `find(lista, elemento)` ou `find(texto, trecho)` | `Option[int]` com a primeira posição |
-| `values(dicionario)` | Lista com os valores |
+| `values(dicionario)` ou `values(conjunto)` | Lista com os valores |
 | `remove(lista, indice)` ou `remove(dicionario, chave)` | Retira e retorna o valor |
+| `remove(conjunto, valor)` | Retira o valor e diz se ele estava no conjunto |
 | `range(inicio, fim, passo)` | Lista de inteiros; início e passo são opcionais |
 
 ```mini
@@ -695,6 +696,45 @@ ou `Err`. `try`, `catch` e `finally` tratam erros de execução.
 `fail(mensagem)` gera um erro, e `catch` recebe exatamente essa mensagem.
 O bloco `finally` também executa em saídas por `return`, `break` e
 `continue`.
+
+## Conjuntos
+
+Um conjunto, `set[T]`, guarda valores `int`, `bool` ou `string` sem repetição e responde rápido se um valor está nele. Os
+valores ficam na ordem em que entraram. `set(lista)` cria um conjunto a partir de uma lista, e `set()` cria um vazio, com o
+tipo informado na variável, no parâmetro ou no campo.
+
+```mini
+let vistos: set[string] = set()
+for nome in ["Ana", "Rui", "Ana"] {
+    if not add(vistos, nome) { print($"{nome} se repete") }
+}
+print(vistos)
+print("Rui" in vistos)
+print(len(vistos))
+```
+
+| Função | Resultado |
+| --- | --- |
+| `add(conjunto, valor)` | Acrescenta o valor e retorna `true` se ele ainda não estava lá |
+| `remove(conjunto, valor)` | Retira o valor e retorna `true` se ele estava lá |
+| `union(a, b)` | Novo conjunto com os valores dos dois |
+| `intersection(a, b)` | Novo conjunto com os valores que estão nos dois |
+| `difference(a, b)` | Novo conjunto com os valores de `a` que não estão em `b` |
+| `values(conjunto)` | Lista com os valores, para usar com `sort`, `map` e outras funções de lista |
+
+```mini
+let manha = set(["Ana", "Rui", "Bia"])
+let tarde = set(["Bia", "Leo"])
+print(union(manha, tarde))
+print(intersection(manha, tarde))
+print(difference(manha, tarde))
+print(sort(values(manha)))
+print(set([1, 2]) == set([2, 1]))
+```
+
+`==` não depende da ordem. `for` e `copy` funcionam como em uma lista. Um conjunto não tem índices, e `append` é só para
+listas. Para uma lista sem repetidos, sem criar um conjunto, use `unique(lista)`. Veja
+`examples/linguagem/conjuntos.mini`.
 
 ## Conversões e biblioteca
 
@@ -818,8 +858,8 @@ como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
 ## Nomes das funções da linguagem
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
-A exceção são as que chegaram depois da versão 2.9: `all`, `any`, `as_float`, `ceil`, `char_code`, `char_from_code`, `copy`, `count`, `fail`, `filter`,
-`find`, `floor`, `insert`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
+A exceção são as que chegaram depois da versão 2.9: `add`, `all`, `any`, `as_float`, `ceil`, `char_code`, `char_from_code`, `copy`, `count`, `difference`, `fail`, `filter`,
+`find`, `floor`, `insert`, `intersection`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
 `random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `repeat`, `replace`,
-`reverse`, `round`, `shuffle`, `slice`, `sort`, `sort_by`,
-`sum`, `unique` e `values`. Se o programa declarar uma delas, vale a dele.
+`reverse`, `round`, `set`, `shuffle`, `slice`, `sort`, `sort_by`,
+`sum`, `union`, `unique` e `values`. Se o programa declarar uma delas, vale a dele.

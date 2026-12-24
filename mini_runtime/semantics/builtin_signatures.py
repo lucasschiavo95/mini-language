@@ -88,7 +88,7 @@ def value_or_type(name, value, default):
 @rule("freeze")
 def freeze_type(name, value):
     if split_type(value)[0] not in ("list", "dict") or not freezable(value):
-        raise ValueError("freeze exige coleção de valores primitivos")
+        raise ValueError("freeze exige lista ou dicionário de valores primitivos")
     return generic("Frozen", value)
 
 
@@ -114,8 +114,8 @@ def format_type(name, value, align, width, places):
 
 @rule("len")
 def len_type(name, value):
-    if value != "string" and split_type(value)[0] not in ("list", "dict", "Frozen"):
-        raise ValueError("len exige string, lista ou dicionário")
+    if value != "string" and split_type(value)[0] not in ("list", "dict", "set", "Frozen"):
+        raise ValueError("len exige string, lista, dicionário ou conjunto")
     return "int"
 
 

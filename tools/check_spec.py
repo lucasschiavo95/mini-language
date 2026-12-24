@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.23 specification."""
+"""Executable examples for the Mini 2.24 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.23"
+SPEC_VERSION = "2.24"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -124,6 +124,16 @@ CASES = [
     ("let v: list[int] = []; print(max(v))", None, "max exige uma lista com elementos"),
     ("print(char_code(\"é\")); print(char_from_code(128512))", ["233", "😀"], None),
     ("print(char_from_code(55296))", None, "código Unicode"),
+    ("let s = set([3, 1, 3]); print(s); print(add(s, 1)); print(add(s, 2)); print(remove(s, 3)); print(remove(s, 3)); print(add(s, 3)); print(s); print(3 in s); print(len(s))",
+     ["{3, 1}", "false", "true", "true", "false", "true", "{1, 2, 3}", "true", "3"], None),
+    ("let a = set([1, 2, 3]); let b = set([4, 3, 1]); print(union(a, b)); print(intersection(a, b)); print(difference(a, b)); print(a == b); print(set([1, 2]) == set([2, 1]))",
+     ["{1, 2, 3, 4}", "{1, 3}", "{2}", "false", "true"], None),
+    ("fn f(s: set[string] = set()) -> set[string] { add(s, \"a\"); return s }; print(f()); print(f()); let v: set[int] = set(); print(v); for x in f() { print(x) }",
+     ["{'a'}", "{'a'}", "set()", "a"], None),
+    ("fn add(a: int, b: int) -> int { return a + b }; print(add(1, 2))", ["3"], None),
+    ("let s = set([1.5])", None, "devem ser string, int ou bool"),
+    ("let s = set()", None, "declare o tipo da coleção"),
+    ("let s = set([1]); print(s[0])", None, "índice exige"),
 ]
 
 

@@ -1,5 +1,5 @@
 """C type and value conversion helpers."""
-from mini_runtime.semantics.typesystem import RESERVED_TYPES, split_type
+from mini_runtime.semantics.typesystem import KEY_TYPES, RESERVED_TYPES, split_type
 
 
 def c_string(value):
@@ -32,7 +32,7 @@ def ctype(name):
         return ctype(args[0])
     if base == "list" and len(args) == 1:
         return "MiniList *"
-    if base == "dict" and len(args) == 2:
+    if base == "dict" and len(args) == 2 or base == "set" and len(args) == 1:
         return "MiniDict *"
     if base in ("Option", "Result"):
         return "MiniVariant *"
@@ -47,6 +47,13 @@ def ctype(name):
 
 def member_field(kind):
     return {"int": "i", "float": "f", "bool": "b", "string": "s"}.get(kind, "p")
+
+
+def key_field(kind):
+    """Return the letter of the type of a key, which a type parameter may have turned into something else."""
+    if kind not in (*KEY_TYPES, "?"):
+        raise ValueError(f"chaves de dicionário e valores de conjunto devem ser string, int ou bool, recebido {kind}")
+    return member_field(kind)
 
 
 def unbox(kind, expression):

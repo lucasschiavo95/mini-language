@@ -233,10 +233,12 @@ static void list_discard(MiniList *list) {
 static void mini_unwind_scratch(void *mark) {
     while (mini_scratch && mini_scratch != mark) list_discard(mini_scratch->list);
 }
-typedef struct { MiniValue key, value; } MiniEntry;
-/* Entries keep insertion order. Larger dictionaries also have a hash index whose
-   slots hold the position of an entry plus one. A removal fills them again. */
-typedef struct { size_t len, cap; char key_type; MiniEntry *items; size_t *slots, slot_count; } MiniDict;
+typedef struct { MiniValue key, value; bool removed; } MiniEntry;
+/* Entries keep insertion order. Larger dictionaries also have a hash index whose slots
+   hold the position of an entry plus one. A removed entry keeps its place, so that no other
+   one moves, until something goes through the entries or needs room. A set has only keys. */
+typedef struct { size_t len, used, cap; char key_type; MiniEntry *items; size_t *slots, slot_count; } MiniDict;
+static const size_t NO_ENTRY = SIZE_MAX;
 static MiniDict *dict_new(char key_type) {
     MiniDict *d = mini_alloc(sizeof(*d));
     d->key_type = key_type;
@@ -257,12 +259,20 @@ static size_t key_hash(char type, MiniValue key) {
 }
 static size_t *dict_slot(MiniDict *d, MiniValue key) {
     size_t mask = d->slot_count - 1, i = key_hash(d->key_type, key) & mask;
-    while (d->slots[i] && !key_equal(d->key_type, d->items[d->slots[i] - 1].key, key)) i = (i + 1) & mask;
+    while (d->slots[i]) {
+        MiniEntry *entry = &d->items[d->slots[i] - 1];
+        if (!entry->removed && key_equal(d->key_type, entry->key, key)) break;
+        i = (i + 1) & mask;
+    }
     return &d->slots[i];
 }
+static void dict_fill_slots(MiniDict *d) {
+    for (size_t i = 0; i < d->used; ++i)
+        if (!d->items[i].removed) *dict_slot(d, d->items[i].key) = i + 1;
+}
 static void dict_index(MiniDict *d) {
-    if (d->slot_count ? d->len <= d->slot_count / 2 : d->len <= 8) {
-        if (d->slot_count) *dict_slot(d, d->items[d->len - 1].key) = d->len;
+    if (d->slot_count ? d->used <= d->slot_count / 2 : d->used <= 8) {
+        if (d->slot_count) *dict_slot(d, d->items[d->used - 1].key) = d->used;
         return;
     }
     mini_free(d->slots);
@@ -270,56 +280,74 @@ static void dict_index(MiniDict *d) {
     d->slot_count = d->slot_count ? d->slot_count * 2 : 32;
     d->slots = mini_array(d->slot_count, sizeof(size_t));
     (((MiniAllocation *)d->slots) - 1)->info.scan = false;
-    for (size_t i = 0; i < d->len; ++i) *dict_slot(d, d->items[i].key) = i + 1;
+    dict_fill_slots(d);
+}
+/* Take out the removed entries, so that the first len entries are all that there is. */
+static void dict_pack(MiniDict *d) {
+    if (d->used == d->len) return;
+    size_t kept = 0;
+    for (size_t i = 0; i < d->used; ++i)
+        if (!d->items[i].removed) d->items[kept++] = d->items[i];
+    memset(d->items + kept, 0, (d->used - kept) * sizeof(MiniEntry));
+    d->used = kept;
+    if (d->slot_count) {
+        memset(d->slots, 0, d->slot_count * sizeof(size_t));
+        dict_fill_slots(d);
+    }
+}
+static void dict_make_room(MiniDict *d) {
+    if (d->used < d->cap) return;
+    if (d->used > d->len && d->len <= d->cap / 2) { dict_pack(d); return; }
+    size_t cap = d->cap ? d->cap * 2 : 4;
+    if (cap < d->cap || cap > SIZE_MAX / sizeof(MiniEntry)) no_memory();
+    MiniEntry *items = mini_resize(d->items, cap * sizeof(MiniEntry));
+    d->items = items; d->cap = cap;
 }
 static size_t dict_find(MiniDict *d, MiniValue key) {
     if (d->slot_count) {
         size_t slot = *dict_slot(d, key);
-        return slot ? slot - 1 : d->len;
+        return slot ? slot - 1 : NO_ENTRY;
     }
-    for (size_t i = 0; i < d->len; ++i)
-        if (key_equal(d->key_type, d->items[i].key, key)) return i;
-    return d->len;
+    for (size_t i = 0; i < d->used; ++i)
+        if (!d->items[i].removed && key_equal(d->key_type, d->items[i].key, key)) return i;
+    return NO_ENTRY;
 }
-static void missing_key(MiniDict *d, MiniValue key) {
-    fail(text_add("Chave não encontrada: ", value_text(d->key_type, key)));
-}
-static MiniValue dict_get(MiniDict *d, MiniValue key) {
+static size_t dict_position(MiniDict *d, char type, MiniValue key) {
     size_t i = dict_find(d, key);
-    if (i == d->len) missing_key(d, key);
-    return d->items[i].value;
+    if (i == NO_ENTRY) fail(text_add("Chave não encontrada: ", value_text(type, key)));
+    return i;
 }
-static void dict_put(MiniDict *d, MiniValue key, MiniValue value) {
+static MiniValue dict_get(MiniDict *d, char type, MiniValue key) { return d->items[dict_position(d, type, key)].value; }
+/* The first key tells the type of a dictionary that was written as {}. */
+static void dict_put(MiniDict *d, char type, MiniValue key, MiniValue value) {
+    d->key_type = type;
     size_t i = dict_find(d, key);
-    if (i == d->len) {
-        if (d->len == d->cap) {
-            size_t cap = d->cap ? d->cap * 2 : 4;
-            if (cap < d->cap || cap > SIZE_MAX / sizeof(MiniEntry)) no_memory();
-            MiniEntry *items = mini_resize(d->items, cap * sizeof(MiniEntry));
-            d->items = items; d->cap = cap;
-        }
-        d->items[i].key = key; ++d->len;
+    if (i == NO_ENTRY) {
+        dict_make_room(d);
+        i = d->used++;
+        d->items[i].key = key; d->items[i].removed = false; ++d->len;
         dict_index(d);
     }
     d->items[i].value = value;
 }
-static MiniValue dict_remove(MiniDict *d, MiniValue key) {
-    size_t i = dict_find(d, key);
-    if (i == d->len) missing_key(d, key);
+static void dict_erase(MiniDict *d, size_t i) {
+    memset(&d->items[i], 0, sizeof(MiniEntry));
+    d->items[i].removed = true; --d->len;
+}
+static MiniValue dict_remove(MiniDict *d, char type, MiniValue key) {
+    size_t i = dict_position(d, type, key);
     MiniValue value = d->items[i].value;
-    memmove(d->items + i, d->items + i + 1, (--d->len - i) * sizeof(MiniEntry));
-    if (d->slot_count) {
-        memset(d->slots, 0, d->slot_count * sizeof(size_t));
-        for (size_t n = 0; n < d->len; ++n) *dict_slot(d, d->items[n].key) = n + 1;
-    }
+    dict_erase(d, i);
     return value;
 }
 static MiniList *dict_key_list(MiniDict *d) {
+    dict_pack(d);
     MiniList *l = list_new(d->len);
     for (size_t i = 0; i < d->len; ++i) l->items[i] = d->items[i].key;
     return l;
 }
 static MiniList *dict_value_list(MiniDict *d) {
+    dict_pack(d);
     MiniList *l = list_new(d->len);
     for (size_t i = 0; i < d->len; ++i) l->items[i] = d->items[i].value;
     return l;
@@ -329,7 +357,7 @@ static MiniList *dict_keys(MiniDict *d) { return scratch_list(dict_key_list(d));
 static MiniVariant *dict_get_option(MiniDict *d, MiniValue key) {
     size_t i = dict_find(d, key);
     MiniValue value = {0};
-    if (i == d->len) return variant_new(0, value);
+    if (i == NO_ENTRY) return variant_new(0, value);
     return variant_new(1, d->items[i].value);
 }
 static MiniList *text_chars(const char *s) {
@@ -352,8 +380,40 @@ static MiniList *range_list(int64_t start, int64_t end, int64_t step) {
 }
 static MiniDict *dict_clone(MiniDict *source) {
     MiniDict *copy = dict_new(source->key_type);
-    for (size_t i = 0; i < source->len; ++i) dict_put(copy, source->items[i].key, source->items[i].value);
+    dict_pack(source);
+    for (size_t i = 0; i < source->len; ++i) dict_put(copy, source->key_type, source->items[i].key, source->items[i].value);
     return copy;
+}
+static bool set_add(MiniDict *set, char type, MiniValue item) {
+    MiniValue nothing = {0};
+    size_t before = set->len;
+    dict_put(set, type, item, nothing);
+    return set->len != before;
+}
+static bool set_remove(MiniDict *set, MiniValue item) {
+    size_t i = dict_find(set, item);
+    if (i == NO_ENTRY) return false;
+    dict_erase(set, i);
+    return true;
+}
+static MiniDict *set_from_list(char type, MiniList *list) {
+    MiniDict *set = dict_new(type);
+    for (size_t i = 0; i < list->len; ++i) set_add(set, type, list->items[i]);
+    return set;
+}
+static MiniDict *set_union(char type, MiniDict *a, MiniDict *b) {
+    MiniDict *set = dict_clone(a);
+    dict_pack(b);
+    for (size_t i = 0; i < b->len; ++i) set_add(set, type, b->items[i].key);
+    return set;
+}
+/* Keep the values of a set that are in another, or those that are not. */
+static MiniDict *set_select(char type, MiniDict *a, MiniDict *b, bool present) {
+    MiniDict *set = dict_new(type);
+    dict_pack(a);
+    for (size_t i = 0; i < a->len; ++i)
+        if ((dict_find(b, a->items[i].key) != NO_ENTRY) == present) set_add(set, type, a->items[i].key);
+    return set;
 }
 static MiniList *list_clone(MiniList *source) {
     MiniList *copy = list_new(source->len);

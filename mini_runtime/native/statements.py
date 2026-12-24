@@ -1,7 +1,7 @@
 """Statement emission for the C backend."""
 from mini_runtime.frontend.ast_nodes import Break, Call, CallValue
 from mini_runtime.frontend.lowering import BLOCK_VALUE, ITEM, branches, subject, update
-from mini_runtime.native.types import box, ctype, member_field, unbox
+from mini_runtime.native.types import box, ctype, key_field, member_field, unbox
 from mini_runtime.semantics.checker import Scope
 from mini_runtime.semantics.typesystem import collection, split_type
 
@@ -69,7 +69,7 @@ class NativeStatements:
         self.refuse_cycle(kind, container, value)
         base, types = split_type(kind)
         if base == "dict":
-            self.line(f"dict_put({container}, {box(types[0], index)}, {box(types[1], value)});")
+            self.line(f"dict_put({container}, '{key_field(types[0])}', {box(types[0], index)}, {box(types[1], value)});")
         else:
             field = member_field(self.kind(node.value, scope))
             self.line(f"{container}->items[list_index({container}, {index})].{field} = {value};")
@@ -196,7 +196,7 @@ class NativeStatements:
         base, types = collection(iterable)
         kind = "string" if base == "string" else types[0]
         first, second = self.checker.pair_types(node, iterable) if node.value_name else (kind, None)
-        copy = {"string": "text_chars", "dict": "dict_keys", "list": "list_copy"}[base]
+        copy = {"string": "text_chars", "dict": "dict_keys", "set": "dict_keys", "list": "list_copy"}[base]
         items = self.temp(f"list[{kind}]", f"{copy}({source})")
         copies, index = [items], self.unique("idx")
         item = unbox(kind, f"{items}->items[{index}]")

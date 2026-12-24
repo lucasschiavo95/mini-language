@@ -44,3 +44,7 @@ da versão 2.26.0 publicada. O formato gerado é a versão 13, com uma estrutura
 
 `mini-2.27.1.mbc` foi gerado de `mini-2.27.1.mini` pelo comando `mini build`
 da versão 2.27.1 publicada. O formato gerado é a versão 14, com uma estrutura separada em variáveis e `?`.
+
+`mini-2.31.0.mbc` foi gerado de `mini-2.31.0.mini` pelo comando `mini build`
+da versão 2.31.0 publicada. O formato gerado é a versão 15. O programa declara uma função `add`, nome que
+virou função da linguagem na versão seguinte do formato.
