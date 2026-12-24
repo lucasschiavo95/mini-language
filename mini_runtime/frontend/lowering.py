@@ -161,7 +161,7 @@ def joined(node):
     pieces = []
     for part in node.parts:
         if isinstance(part, Formatted):
-            options = (part.align, part.width, -1 if part.places is None else part.places)
+            options = (part.align, part.width, -1 if part.places is None else part.places, part.marks)
             part = at(part.token, Call(FORMAT, [part.value, *(at(part.token, Literal(option)) for option in options)]))
         elif not isinstance(part, Literal) or type(part.value) is not str:
             text = at(part.token, Call("to_string", [part]))

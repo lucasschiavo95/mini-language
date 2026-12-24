@@ -1,0 +1,4 @@
+let total = {"Ana": 1234.5, "Rui": 7.0}
+let textos = {nome: $"{valor:9.2}" for nome, valor in total}
+print(textos)
+print($"{7:03}|{"chá":>5}|")

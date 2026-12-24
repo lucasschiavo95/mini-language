@@ -195,6 +195,19 @@ static const char *places_text(double value, int64_t places) {
     const char *text = buffer + (buffer[strspn(buffer, "-0.")] == 0 && *buffer == '-');
     return text_piece(text, strlen(text));
 }
+static const char *marked_text(const char *text, const char *marks) {
+    size_t count = strlen(marks), sign = *text == '-', digits = strspn(text + sign, "0123456789"), at = 0;
+    if (!count) return text;
+    char *result = mini_alloc(strlen(text) + digits / 3 + 1);
+    (((MiniAllocation *)result) - 1)->info.scan = false;
+    for (size_t i = 0; text[i]; ++i) {
+        size_t place = i - sign;
+        if (count > 1 && i > sign && place < digits && (digits - place) % 3 == 0) result[at++] = marks[0];
+        result[at++] = text[i] == '.' ? marks[count - 1] : text[i];
+    }
+    result[at] = 0;
+    return result;
+}
 static const char *format_text(const char *text, const char *align, int64_t width, bool number) {
     size_t size = strlen(text);
     int64_t length = text_len(text);
