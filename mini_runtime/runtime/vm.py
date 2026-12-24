@@ -2,7 +2,7 @@
 import math
 
 from mini_runtime.runtime.collections_ops import COLLECTION_OPS, Pairs, current_item, take
-from mini_runtime.runtime.environment import Environment, boolean
+from mini_runtime.runtime.environment import Environment, TypedEnvironment, boolean
 from mini_runtime.runtime.errors import MiniRuntimeError, located
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.limits import MAX_STEPS, Budget, Limits
@@ -18,7 +18,9 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
         budget = Budget(limits or Limits(max_steps=None if max_steps == 0 else max_steps), local=True)
     if state is None:
         state = {}
-    globals_ = state.setdefault("globals", Environment())
+    globals_ = state.setdefault("globals", TypedEnvironment() if instructions.typed else Environment())
+    # Tasks and later entries of a session follow the program that created the state.
+    scope_class = type(globals_)
     functions = state.setdefault("functions", {})
     structures = state.setdefault("structures", {})
     externals = state.setdefault("externals", {})
@@ -57,7 +59,7 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
 
     def run_block(code, env, depth, type_bindings, caught=None):
         """Run one part of a try statement in its own scope."""
-        local = Environment(env)
+        local = scope_class(env)
         if caught is not None:
             local.declare(*caught, "string")
         active_envs[depth] = local
@@ -141,7 +143,7 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
                     if not boolean(stack.pop()):
                         pc = instruction[1]
                 elif op == "ENTER":
-                    env = Environment(env)
+                    env = scope_class(env)
                     active_envs[depth] = env
                 elif op == "LEAVE":
                     env = env.parent
@@ -164,7 +166,7 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
                     env.declare(instruction[1], stack.pop(), substitute(instruction[2], type_bindings),
                                 constant=op == "CONST")
                 elif op in COLLECTION_OPS:
-                    COLLECTION_OPS[op](instruction[1:], stack, active_envs.values(), limits.max_collection_items)
+                    COLLECTION_OPS[op](instruction[1:], stack, calls.checked_scopes, limits.max_collection_items)
                 elif op == "ITER_NEXT":
                     try:
                         stack.append(next(iterators[-1]))

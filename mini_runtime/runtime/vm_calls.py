@@ -7,7 +7,7 @@ from mini_runtime.frontend.methods import default_function
 from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import append, insert
 from mini_runtime.runtime.runtime_tasks import task_action
-from mini_runtime.runtime.environment import Environment, check_type
+from mini_runtime.runtime.environment import TypedEnvironment
 from mini_runtime.semantics.builtin_catalog import COPY, FORMAT
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, bind_type, complete_bindings, generic, substitute, value_type,
@@ -39,7 +39,10 @@ class CallDispatcher:
         self.context = context
         self.tasks = tasks
         self.run = run
-        self.active_envs = active_envs
+        self.scope_class = type(globals_)
+        self.check = self.scope_class.check
+        # The scopes with the types that a change must respect, or none if the type checker already proved them.
+        self.checked_scopes = () if self.scope_class is TypedEnvironment else active_envs.values()
         # Built-ins that need the state of the program.
         self.actions = {
             "append": self.append, "insert": self.insert,
@@ -73,13 +76,13 @@ class CallDispatcher:
     def append(self, name, values, depth, token):
         if len(values) != 2 or type(values[0]) is not list:
             raise ValueError("append exige lista e elemento")
-        append(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
+        append(self.checked_scopes, *values, self.budget.limits.max_collection_items)
         return True
 
     def insert(self, name, values, depth, token):
         if len(values) != 3 or type(values[0]) is not list or type(values[1]) is not int:
             raise ValueError("insert exige lista, posição e elemento")
-        insert(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
+        insert(self.checked_scopes, *values, self.budget.limits.max_collection_items)
         return True
 
     def copy(self, values, labels):
@@ -119,7 +122,7 @@ class CallDispatcher:
         if type_params:
             return self.create_generic(name, type_name, variant, dict(fields), type_params[0], values)
         for (field, annotation), value in zip(fields, values):
-            check_type(field, value, annotation)
+            self.check(field, value, annotation)
         return Record(type_name, {field: value for (field, _), value in zip(fields, values)}, dict(fields), variant)
 
     def create_generic(self, name, type_name, variant, fields, type_params, values):
@@ -127,11 +130,11 @@ class CallDispatcher:
         bindings = {}
         for (field, annotation), value in zip(fields.items(), values):
             if not bind_type(value_type(value), annotation, type_params, bindings):
-                check_type(field, value, substitute(annotation, bindings))
+                self.check(field, value, substitute(annotation, bindings))
         bindings = {param: bindings.get(param, "?") for param in type_params}
         record = Record(type_name, dict(zip(fields, values)), fields, variant, bindings)
         for field, annotation in record.types().items():
-            check_type(field, record.values[field], annotation)
+            self.check(field, record.values[field], annotation)
         return record
 
     def function_value(self, name):
@@ -223,7 +226,7 @@ class CallDispatcher:
         if len(values) != expected:
             raise ValueError(f"'{name}' espera {expected} argumentos, recebeu {len(values)}")
         values, bindings = [*captures, *values], dict(outer or ())
-        local = Environment(self.globals)
+        local = self.scope_class(self.globals)
         for (param, annotation), value in zip(function.params, values):
             if type(value) is PRIMITIVES.get(annotation):
                 local.values[param], local.types[param] = value, annotation
@@ -238,5 +241,5 @@ class CallDispatcher:
         result = self.run(function.code, local, depth + 1, bindings)
         kind = substitute(function.result_type, bindings)
         if type(result) is not PRIMITIVES.get(kind):
-            check_type(f"retorno de {name}", result, kind)
+            self.check(f"retorno de {name}", result, kind)
         return result

@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## 2.31.1
+
+- Passar, devolver ou guardar uma lista ou um dicionário leva o mesmo tempo com qualquer tamanho. Antes, a VM conferia de
+  novo o tipo de cada elemento, embora o verificador já o tivesse provado.
+- `append`, `insert` e a troca de um elemento também não percorrem mais as outras listas do programa.
+- O modo dinâmico de `main.py` e o bytecode de versões anteriores à 2.28 continuam com a conferência em execução.
+
 ## 2.31.0
 
 - `if let Some(x) = valor { ... } else { ... }` roda o bloco se o valor servir no caso, e `while let` repete enquanto

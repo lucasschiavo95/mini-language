@@ -1,5 +1,5 @@
 """Collection bytecode instructions."""
-from mini_runtime.runtime.environment import check_type
+from mini_runtime.runtime.environment import check_type, learn_type
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.mutations import SCALARS, validate_acyclic, validate_update
 from mini_runtime.semantics.typesystem import Record, value_type
@@ -113,9 +113,9 @@ def set_field(args, stack, environments, max_items):
     name = args[0]
     if not isinstance(record, Record) or name not in record.values:
         raise ValueError(f"Campo não encontrado: {name}")
-    check_type(name, value, record.types().get(name))
+    (check_type if environments else learn_type)(name, value, record.types().get(name))
     if type(value) not in SCALARS:
-        validate_acyclic(record, value)
+        validate_acyclic(record, value, bool(environments))
     record.values[name] = value
 
 

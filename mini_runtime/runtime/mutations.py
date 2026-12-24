@@ -120,7 +120,7 @@ def validate_scalar_update(environments, target, item, key=_NO_KEY):
             env = env.parent
 
 
-def validate_acyclic(target, item):
+def validate_acyclic(target, item, typecheck=True):
     """Reject an item that contains its target or a cycle, checking its records."""
     visiting, visited = set(), set()
 
@@ -148,7 +148,7 @@ def validate_acyclic(target, item):
         visiting.add(ident)
         for child in children:
             visit(child)
-        if kind is Record:
+        if kind is Record and typecheck:
             for name, annotation in value.types().items():
                 check_type(name, value.values[name], annotation)
         visiting.remove(ident)
@@ -158,7 +158,8 @@ def validate_acyclic(target, item):
 
 
 def validate_update(environments, target, item, key=_NO_KEY):
-    """Validate an item just stored in a live collection."""
+    """Validate an item just stored in a live collection, and its type if there are scopes to respect."""
     if type(item) not in SCALARS:
-        validate_acyclic(target, item)
-    validate_scalar_update(environments, target, item, key)
+        validate_acyclic(target, item, bool(environments))
+    if environments:
+        validate_scalar_update(environments, target, item, key)

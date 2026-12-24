@@ -16,6 +16,8 @@ from mini_runtime.semantics.typesystem import RESERVED_TYPES, TYPE_ARITIES, gene
 # 11 adds UNPACK and ADD for lists; 12 adds METHOD and CALL_METHOD; 13 adds type parameters to STRUCT and ENUM;
 # 14 adds the name of a structure to UNPACK; 15 accepts Option in PROPAGATE.
 VERSION = 15
+# Older files may come from type checkers that accepted more, so the VM still checks the values of their programs.
+TRUSTED_VERSION = 15
 MAX_BYTES = 16_000_000
 TYPE_NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)?")
 C_TYPES = ("int", "float", "bool", "string")
@@ -205,6 +207,8 @@ def load(path):
         data = json.loads(raw.decode("utf-8-sig"))
         if data["format"] != "Mini" or type(data["version"]) is not int or data["version"] not in range(1, VERSION + 1):
             raise ValueError("Formato ou versão de bytecode incompatível")
-        return verify(decode(data["code"]))
+        code = verify(decode(data["code"]))
+        code.typed = data.get("typed") is True and data["version"] >= TRUSTED_VERSION
+        return code
     except (KeyError, TypeError, IndexError, RecursionError) as error:
         raise ValueError("Arquivo de bytecode inválido") from error

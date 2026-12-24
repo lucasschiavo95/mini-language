@@ -83,7 +83,9 @@ class Session:
         trial = deepcopy(self.state)
         self.budget.restart()
         try:
-            execute(Compiler().program(program), state=trial, budget=self.budget)
+            code = Compiler().program(program)
+            code.typed = self.typed
+            execute(code, state=trial, budget=self.budget)
         except KeyboardInterrupt:
             raise ValueError("Interrompido") from None
         self.state = trial
