@@ -125,6 +125,7 @@ def run_job(job, limits):
             save(job.output, code, typed=job.typed, optimized=job.optimize)
             print(f"Bytecode salvo em {job.output}")
             return 0
+        prepare_input()
         execute(code, state={"argv": job.program_args or []}, limits=limits)
         return 0
     except (ValueError, ArithmeticError, OSError) as error:
@@ -212,6 +213,12 @@ def main(argv=None):
     except (ValueError, OSError) as error:
         sys.exit(fail(error))
     sys.exit(guarded(run_job, job, limits))
+
+
+def prepare_input():
+    """Read UTF-8 everywhere, keeping invalid bytes so that only the line that has them fails."""
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="surrogateescape", newline="\n")
 
 
 def escape_unsupported_characters():

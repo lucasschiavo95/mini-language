@@ -21,6 +21,7 @@ O exemplo de backup copia arquivos .txt e pula destinos existentes. Confira os c
 - write_text_atomic(p, texto) retorna Result[bool, string] e substitui o arquivo por renomeação no mesmo diretório. Mantém as permissões do arquivo existente. Exige permissão de escrita no destino.
 - path_suffix(p), path_stem(p) e path_is_absolute(p) examinam caminhos conforme o sistema operacional.
 - env(nome) retorna Option[string].
+- read_line() retorna Option[string] com a próxima linha digitada ou recebida pela entrada padrão, ou Nothing no fim. Exemplo: `python gerar.py | mini run somar.mini`. Na depuração pelo VS Code, retorna sempre Nothing.
 - run_process(lista_de_argumentos) retorna Result[string, string]. A execução usa argumentos separados, sem shell e sem entrada padrão, e tem limite de 30 segundos. Em caso de sucesso, retorna stdout. Em caso de falha, retorna a mensagem de erro.
 
 Exemplo

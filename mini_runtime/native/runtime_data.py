@@ -1,6 +1,38 @@
-"""C helpers for CSV and lexical paths."""
+"""C helpers for CSV, lexical paths and standard input."""
 
 SOURCE = r"""
+/* Tell whether the bytes are UTF-8 as Python decodes it, without the zero that ends a text in C. */
+static bool text_valid(const unsigned char *s, size_t length) {
+    for (size_t i = 0; i < length;) {
+        unsigned char c = s[i];
+        size_t width = utf8_width(c);
+        if (!c || (c >= 0x80 && c < 0xc2) || c > 0xf4 || width > length - i) return false;
+        for (size_t j = 1; j < width; ++j) if ((s[i + j] & 0xc0) != 0x80) return false;
+        if ((c == 0xe0 && s[i + 1] < 0xa0) || (c == 0xed && s[i + 1] > 0x9f) ||
+            (c == 0xf0 && s[i + 1] < 0x90) || (c == 0xf4 && s[i + 1] > 0x8f)) return false;
+        i += width;
+    }
+    return true;
+}
+static MiniVariant *input_line(void) {
+    size_t used = 0, size = 128;
+    char *text = mini_alloc(size);
+    int c;
+    fflush(stdout);
+    while ((c = getchar()) != EOF && c != '\n') {
+        if (used + 1 == size) {
+            if (size > SIZE_MAX / 2) too_long();
+            text = mini_resize(text, size *= 2);
+        }
+        text[used++] = (char)c;
+    }
+    MiniValue v = {0};
+    if (c == EOF && !used) return variant_new(0, v);
+    if (used && text[used - 1] == '\r') --used;
+    if (!text_valid((const unsigned char *)text, used)) fail("read_line exige texto UTF-8");
+    v.s = text_piece(text, used);
+    return variant_new(1, v);
+}
 static MiniVariant *csv_error(const char *message) {
     MiniValue v = {0}; v.s = message; return variant_new(3, v);
 }

@@ -124,6 +124,23 @@ caso. Todas as possibilidades devem ser tratadas: as duas variantes, `true` e
 `false`, ou um `else` no final. O verificador informa o caso que falta.
 `match` continua válido como nome de variável, função e campo.
 
+Um caso pode ter uma condição, escrita com `if` depois dele. Se ela for falsa, o `match` tenta os próximos casos.
+
+```mini
+fn avaliar(nota: Option[float]) -> string {
+    return match nota {
+        Some(n) if n >= 7.0 { "aprovado" }
+        Some(n) if n >= 5.0 { "recuperação" }
+        Some(_) { "reprovado" }
+        Nothing { "faltou" }
+    }
+}
+print(avaliar(Some(8.5)))
+print(avaliar(Some(3.0)))
+```
+
+Como a condição pode ser falsa, a mesma variante ainda precisa de um caso sem condição ou de um `else`.
+
 `if` e `match` também podem ser usados como valores. O resultado é o último valor do bloco executado, que
 pode ter outros comandos antes.
 
@@ -355,7 +372,7 @@ let somar_dez = somar_com(10)
 print(somar_dez(5))
 ```
 
-Quatro funções da linguagem recebem uma função para percorrer uma lista. Nenhuma altera a lista
+Seis funções da linguagem recebem uma função para percorrer uma lista. Nenhuma altera a lista
 original.
 
 | Função | Resultado |
@@ -363,6 +380,8 @@ original.
 | `map(lista, funcao)` | Lista com o resultado da função para cada elemento |
 | `filter(lista, funcao)` | Lista com os elementos para os quais a função retorna `true` |
 | `sort_by(lista, funcao)` | Lista na ordem do `int`, `float` ou `string` que a função retorna; empates mantêm a ordem |
+| `any(lista, funcao)` | `true` se a função retorna `true` para algum elemento |
+| `all(lista, funcao)` | `true` se a função retorna `true` para todos os elementos |
 | `reduce(lista, inicio, funcao)` | Um valor: a função recebe o resultado até ali e o próximo elemento |
 
 ```mini
@@ -370,7 +389,9 @@ struct Pessoa { nome: string, idade: int }
 let pessoas = [Pessoa("Bia", 31), Pessoa("Ana", 25)]
 print(map(sort_by(pessoas, fn(p) => p.idade), fn(p) => p.nome))
 print(filter([1, 2, 3, 4], fn(n) => n % 2 == 0))
-print(reduce([1, 2, 3], 0, fn(total, n) => total + n))
+print(reduce([1, 2, 3], 1, fn(total, n) => total * n))
+print(any(pessoas, fn(p) => p.idade > 30))
+print(all(pessoas, fn(p) => p.idade > 30))
 ```
 
 As funções da linguagem também servem de valor, como em `map(nomes, upper)`, e as de um módulo
@@ -522,6 +543,7 @@ for comodo, [largura, altura] in medidas {
 | `sort(lista)` | Nova lista em ordem crescente, para `int`, `float` e `string` |
 | `slice(valor, inicio, fim)` | O mesmo que `valor[inicio:fim]`; o fim é opcional |
 | `insert(lista, posicao, elemento)` | Coloca o elemento antes da posição; `len(lista)` coloca no final |
+| `sum(lista)` | Soma dos números; `sum(lista, inicio)` começa de outro valor |
 | `reverse(valor)` | Nova lista ou string na ordem inversa |
 | `find(lista, elemento)` ou `find(texto, trecho)` | `Option[int]` com a primeira posição |
 | `values(dicionario)` | Lista com os valores |
@@ -646,7 +668,8 @@ escrita no código é apontada antes de o programa rodar. Essas funções exigem
 
 O operador postfixo `?` extrai o valor de um `Ok` ou retorna o mesmo
 `Err` da função atual. A função deve retornar `Result` com o mesmo tipo
-de erro. Blocos `finally` são executados durante a propagação.
+de erro. Em uma função que retorna `Option`, ele extrai o valor de um `Some`
+ou retorna `Nothing`. Blocos `finally` são executados durante a propagação.
 
 ```mini
 fn numero(texto: string) -> Result[int, string] {
@@ -654,6 +677,12 @@ fn numero(texto: string) -> Result[int, string] {
     return Ok(n + 1)
 }
 print(numero("41"))
+
+fn telefone_do_chefe(chefes: dict[string, string], telefones: dict[string, string], nome: string) -> Option[string] {
+    let chefe = get(chefes, nome)?
+    return get(telefones, chefe)
+}
+print(telefone_do_chefe({"Ana": "Bia"}, {"Bia": "555-1234"}, "Ana"))
 ```
 
 `result_context(resultado, mensagem)` acrescenta contexto a erros string.
@@ -667,7 +696,8 @@ como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
 ## Nomes das funções da linguagem
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
-A exceção são as que chegaram depois da versão 2.9: `as_float`, `ceil`, `fail`, `filter`,
+A exceção são as que chegaram depois da versão 2.9: `all`, `any`, `as_float`, `ceil`, `fail`, `filter`,
 `find`, `floor`, `insert`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
-`random_seed`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `replace`,
-`reverse`, `round`, `shuffle`, `slice`, `sort`, `sort_by` e `values`. Se o programa declarar uma delas, vale a dele.
+`random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `replace`,
+`reverse`, `round`, `shuffle`, `slice`, `sort`, `sort_by`,
+`sum` e `values`. Se o programa declarar uma delas, vale a dele.

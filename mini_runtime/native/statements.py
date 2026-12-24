@@ -134,12 +134,15 @@ class NativeStatements:
         end = self.unique("match_end")
         with self.braces("{"):
             self.statements([subject(node)], inner, symbols)
-            for condition, body in branches(node):
+            for condition, names, guard, body in branches(node):
                 test = "{" if condition is None else f"if ({self.expr(condition, inner, symbols)}) {{"
                 with self.braces(test):
-                    self.nested(body, inner, symbols)
-                    if condition is not None:
-                        self.line(f"goto {end};")
+                    own, own_symbols = Scope(inner), symbols.copy()
+                    self.statements(names, own, own_symbols)
+                    with self.braces("{" if guard is None else f"if ({self.expr(guard, own, own_symbols)}) {{"):
+                        self.statements(body, own, own_symbols)
+                        if condition is not None:
+                            self.line(f"goto {end};")
         self.line(f"{end}: ;")
 
     def emit_Try(self, node, scope, symbols):

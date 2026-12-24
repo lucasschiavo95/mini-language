@@ -1,7 +1,11 @@
 """Built-ins that arrived after version 2.9 and range with a step."""
+import subprocess
+import sys
 import tempfile
 import unittest
+from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.tooling.runner import prepare
@@ -83,6 +87,53 @@ print(values({"a": 1, "b": 2})); print(find([], 1)); print(find([[1], [2]], [2])
                            "round(1.0, 16)": "de 0 a 15 casas", "round(1.0, -1)": "de 0 a 15 casas", "floor(1.0e300)": "64 bits"})
         self.assert_fails({"round(1)": "round exige float", "ceil(1)": "ceil exige float", "as_float(true)": "as_float exige int",
                            "round()": "round exige float"}, run)
+
+    def test_sum(self):
+        source = ("let nada: list[float] = []; let f: fn(list[float]) -> float = sum; print(sum(nada)); print(f(nada)); "
+                  "print(sum([1, 2])); print(sum([1.5, 2.0], 1.0)); print(sum([], 4)); print(sum([0.1] + [0.2, 0.3]))")
+        self.assertEqual(run_typed(source), ["0.0", "0.0", "3", "4.5", "4", "0.6000000000000001"])
+        self.assertEqual(run("print(sum([])); print(sum([1.5])); print(sum([1], 2))"), ["0", "1.5", "3"])
+        errors = {"sum([1], 1.5)": "sum exige valor inicial do mesmo tipo", 'sum(["a"])': "sum exige lista de int ou float",
+                  "sum(1)": "sum exige lista", "print(sum([9223372036854775807, 1, -1]))": "64 bits"}
+        self.assert_fails(errors)
+        self.assert_fails(dict.fromkeys(["sum([1], 1.5)", 'sum(["a"])', "sum(1)", "sum([1, 1.5])", "sum([true])"], "sum exige lista"), run)
+
+    def test_any_and_all(self):
+        source = "print(any([1, 0], fn(n) => 1 // n > 0)); print(all([0, 1], fn(n) { print(n); return n > 0 })); "
+        source += "print(any([], fn(n: int) => true)); print(all([], fn(n: int) => false)); print(all([2, 3], fn(n) => n > 1))"
+        self.assertEqual(run_typed(source), ["true", "0", "false", "false", "true", "true"])
+        self.assert_fails({"any([1], fn(n) => n)": "esperado bool", "all([1])": "all exige lista e função", "any(1, fn(n: int) => true)": "any exige lista"})
+        self.assert_fails({"any([1], fn(n) => n)": "any exige função que retorne bool"}, run)
+
+    def test_read_line(self):
+        source = "print(read_line()); let f = fn() => value_or(read_line(), \"fim\"); print(f()); print(f())"
+        with mock.patch("sys.stdin", StringIO("um\n\n")):
+            self.assertEqual(run_typed(source), ["Some(um)", "", "fim"])
+        with mock.patch("sys.stdin", None):
+            self.assertEqual(run_typed("print(read_line())"), ["Nothing"])
+        for text, kept in (("abc\r\n", True), ("abc", True), ("abcd\n", False)):
+            with self.subTest(text=text), mock.patch("sys.stdin", StringIO(text)):
+                code = compile_typed("print(read_line())")
+                if kept:
+                    self.assertEqual(output(code, Limits(max_string_length=3)), ["Some(abc)"])
+                else:
+                    with self.assertRaisesRegex(ValueError, "tamanho de string"):
+                        output(code, Limits(max_string_length=3))
+
+    def test_read_line_from_another_program(self):
+        source = 'print("nome?"); let nome = value_or(read_line(), ""); print($"oi, {nome}"); try { read_line() } catch e { print(e) }; print(read_line())'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "main.mini")
+            path.write_text(source, encoding="utf-8")
+            command = [sys.executable, "-m", "mini_runtime.cli", "run", str(path)]
+            with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
+                # The question arrives before the answer is sent.
+                self.assertEqual(process.stdout.readline().strip(), b"nome?")
+                rest, _ = process.communicate("Zoé\r\n".encode() + b"\xff\nfim", timeout=30)
+        self.assertEqual(process.returncode, 0)
+        lines = rest.splitlines()
+        self.assertEqual((lines[0][:4], lines[2]), (b"oi, ", b"Some(fim)"))
+        self.assertIn(b"read_line exige texto UTF-8", lines[1])
 
     def test_range_step(self):
         self.assertEqual(run_typed("print(range(0, 10, 4)); print(range(3, 0, -1)); print(range(0, 3, -1))"),

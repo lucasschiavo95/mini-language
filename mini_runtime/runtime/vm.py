@@ -203,9 +203,9 @@ def execute(instructions, max_steps=100_000, state=None, task_depth=0, cancel_ev
                     active_envs[depth] = env
                 elif op == "PROPAGATE":
                     value = stack.pop()
-                    if not isinstance(value, Variant) or value.tag not in ("Ok", "Err"):
-                        raise ValueError("? exige Result")
-                    if value.tag == "Err":
+                    if not isinstance(value, Variant):
+                        raise ValueError("? exige Result ou Option")
+                    if value.tag in ("Err", "Nothing"):
                         return "return", value
                     stack.append(value.value)
                 elif op == "TRY":

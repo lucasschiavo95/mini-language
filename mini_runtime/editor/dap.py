@@ -112,4 +112,5 @@ class Adapter(DapProtocol, DapRequests):
 
 
 def serve():
-    Adapter(sys.stdin.buffer, sys.stdout.buffer).serve()
+    incoming, sys.stdin = sys.stdin, None  # The program must not read the messages of the editor.
+    Adapter(incoming.buffer, sys.stdout.buffer).serve()

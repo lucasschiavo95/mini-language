@@ -37,6 +37,15 @@ let maior = match get(tabela, "café") {
 }
 print(maior)
 
+# Uma condição escolhe entre os valores da mesma variante.
+let faixa = match parse_int("17") {
+    Ok(idade) if idade < 12 { "criança" }
+    Ok(idade) if idade < 18 { "adolescente" }
+    Ok(_) { "adulto" }
+    Err(erro) { erro }
+}
+print(faixa)
+
 for dia in range(7) {
     match dia {
         0, 6 { print("descanso") }

@@ -9,6 +9,7 @@ from mini_runtime.semantics.typesystem import (
 
 SORT_KEYS = ("int", "float", "string")
 FUNCTIONAL_ARGUMENTS = {"reduce": "lista, valor inicial e função"}
+TESTS = ("filter", "any", "all")  # Built-ins whose function tells whether an element is accepted.
 
 
 def is_function(kind):
@@ -135,14 +136,14 @@ class FunctionChecks:
             self.error(source, f"{name} exige lista, recebido {kind}")
         start = [self.expression(value, scope) for value in initial]
         params = [*start, element_type(kind)]
-        expected = generic("fn", *params, {"filter": "bool", "reduce": params[0]}.get(name, "?"))
+        expected = generic("fn", *params, "bool" if name in TESTS else params[0] if name == "reduce" else "?")
         actual = self.contextual(function, scope, expected)
         if not compatible(actual, expected):
-            result = {"filter": " e retorne bool", "reduce": f" e retorne {params[0]}"}.get(name, "")
+            result = " e retorne bool" if name in TESTS else f" e retorne {params[0]}" if name == "reduce" else ""
             self.error(function, f"{name} exige função que receba {' e '.join(params)}{result}, recebido {actual}")
         result = split_type(actual)[1][-1] if is_function(actual) else "?"
-        if name == "filter":
-            return kind
+        if name in TESTS:
+            return kind if name == "filter" else "bool"
         if name == "reduce":
             return merge_types(start[0], result)
         if not result:

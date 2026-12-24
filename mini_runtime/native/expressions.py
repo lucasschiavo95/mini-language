@@ -206,7 +206,7 @@ class NativeExpressions:
     def expr_Unary(self, node, kind, scope, symbols):
         value = self.expr(node.operand, scope, symbols)
         if node.op == "?":
-            with self.braces(f"if ({value}->tag == 3) {{"):
+            with self.braces(f"if ({value}->tag == 3 || {value}->tag == 0) {{"):
                 self.leave_function(value)
             return self.temp(kind, unbox(kind, f"{value}->value"))
         if node.op == "not":

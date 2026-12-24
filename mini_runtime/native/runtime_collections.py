@@ -169,6 +169,14 @@ static MiniList *list_reverse(MiniList *source) {
     for (size_t i = 0; i < list->len; ++i) list->items[i] = source->items[list->len - 1 - i];
     return list;
 }
+static int64_t sum_i(MiniList *list, int64_t total) {
+    for (size_t i = 0; i < list->len; ++i) total = add_i(total, list->items[i].i);
+    return total;
+}
+static double sum_f(MiniList *list, double total) {
+    for (size_t i = 0; i < list->len; ++i) total = checked_f(total + list->items[i].f);
+    return total;
+}
 static MiniVariant *position_option(int64_t position) {
     MiniValue value = {0};
     value.i = position < 0 ? 0 : position;

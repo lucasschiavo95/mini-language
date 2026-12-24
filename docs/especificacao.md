@@ -1,4 +1,4 @@
-# Especificação do Mini 2.19
+# Especificação do Mini 2.20
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -36,6 +36,9 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - `match` avalia o valor uma vez e executa um único caso. Os casos devem ser do
   mesmo tipo do valor, sem repetição, e cobrir todas as possibilidades; `else`
   só pode ser o último. Sem isso, o programa é recusado antes de rodar.
+- Um caso do `match` pode ter uma condição `bool` depois de `if`, que usa os nomes do caso e só é avaliada se o valor
+  servir. Se ela for `false`, os casos seguintes são tentados. Um caso com condição não conta para cobrir as
+  possibilidades, e o mesmo valor pode aparecer em outros casos depois dele. `else` não aceita condição.
 - Um `if` ou `match` usado como expressão tem o valor da última expressão do bloco executado, que também pode
   ser outro `if` ou `match`. O `if` exige `else`. Os blocos devem ter valores de um mesmo tipo, fora os que
   terminam com `fail` ou `exit`. `return`, e `break` ou `continue` de um laço externo, são recusados neles;
@@ -84,6 +87,11 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Uma variável que guarda uma função tem precedência sobre uma função declarada com o mesmo nome.
 - `map`, `filter`, `sort_by` e `reduce` percorrem uma cópia da lista, do início ao fim. `sort_by`
   chama a função uma vez por elemento e mantém a ordem dos empates.
+- `any` e `all` chamam a função na ordem da lista e param no primeiro elemento que decide o resultado. Em uma lista
+  vazia, `any` é `false` e `all` é `true`.
+- `sum` soma da esquerda para a direita, a partir de zero ou do segundo argumento, com os erros de `+`.
+- `read_line` retorna uma linha da entrada padrão sem a quebra `\n` ou `\r\n`, ou `Nothing` no fim. Uma linha que
+  não é UTF-8 gera erro, e a leitura pode continuar na seguinte.
 - `fail` encerra a execução com a mensagem recebida, que `catch` recebe sem posição.
 - `const` impede reatribuição do vínculo. `freeze` cria uma cópia imutável
   profunda de listas e dicionários de valores primitivos. `thaw` cria uma cópia
@@ -144,7 +152,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     formato      = [ "<" | ">" | "^" | "0" ] largura [ "." casas ] | "." casas ;
     condicional  = "if" expressao bloco [ "else" ( bloco | condicional ) ] ;
     selecao      = "match" expressao "{" caso { caso } "}" ;
-    caso         = padrao bloco ;
+    caso         = padrao [ "if" expressao ] bloco ;
     padrao       = constante { "," constante } | "else" | "Nothing" [ "(" ")" ]
                    | ( "Some" | "Ok" | "Err" ) "(" nome ")"
                    | nome "(" [ nome { "," nome } ] ")" | nome { "," nome } ;
@@ -153,7 +161,8 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
                    | expressao "." nome "(" [ argumentos ] ")"
                    | expressao "(" [ expressao { "," expressao } ] ")" ;
     valor_de_bloco = "if" expressao bloco_com_valor "else" ( bloco_com_valor | valor_de_bloco )
-                   | "match" expressao "{" padrao bloco_com_valor { padrao bloco_com_valor } "}" ;
+                   | "match" expressao "{" caso_com_valor { caso_com_valor } "}" ;
+    caso_com_valor = padrao [ "if" expressao ] bloco_com_valor ;
     bloco_com_valor = "{" { separador | comando } ( expressao | valor_de_bloco ) { separador } "}" ;
     anonima      = "fn" "(" [ nome [ ":" tipo ] { "," nome [ ":" tipo ] } ] ")" [ "->" tipo ]
                    ( bloco | "=>" ( expressao | "print" "(" expressao ")" ) ) ;
@@ -172,8 +181,8 @@ nem em um índice.
 Expressões incluem literais, nomes, chamadas, funções anônimas, `if` e `match` como valores, listas, dicionários, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
 
 O operador postfixo `?` tem a mesma precedência de acesso por índice e
-campo. Ele extrai um `Ok` ou retorna um `Err` da função atual.
-A função deve retornar `Result` com tipo de erro compatível.
+campo. Ele extrai um `Ok` ou `Some`, ou retorna um `Err` ou `Nothing` da função atual.
+A função deve retornar `Result` com tipo de erro compatível ou, para uma `Option`, outra `Option`.
 O retorno executa os blocos `finally` envolvidos.
 
 ## Tipos e execução
@@ -202,7 +211,7 @@ Erros de execução incluem posição e chamadas quando disponíveis.
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 14 e grava na versão 14.
+O runtime lê bytecode nas versões 1 a 15 e grava na versão 15.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

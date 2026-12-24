@@ -20,6 +20,14 @@ def shown(option):
     return str(option).lower() if type(option) is bool else str(option)
 
 
+def missing_cases(options, cases):
+    """Return the options that no case always accepts, since the condition of a case may refuse them."""
+    chosen = [(option, case.guard) for case in cases for option in [value.value for value in case.values] or [case.tag]]
+    seen = {option for option, guard in chosen if guard is None}
+    conditional = {option for option, guard in chosen if guard is not None}
+    return [shown(option) + " sem condição" * (option in conditional) for option in options if option not in seen]
+
+
 def validate_cases(node, token):
     """Refuse mixed, repeated or missing cases and set the type that the cases select from."""
     seen = set()
@@ -34,15 +42,18 @@ def validate_cases(node, token):
         if kinds != {node.family or family(case)}:
             raise SourceError("os casos de um match devem ser do mesmo tipo", case.token)
         node.family = family(case)
+        own = set()
         for option in [value.value for value in case.values] or [case.tag]:
-            if option in seen:
+            if option in seen | own:
                 raise SourceError(f"caso repetido: {shown(option)}", case.token)
-            seen.add(option)
+            own.add(option)
+        if case.guard is None:
+            seen |= own
     if not node.cases:
         raise SourceError("match exige ao menos um caso", token)
     # The variants of an enum are only known after its declaration is found.
     if node.cases[-1].tag != "else" and node.family != "enum":
-        missing = [shown(option) for option in COMPLETE.get(node.family, ()) if option not in seen]
+        missing = missing_cases(COMPLETE.get(node.family, ()), node.cases)
         if missing or node.family not in COMPLETE:
             raise SourceError(f"match incompleto: falta {' e '.join(missing) or 'else'}", token)
 

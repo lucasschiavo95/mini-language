@@ -192,12 +192,14 @@ class Case:
     """One alternative of a match.
 
     The tag is Some, Nothing, Ok, Err or else, "enum" when the values are
-    names of variants, or None when they are constants.
+    names of variants, or None when they are constants. The guard is the
+    condition after if, which may use the names.
     """
     tag: str | None
     values: list
     names: list
     body: list
+    guard: object = None
 
 
 @dataclass

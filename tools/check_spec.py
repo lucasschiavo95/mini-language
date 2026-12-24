@@ -1,12 +1,21 @@
-"""Executable examples for the Mini 2.19 specification."""
+"""Executable examples for the Mini 2.20 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.19"
+SPEC_VERSION = "2.20"
 CASES = [
+    ("match Some(3) { Some(n) if n > 5 { print(1) } Some(n) if n > 2 { print(n) } else { print(0) } }", ["3"], None),
+    ("match Some(3) { Some(n) if n > 5 { print(1) } Nothing { } }", None, "falta Some sem condição"),
+    ("match 1 { 1 { } else if true { } }", None, "else não aceita condição"),
+    ("fn f(d: dict[string, int]) -> Option[int] { return Some(get(d, \"a\")? + 1) }; print(f({\"a\": 1})); print(f({\"b\": 1}))",
+     ["Some(2)", "Nothing"], None),
+    ("fn f() -> int { return Some(1)? }", None, "exige função que retorne Option"),
+    ("let xs: list[float] = []; print(sum(xs)); print(sum([1, 2], 3)); print(any([1, 0], fn(n) => 1 // n > 0)); print(all([], fn(n: int) => n > 0))",
+     ["0.0", "6", "true", "true"], None),
+    ("print(sum([9223372036854775807, 1, -1]))", None, "64 bits"),
     ('struct P { x: int, y: string }; let P(a, b) = P(1, "z"); for i, P(c, _) in [P(5, "")] { print(i + c + a) }; print(b)', ["6", "z"], None),
     ("struct P { x: int, y: int }; let P(a) = P(1, 2)", None, "P tem 2 campos"),
     ("struct P { x: int }; struct Q { x: int }; let P(a) = Q(1)", None, "esperado P, recebido Q"),

@@ -180,6 +180,8 @@ class StatementChecks:
             inner = Scope(outer)
             for name in binding(case):
                 self.declaration(name, inner)
+            if case.guard is not None:
+                self.require(case.guard, self.expression(case.guard, inner), "bool")
             returns = self.statements(case.body, inner, result_type) and returns
         return returns
 

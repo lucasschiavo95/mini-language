@@ -228,11 +228,12 @@ class Symbols:
         symbol.uses.append(token)
         self.references[key(token)] = symbol
 
-    def block(self, body, parent, *names):
-        """Visit a block in its own scope, which may declare names first."""
-        scope = Scope(parent, body.start, body.end)
+    def block(self, body, parent, *names, guard=None):
+        """Visit a block in its own scope, which may declare names first and a condition that uses them."""
+        scope = Scope(parent, body.start if guard is None else guard.token, body.end)
         for name in names:
             self.define(name, "variable", scope)
+        self.visit(guard, scope)
         for node in body:
             self.visit(node, scope)
 
@@ -368,7 +369,7 @@ class Symbols:
                 else:
                     self.doubts.append(option.token)
             names = [token for token in case.name_tokens if case.tag != "enum" or token.value != "_"]
-            self.block(case.body, scope, *names)
+            self.block(case.body, scope, *names, guard=case.guard)
 
     def case_variants(self, node, scope):
         """Return the variants of the enum that a match selects from, if this file alone tells it."""

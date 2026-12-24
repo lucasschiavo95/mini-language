@@ -177,6 +177,8 @@ class CallDispatcher:
             for item in items:
                 result = self.call_value(function, [result, item], depth)
             return result
+        if name in ("any", "all"):
+            return self.search(name, items, function, depth)
         results = [self.call_value(function, [item], depth) for item in items]
         if name == "map":
             return results
@@ -188,6 +190,16 @@ class CallDispatcher:
         if len(kinds) > 1 or not kinds.issubset(SORT_KEYS):
             raise ValueError("sort_by exige função que retorne int, float ou string")
         return [items[i] for i in sorted(range(len(items)), key=results.__getitem__)]
+
+    def search(self, name, items, function, depth):
+        """Call the function until an element decides the result of any or all."""
+        for item in items:
+            result = self.call_value(function, [item], depth)
+            if type(result) is not bool:
+                raise ValueError(f"{name} exige função que retorne bool")
+            if result == (name == "any"):
+                return result
+        return name == "all"
 
     def run_function(self, function, name, values, depth, captures=(), outer=None):
         """Run a function with the values that it keeps and the types that the function around it already knows."""
