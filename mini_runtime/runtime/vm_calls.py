@@ -1,14 +1,14 @@
 """Dispatch Mini calls while preserving the VM's shared execution state."""
 from collections import namedtuple
 
-from mini_runtime.frontend.callargs import argument_order
+from mini_runtime.frontend.callargs import COPY_FORM, argument_order, changed_fields
 from mini_runtime.frontend.defaults import missing_arguments
 from mini_runtime.frontend.methods import default_function
 from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import append, insert
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.environment import Environment, check_type
-from mini_runtime.semantics.builtin_catalog import FORMAT
+from mini_runtime.semantics.builtin_catalog import COPY, FORMAT
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, bind_type, complete_bindings, generic, substitute, value_type,
 )
@@ -50,6 +50,9 @@ class CallDispatcher:
         }
 
     def invoke(self, name, values, labels, depth, token):
+        declared = name in self.functions or name in self.externals or name in self.structures
+        if name == COPY and not declared:
+            return self.copy(values, labels or [])
         if labels is not None:
             values = [values[i] for i in argument_order(self.parameters(name), labels)]
         # The compiler rejects functions with the name of a built-in or structure.
@@ -78,6 +81,19 @@ class CallDispatcher:
             raise ValueError("insert exige lista, posição e elemento")
         insert(self.active_envs.values(), *values, self.budget.limits.max_collection_items)
         return True
+
+    def copy(self, values, labels):
+        """Return a list, dictionary or structure with the same elements or fields, except for the ones that change."""
+        names = changed_fields(labels, len(values))
+        value = values[0]
+        if type(value) in (list, dict) and not names:
+            return value.copy()
+        if not isinstance(value, Record) or value.variant is not None:
+            raise ValueError(COPY_FORM)
+        unknown = next((name for name in names if name not in value.values), None)
+        if unknown:
+            raise ValueError(f"campo {unknown} não existe em {value.type_name}")
+        return self.create_record(value.type_name, [*{**value.values, **dict(zip(names, values[1:]))}.values()])
 
     def parameters(self, name):
         if name in self.functions:

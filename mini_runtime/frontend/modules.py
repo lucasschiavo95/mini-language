@@ -164,6 +164,12 @@ class Linker:
         node.structure = self.type_name(node.structure, names, node.token)
         node.type_name = self.type_name(node.type_name, names, node.token)
 
+    def rewrite_Shape(self, node, names):
+        if "." in node.name:
+            node.structure = self.type_name(node.name, names, node.token)
+        elif node.structure:  # It may also be a variant, which only the type of the value tells.
+            node.structure = names.types.get(node.name, names.prefix + node.name)
+
     def declare_type_params(self, node, names):
         if any(name in names.types for name in node.type_params):
             raise SourceError("parâmetro de tipo duplicado ou reservado", node.token)

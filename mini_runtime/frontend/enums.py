@@ -1,15 +1,9 @@
-"""Rules for enum declarations and for the cases that select their variants."""
+"""Rules for enum declarations."""
 from dataclasses import fields, is_dataclass
-from difflib import get_close_matches
 
 from mini_runtime.frontend.ast_nodes import Assign, Case, Enum, For, Function, Lambda, Member, Try, Variable
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.matching import VARIANTS, missing_cases
-
-
-def suggestion(name, candidates):
-    matches = get_close_matches(name, candidates, n=1, cutoff=0.65)
-    return f"; você quis dizer '{matches[0]}'?" if matches else ""
+from mini_runtime.frontend.matching import VARIANTS
 
 
 def collect(nodes):
@@ -64,34 +58,3 @@ def constant_variant(node, enums):
     if isinstance(node, Member) and isinstance(node.value, Variable) and node.value.name in enums:
         return f"{node.value.name}.{node.name}"
     return None
-
-
-def check_cases(node, enum, variants):
-    """Refuse cases that do not fit an enum."""
-    for case in node.cases:
-        for option in case.values:
-            if option.value not in variants:
-                raise SourceError(f"{enum} não tem o caso {option.value}{suggestion(option.value, variants)}", option.token)
-        if case.names and len(case.names) != len(variants[case.values[0].value]):
-            name = case.values[0].value
-            names = ", ".join(variants[name]) or "nenhum"
-            raise SourceError(f"quantidade incorreta de nomes em {name}; os campos são: {names}", case.token)
-    missing = missing_cases(variants, node.cases)
-    if missing and node.cases[-1].tag != "else":
-        raise SourceError(f"match incompleto: falta {' e '.join(missing)}", node.token)
-
-
-def check_untyped_cases(node, enums):
-    """Check the cases against the enums that have them, since the type of the value is unknown."""
-    names = {option.value for case in node.cases for option in case.values}
-    candidates = [(enum, variants) for enum, variants in enums.items() if names <= set(variants)]
-    if not candidates:
-        raise SourceError(f"nenhum enum tem os casos: {', '.join(sorted(names))}", node.token)
-    failure = None
-    for enum, variants in candidates:
-        try:
-            check_cases(node, enum, variants)
-            return
-        except SourceError as error:
-            failure = error
-    raise failure

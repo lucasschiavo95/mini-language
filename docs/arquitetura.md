@@ -45,8 +45,10 @@ Os nós que declaram nomes guardam os tokens deles, que o editor usa para locali
 Parser, verificador, compilador e backend C têm um método por tipo de nó,
 escolhido por `NodeVisitor`. Para acrescentar um nó, crie o método em cada etapa.
 `lowering.py` traduz `match`, `+=` e `$"..."` para nós mais simples, e a VM e o
-backend C usam a mesma tradução. As regras dos casos de `match` ficam em `matching.py`,
-e as que dependem da declaração de um enum, em `enums.py`.
+backend C usam a mesma tradução. As regras dos casos de `match` ficam em `matching.py`:
+`Cases` decide pelo tipo o que cada nome é, encontra o que falta e recusa o caso que nunca seria escolhido. Ela trata os
+casos como linhas de uma tabela com uma coluna para cada valor de dentro. O verificador a chama com os tipos e, no modo
+dinâmico, o compilador a chama com o que as declarações informam.
 Um `if` ou `match` usado como valor é o mesmo nó do comando. `block_values.py` confere os blocos e troca a última
 expressão de cada um por `BlockValue`, que deixa o valor na pilha da VM ou o guarda em uma variável em C.
 `closures.py` decide se um nome é variável ou função e encontra as variáveis que cada função anônima guarda.

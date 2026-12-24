@@ -1,6 +1,6 @@
 """Translate match, compound and list assignment and $"..." strings to simpler nodes for the checker, the VM and the C backend."""
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Binary, Call, Formatted, Index, IsVariant, Literal, Member, SetField, SetIndex, Unary, Variable, VariantField,
+    Assign, Binary, Call, Constant, Formatted, Index, IsVariant, Literal, Member, SetField, SetIndex, Unary, Variable, VariantField,
 )
 from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.semantics.builtin_catalog import FORMAT
@@ -31,32 +31,60 @@ def subject(node):
 def branches(node):
     """Yield what each case tests, the statements that name its values, its guard and its body.
 
-    The last case needs no test, since the others left nothing else.
+    A case that accepts whatever is left has no test.
     """
     for case in node.cases:
-        yield None if case is node.cases[-1] else condition(case), binding(case), case.guard, case.body
+        value = at(case.token, Variable(SUBJECT))
+        names = [statement for pattern in case.patterns for statement in captures(pattern, value)]
+        yield None if case is node.cases[-1] else condition(case, value), names, case.guard, case.body
 
 
-def condition(case):
-    value = at(case.token, Variable(SUBJECT))
-    if case.values:
-        tests = [at(case.token, IsVariant(value, option.value) if case.tag == "enum" else Binary(value, "==", option))
-                 for option in case.values]
-        return balanced(case.token, "or", tests)
-    test = at(case.token, Call("is_some" if VARIANTS[case.tag] == "Option" else "is_ok", [value]))
-    return test if case.tag in ("Some", "Ok") else at(case.token, Unary("not", test))
+def condition(case, value):
+    """Return the condition for any of the patterns of a case, or None if one of them has nothing to test."""
+    options = [tests(pattern, value) for pattern in case.patterns]
+    if not all(options):
+        return None
+    return balanced(case.token, "or", [balanced(case.token, "and", option) for option in options])
 
 
-def binding(case):
-    """Return the statements that name the values inside a variant."""
-    value = at(case.token, Variable(SUBJECT))
-    if case.tag == "enum":
-        # The name _ stands for a field that the case does not use.
-        parts = [(name, VariantField(value, case.values[0].value, position))
-                 for position, name in enumerate(case.names) if name != "_"]
+def tests(pattern, value):
+    """Return the conditions for a value to fit a pattern. Each one can only be evaluated if those before it are true."""
+    token = pattern.token
+    if isinstance(pattern, Constant):
+        if pattern.high is None:
+            return [at(token, Binary(value, "==", pattern.low))]
+        return [at(token, Binary(value, ">=", pattern.low)), at(token, Binary(value, "<=", pattern.high))]
+    if pattern.capture:
+        return []
+    if pattern.name in VARIANTS:
+        test = at(token, Call("is_some" if VARIANTS[pattern.name] == "Option" else "is_ok", [value]))
+        result = [test if pattern.name in ("Some", "Ok") else at(token, Unary("not", test))]
     else:
-        parts = [(name, Call("unwrap_err" if case.tag == "Err" else "unwrap", [value])) for name in case.names]
-    return [at(case.token, Assign(name, at(case.token, part), declared=True)) for name, part in parts]
+        result = [] if pattern.fields else [at(token, IsVariant(value, pattern.name))]
+    return result + [test for part, inner in inside(pattern, value) for test in tests(part, inner)]
+
+
+def inside(pattern, value):
+    """Yield each pattern inside another with the expression that reads its value."""
+    for position, part in enumerate(pattern.parts or ()):
+        if pattern.name in VARIANTS:
+            inner = Call("unwrap_err" if pattern.name == "Err" else "unwrap", [value])
+        elif pattern.fields:
+            inner = Member(value, pattern.fields[position])
+            inner.name_token = None  # The program does not write the name of the field.
+        else:
+            inner = VariantField(value, pattern.name, position)
+        yield part, at(part.token, inner)
+
+
+def captures(pattern, value):
+    """Return the statements that name the values inside a pattern."""
+    if isinstance(pattern, Constant):
+        return []
+    if pattern.capture:
+        # The name _ stands for a value that the case does not use.
+        return [] if pattern.name == "_" else [at(pattern.token, Assign(pattern.name, value, declared=True))]
+    return [statement for part, inner in inside(pattern, value) for statement in captures(part, inner)]
 
 
 def update(node):

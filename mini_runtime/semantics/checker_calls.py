@@ -1,18 +1,18 @@
 """Static checks for calls of functions, constructors, built-ins and function values."""
 from mini_runtime.frontend.ast_nodes import CallValue, Function, FunctionName, Lambda, Literal, Member, dotted
-from mini_runtime.frontend.callargs import argument_order
+from mini_runtime.frontend.callargs import argument_order, changed_fields
 from mini_runtime.frontend.defaults import missing_arguments
-from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.enums import constant_variant, suggestion
+from mini_runtime.frontend.diagnostics import SourceError, suggestion
+from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.lowering import at
 from mini_runtime.runtime.regex import compile_pattern
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
-from mini_runtime.semantics.builtin_catalog import FORMAT
+from mini_runtime.semantics.builtin_catalog import COPY, FORMAT
 from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_functions import is_function
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, bind_type, complete_bindings, element_type, generic, is_list, list_type, split_type, substitute,
-    type_variables,
+    type_variables, unwrapping,
 )
 
 
@@ -41,6 +41,8 @@ class CallChecks:
             return self.value_call_type(node, kind, scope)
         constructor = self.constructor(node, node.name)
         builtin = (node.name in BUILTINS or node.name == FORMAT) and node.name not in self.functions and not constructor
+        if builtin and node.name == COPY:
+            return self.copy_type(node, scope)
         if node.labels and builtin:
             self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
         if node.name == "spawn":
@@ -64,6 +66,23 @@ class CallChecks:
             except ValueError as error:
                 self.error(node, str(error))
         return self.function_type(node, scope)
+
+    def copy_type(self, node, scope):
+        """Check copy(value, field: new) and return the type of the value."""
+        try:
+            names = changed_fields(node.labels, len(node.args))
+        except ValueError as error:
+            self.error(node, str(error))
+        kind = self.expression(node.args[0], scope)
+        fields = self.fields_of(kind)
+        if fields is None and (names or split_type(kind)[0] not in ("list", "dict")):
+            self.error(node.args[0], f"copy {'só troca campos de uma estrutura' if names else 'exige estrutura, lista ou dicionário'}, recebido {kind}")
+        for name, arg, token in zip(names, node.args[1:], node.label_tokens[1:] if names else ()):
+            if name not in fields:
+                raise SourceError(self.written(node, f"campo {name} não existe em {kind}{suggestion(name, fields)}"), token)
+            self.used(self.declared_type(kind), (name,), token)
+            self.require(arg, self.contextual(arg, scope, fields[name]), fields[name])
+        return kind
 
     def callee_type(self, node, scope):
         """Return the type of a call of a method or of the function that an expression gives."""
@@ -103,7 +122,7 @@ class CallChecks:
             hint = f"; escreva {name}({dotted(node.callee.value) or 'valor'}, ...)"
         else:
             methods = [item.rpartition(".")[2] for item in self.functions if item.rpartition(".")[0] == owner]
-            hint = suggestion(name, [*methods, *self.structs.get(owner, ())])
+            hint = suggestion(name, [*methods, *self.structs.get(owner, ())]) or unwrapping(owner)
         raise SourceError(self.written(node, f"{owner} não tem o método {name}{hint}"), node.callee.name_token)
 
     def called_variable(self, node, scope):

@@ -99,6 +99,11 @@ def generic(name, *args):
     return f"{name}[{', '.join(args)}]"
 
 
+def unwrapping(kind):
+    """Return a hint for a value used without opening the Option or Result that holds it."""
+    return "; use match ou unwrap para obter o valor" if split_type(kind)[0] in ("Option", "Result") else ""
+
+
 @lru_cache(maxsize=4096)
 def split_type(name):
     """Return the outer type name and a tuple with its arguments, which for a function end with its result."""

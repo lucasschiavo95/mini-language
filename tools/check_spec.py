@@ -1,12 +1,23 @@
-"""Executable examples for the Mini 2.20 specification."""
+"""Executable examples for the Mini 2.21 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.20"
+SPEC_VERSION = "2.21"
 CASES = [
+    ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
+    ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
+    ("match 5 { 5..1 { } else { } }", None, "está vazia"),
+    ("struct P { x: int, y: int }; enum E { A(p: P), B }; match Some(E.A(P(0, 4))) { Some(A(P(0, y))) { print(y) } Some(A(_)), Some(B) { } Nothing { } }", ["4"], None),
+    ("enum E { A, B }; match Some(E.B) { Some(A) { } Nothing { } }", None, "falta Some(B)"),
+    ("match Some(true) { Some(true) { } Nothing { } }", None, "falta Some(false)"),
+    ("match Some(1) { Some(n), Nothing { } }", None, "não pode dar nomes"),
+    ("struct P { x: int, y: list[int] }; let p = P(1, [2]); let q = copy(p, x: 5); append(q.y, 3); print(p); print(q)", ["P(x=1, y=[2, 3])", "P(x=5, y=[2, 3])"], None),
+    ("let a = [1]; let b = copy(a); append(b, 2); print(a); print(b)", ["[1]", "[1, 2]"], None),
+    ("fn f(n: int) -> int { while true { n += 1; if n > 5 { return n } } }; print(f(1))", ["6"], None),
+    ("fn f(n: int) -> int { while true { if n > 5 { break } } }", None, "todos os caminhos"),
     ("match Some(3) { Some(n) if n > 5 { print(1) } Some(n) if n > 2 { print(n) } else { print(0) } }", ["3"], None),
     ("match Some(3) { Some(n) if n > 5 { print(1) } Nothing { } }", None, "falta Some sem condição"),
     ("match 1 { 1 { } else if true { } }", None, "else não aceita condição"),

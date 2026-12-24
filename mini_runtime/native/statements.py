@@ -141,7 +141,7 @@ class NativeStatements:
                     self.statements(names, own, own_symbols)
                     with self.braces("{" if guard is None else f"if ({self.expr(guard, own, own_symbols)}) {{"):
                         self.statements(body, own, own_symbols)
-                        if condition is not None:
+                        if condition is not None or guard is not None:
                             self.line(f"goto {end};")
         self.line(f"{end}: ;")
 

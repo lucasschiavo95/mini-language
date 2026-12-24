@@ -53,3 +53,21 @@ for dia in range(7) {
         else { continue }
     }
 }
+
+# Um caso dentro do outro, com faixas de valores.
+struct Pedido { itens: int, cidade: string }
+enum Situacao { Novo, Enviado(pedido: Pedido) }
+
+fn aviso(situacao: Option[Situacao]) -> string {
+    return match situacao {
+        Some(Novo) { "aguardando" }
+        Some(Enviado(Pedido(0, _))) { "caixa vazia" }
+        Some(Enviado(Pedido(1..3, cidade))) { $"pacote para {cidade}" }
+        Some(Enviado(Pedido(itens, cidade))) { $"{itens} itens para {cidade}" }
+        Nothing { "sem pedido" }
+    }
+}
+for situacao in [Some(Situacao.Novo), Some(Situacao.Enviado(Pedido(3, "Recife"))),
+                 Some(Situacao.Enviado(Pedido(8, "Belém"))), Nothing()] {
+    print(aviso(situacao))
+}

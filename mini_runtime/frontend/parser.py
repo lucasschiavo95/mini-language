@@ -1,14 +1,14 @@
 """Recursive-descent parser for Mini statements."""
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Block, Break, Case, Continue, Enum, ExpressionStatement, For, Function, If, Index, Item, ListLiteral, Literal, Match,
-    Member, Print, Return, SetField, SetIndex, Struct, Try, Unpack, Update, Variable, While,
+    Assign, Block, Break, Case, Constant, Continue, Enum, ExpressionStatement, For, Function, If, Index, Item, ListLiteral, Match,
+    Member, Print, Return, SetField, SetIndex, Shape, Struct, Try, Unpack, Update, Variable, While,
 )
 from mini_runtime.frontend.cursor import KEYWORDS, TokenCursor
 from mini_runtime.frontend.declarations import DeclarationParser
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
 from mini_runtime.frontend.lowering import ELEMENT
-from mini_runtime.frontend.matching import VARIANTS, literal, validate_cases
+from mini_runtime.frontend.matching import VARIANTS, literal
 from mini_runtime.semantics.type_algebra import collection
 
 DECLARATIONS = {
@@ -275,54 +275,72 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
             start = self.current
             cases.append(self.mark(self.match_case(), start))
             self.separators()
-        node = Match(value, cases)
-        validate_cases(node, token)
-        return node
+        if not cases:
+            raise SourceError("match exige ao menos um caso", token)
+        for case in cases[:-1]:
+            if not case.patterns:
+                raise SourceError("else deve ser o último caso", case.token)
+        return Match(value, cases)
 
     def match_case(self):
-        tag, values, names = None, [], []
+        patterns, guard = [], None
         if self.accept("else"):
-            tag = "else"
-        elif self.current.value in VARIANTS:
-            tag = self.advance().value
-            if tag != "Nothing":
-                self.expect("(")
-                outer = self.open()
-                names.append(self.identifier())
-                self.close(")", outer)
-            elif self.accept("("):
-                self.close(")", self.open())
-        elif self.current.kind in ("NUMBER", "STRING") or self.current.value in ("-", "true", "false"):
-            values.append(self.match_value())
-            while self.accept(","):
-                values.append(self.match_value())
-        elif self.current.kind == "NAME" and self.current.value not in KEYWORDS:
-            tag = "enum"
-            values.append(self.variant_name())
-            if self.accept("("):
-                names = self.items(")", self.identifier)
-            while not names and self.accept(","):
-                values.append(self.variant_name())
-        else:
-            self.error("esperado caso: Some(nome), Nothing, Ok(nome), Err(nome), variante de enum, constantes ou else")
-        guard = None
-        if self.current.value == "if":
-            if tag == "else":
+            if self.current.value == "if":
                 self.error("else não aceita condição; use um if dentro do bloco")
-            self.advance()
-            guard = self.subject()
+        else:
+            patterns.append(self.case_pattern())
+            while self.accept(","):
+                patterns.append(self.case_pattern())
+            if self.accept("if"):
+                guard = self.subject()
         self.separators()
-        node = Case(tag, values, [name.value for name in names], self.block(), guard)
-        node.name_tokens = names
-        return node
+        return Case(patterns, self.block(), guard)
 
-    def variant_name(self):
+    def case_pattern(self, inside=False):
+        """Parse one of the values that a case accepts, which may be inside another."""
         token = self.current
-        name = self.name()
-        if self.current.value == ".":
-            self.advance()
-            self.error(f"escreva só o nome da variante, sem {name}.")
-        return self.mark(Literal(name), token)
+        if token.kind in ("NUMBER", "STRING") or token.value in ("-", "true", "false"):
+            return self.mark(self.constant_pattern(), token)
+        if token.kind != "NAME" or token.value in KEYWORDS:
+            self.error("esperado caso: Some(nome), Nothing, Ok(nome), Err(nome), variante de enum, estrutura, constante ou else")
+        name, member = self.name(), None
+        if name in VARIANTS:
+            return self.mark(Shape(name, self.variant_part(name)), token)
+        if self.accept("."):
+            member = self.identifier()
+            if self.current.value != "(":
+                raise SourceError(f"escreva só o nome da variante, sem {name}.", member)
+            name = f"{name}.{member.value}"
+        if name == "_" and not inside:
+            raise SourceError("use else para aceitar os outros valores", token)
+        parts = (self.items(")", lambda: self.case_pattern(True)) or None) if self.accept("(") else None
+        node = Shape(name, parts, capture=inside and parts is None and self.previous is token, structure=name)
+        node.member_token = member
+        return self.mark(node, token)
+
+    def variant_part(self, name):
+        """Parse what is inside Some, Ok or Err. Nothing may have empty parentheses."""
+        if name == "Nothing":
+            if self.accept("("):
+                self.close(")", self.open())
+            return None
+        self.expect("(")
+        outer = self.open()
+        part = self.case_pattern(True)
+        self.close(")", outer)
+        return [part]
+
+    def constant_pattern(self):
+        low = self.match_value()
+        if not self.accept(".."):
+            return Constant(low)
+        token = self.current
+        high = self.match_value()
+        if type(low.value) is not int or type(high.value) is not int:
+            raise SourceError("uma faixa como 1..5 exige dois valores int", token)
+        if low.value > high.value:
+            raise SourceError(f"a faixa {low.value}..{high.value} está vazia; o menor valor vem primeiro", token)
+        return Constant(low, high)
 
     def match_value(self):
         token = self.current

@@ -4,8 +4,7 @@ import re
 from mini_runtime.frontend.ast_nodes import (
     Binary, Call, CallValue, DictLiteral, FunctionName, If, Lambda, ListLiteral, Match, Member, NodeVisitor,
 )
-from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.enums import suggestion
+from mini_runtime.frontend.diagnostics import SourceError, suggestion
 from mini_runtime.semantics.checker_calls import CallChecks
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
 from mini_runtime.semantics.checker_expressions import ExpressionChecks
@@ -13,7 +12,7 @@ from mini_runtime.semantics.checker_functions import FunctionChecks
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
 from mini_runtime.semantics.checker_types import DeclaredTypes
-from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, split_type, merge_types, freezable
+from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, split_type, merge_types, freezable, unwrapping
 
 # The type argument that says what each variant holds.
 VARIANT_TYPES = {"Some": 0, "Ok": 0, "Err": -1}
@@ -61,6 +60,8 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
                 hint = f"; use parse_{expected} e trate o Result"
             elif expected == "string" and actual in ("int", "float", "bool"):
                 hint = '; use $"{valor}" para formar o texto'
+            elif split_type(expected)[0] not in ("Option", "Result") and compatible((split_type(actual)[1] or [actual])[0], expected):
+                hint = unwrapping(actual)
             self.error(node, f"esperado {expected}, recebido {actual}{hint}")
 
     def validate_type(self, node, name, variables=()):

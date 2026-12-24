@@ -7,9 +7,10 @@ from mini_runtime.frontend.ast_nodes import (
 from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.defaults import fill_defaults
-from mini_runtime.frontend.enums import check_untyped_cases, collect, constant_variant
+from mini_runtime.frontend.enums import collect, constant_variant
 from mini_runtime.frontend.lexer import tokenize
 from mini_runtime.frontend.lowering import at, branches, joined, method_call, store, structure_problem, subject, update
+from mini_runtime.frontend.matching import Cases
 from mini_runtime.frontend.methods import chosen_at_run_time, default_function, method_names, needs_defaults
 from mini_runtime.frontend.parser import Parser
 from mini_runtime.frontend.source import MAX_SOURCE_BYTES, validate_tree
@@ -282,8 +283,8 @@ class Compiler(NodeVisitor):
         self.expression(node.value)
 
     def statement_Match(self, node):
-        if node.family == "enum":
-            check_untyped_cases(node, self.enums)
+        if not getattr(node, "checked", False):
+            Cases(self.enums, self.structs).check(node)
         self.emit("ENTER")
         self.scope_depth += 1
         self.statement_Assign(subject(node))
@@ -297,7 +298,7 @@ class Compiler(NodeVisitor):
             self.statements(body)
             self.scope_depth -= 1
             self.emit("LEAVE")
-            if other is not None:
+            if other is not None or refused is not None:
                 ends.append(self.emit("JUMP", None))
             if refused is not None:
                 self.patch(refused)

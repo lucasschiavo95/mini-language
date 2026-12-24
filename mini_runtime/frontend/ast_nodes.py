@@ -188,25 +188,61 @@ class If:
 
 
 @dataclass
-class Case:
-    """One alternative of a match.
+class Constant:
+    """A case like 5, "a" or true, or a range like 1..5, which includes both ends."""
+    low: Literal
+    high: Literal | None = None
 
-    The tag is Some, Nothing, Ok, Err or else, "enum" when the values are
-    names of variants, or None when they are constants. The guard is the
-    condition after if, which may use the names.
+
+@dataclass
+class Shape:
+    """A case like Some(x), a variant of an enum or a structure, with a pattern for each value inside.
+
+    Without parts, whatever is inside is accepted. A capture is a name alone inside another case, which names the
+    value. The check of the cases turns it into a variant when the type has one with that name.
     """
-    tag: str | None
-    values: list
-    names: list
+    name: str
+    parts: list | None
+    capture: bool = False
+    structure: str | None = None  # The structure that the name stands for, if it is not a variant.
+    head: str | None = None  # What tells this shape from the others of the same type.
+    fields: list | None = None  # The names of the fields of a structure.
+
+    def __post_init__(self):
+        self.head = self.head or self.name
+
+
+@dataclass
+class Case:
+    """One alternative of a match, for any of its patterns. Without patterns, it is else.
+
+    The guard is the condition after if, which may use the names that the patterns give.
+    """
+    patterns: list
     body: list
     guard: object = None
+
+    @property
+    def captures(self):
+        """The patterns that give a name to a value, in order."""
+        found, pending = [], self.patterns[::-1]
+        while pending:
+            pattern = pending.pop()
+            if isinstance(pattern, Shape):
+                if pattern.capture and pattern.name != "_":
+                    found.append(pattern)
+                pending.extend(reversed(pattern.parts or ()))
+        return found
+
+    @property
+    def names(self):
+        return [pattern.name for pattern in self.captures]
 
 
 @dataclass
 class Match:
     value: object
     cases: list
-    family: str | None = None
 
 
 @dataclass
