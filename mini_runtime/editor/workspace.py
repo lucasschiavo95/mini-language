@@ -181,18 +181,21 @@ class Workspace:
                 path, position, self.member_uses(files, indexes, [path])) or (None, None)
             if symbol is None:
                 return capture and Resolved(path, capture, [(path, capture.token)], {path: source}, local)
-        # A text with the name of the function would keep the old one.
-        doubtful = any(name == symbol.name and symbol.scope is indexes[target].root and self.module(p, module) == target
-                       for p, index in indexes.items() for module, name in index.quoted)
         if symbol.member:
-            members = self.member_uses(files, indexes, [p for p in indexes if symbol.name in files[p]])
-            elsewhere.update(members)
-            doubtful = any(t.value == symbol.name and (p, key(t)) not in elsewhere
-                           for p, index in indexes.items()
-                           for t in (*index.doubts, *(index.captures if symbol.kind == "variant" else ())))
+            elsewhere.update(self.member_uses(files, indexes, [p for p in indexes if symbol.name in files[p]]))
         uses = {(target, key(t)): t for t in symbol.uses}
         uses.update({place: t for place, (_, other, t) in elsewhere.items() if other is symbol})
+        doubtful = self.doubtful(target, symbol, indexes, elsewhere)
         return Resolved(target, symbol, [(p, t) for (p, _), t in uses.items()], files, indexes[target], doubtful)
+
+    def doubtful(self, target, symbol, indexes, known):
+        """Tell whether a place that may name the symbol would keep the old name."""
+        if symbol.member:
+            return any(t.value == symbol.name and (p, key(t)) not in known for p, index in indexes.items()
+                       for t in (*index.doubts, *(index.captures if symbol.kind == "variant" else ())))
+        # A text may have the name of a function, as in spawn("name", 1).
+        return any(name == symbol.name and symbol.scope is indexes[target].root and self.module(p, module) == target
+                   for p, index in indexes.items() for module, name in index.quoted)
 
 
 def find(path, position, uses):

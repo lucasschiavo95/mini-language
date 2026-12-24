@@ -130,6 +130,25 @@ class CommandLineTests(unittest.TestCase):
         self.assertNotIn("Erro", output.getvalue())
         self.assertIn("42", output.getvalue())
 
+    def test_options_that_cannot_be_together(self):
+        source, compiled = self.write("a.mini", "print(1)"), self.root / "a.mbc"
+        self.assertEqual(self.mini("build", source, "-o", compiled).returncode, 0)
+        for arguments, message in {
+            ("print(1)", "-f", source): "arquivo ou código",
+            ("--repl", "--check"): "--repl deve ser usado sem",
+            ("print(1)", "--check", "-o", compiled): "--output ou --check",
+            ("print(1)", "--emit-c", "a.c", "--native", "a"): "--emit-c ou --native",
+            ("--check",): "Informe um arquivo ou código",
+            ("-f", compiled, "--check"): "use o código fonte",
+            ("-f", source, "-o", source): "substituiria o código fonte",
+            ("-f", source, "-o", "a.txt"): "arquivo .mbc",
+        }.items():
+            with self.subTest(arguments=arguments):
+                result = subprocess.run([sys.executable, str(ROOT / "main.py"), *map(str, arguments)], cwd=self.root,
+                                        capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(message, result.stderr)
+
     def test_cli_compiled_file(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)

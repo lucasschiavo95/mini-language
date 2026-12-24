@@ -1,12 +1,9 @@
-import tempfile
-import unittest
-from pathlib import Path
 
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.modules import link
 from mini_runtime.semantics.checker import diagnose
 from mini_runtime.tooling.runner import prepare
-from tests.support import output
+from tests.support import MiniTestCase, output
 
 MODULE = """fn dobro(n: int) -> int { return n * 2 }
 fn todos(xs: list[int]) -> list[int] { return parallel_map("dobro", xs) }
@@ -15,15 +12,12 @@ fn quebra(n: int) -> int { let xs: list[int] = []; return xs[n] }
 """
 
 
-class ModuleTaskTests(unittest.TestCase):
+class ModuleTaskTests(MiniTestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
-        (self.root / "util.mini").write_text(MODULE, encoding="utf-8")
+        self.write("util", MODULE)
 
     def run_source(self, source):
-        return output(prepare("import util\n" + source, self.root, typed=True))
+        return output(prepare("import util\n" + source, self.folder, typed=True))
 
     def test_tasks_inside_module_find_local_functions(self):
         self.assertEqual(self.run_source("print(util.todos([1, 2])); print(util.tarefa(21))"),
@@ -39,5 +33,5 @@ class ModuleTaskTests(unittest.TestCase):
         self.assertNotIn("__m", str(caught.exception))
 
     def test_checker_error_uses_source_name(self):
-        nodes = link(parse_source('import util\nprint(util.dobro("a", 1))'), self.root)
+        nodes = link(parse_source('import util\nprint(util.dobro("a", 1))'), self.folder)
         self.assertNotIn("__m", str(diagnose(nodes)[0]))

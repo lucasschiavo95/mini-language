@@ -1,15 +1,13 @@
 """Methods of structures and enums."""
-import tempfile
 import time
 import unittest
-from pathlib import Path
 
 from mini_runtime.bytecode.format import dump, load
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.formatter import format_source
 from mini_runtime.semantics.checker import check
 from mini_runtime.tooling.runner import prepare
-from tests.support import output
+from tests.support import MiniTestCase, output
 
 ACCOUNT = """
 struct Conta {
@@ -27,20 +25,13 @@ let c = Conta("Ana")
 """
 
 
-class MethodTests(unittest.TestCase):
-    def assert_output(self, source, expected, folder="."):
-        """Check the output with and without types and optimization."""
-        for typed, optimize in ((True, False), (True, True), (False, False), (False, True)):
-            with self.subTest(typed=typed, optimize=optimize):
-                code = prepare(source, folder, typed=typed, optimize=optimize)
-                self.assertEqual(output(code), expected)
-                if typed:
-                    self.assertNotIn("METHOD", str(code))
+class MethodTests(MiniTestCase):
+    def assert_output(self, source, expected):
+        super().assert_output(source, expected)
+        self.assertNotIn("METHOD", str(prepare(source, self.folder, typed=True)))
 
     def assert_refused(self, cases, typed=True, prefix=ACCOUNT):
-        for source, message in cases.items():
-            with self.subTest(source=source, typed=typed), self.assertRaisesRegex(ValueError, message):
-                output(prepare(prefix + source, ".", typed=typed))
+        super().assert_refused(cases, typed, prefix)
 
     def test_calls(self):
         cases = {
@@ -83,20 +74,18 @@ let b = B(diga); print(b.m(troca(b)))
                            "let a = A(1); print(a.f()); print(a.f()); print(a.f([1, 2]))", ["1", "1", "3"])
 
     def test_methods_of_a_module(self):
-        with tempfile.TemporaryDirectory() as directory:
-            Path(directory, "m.mini").write_text(
-                "struct P { x: int; fn mais(p, n: int = 1) -> P { p.x += n; return p } }\n"
-                "enum E { A, B(n: int); fn nome(e) -> string { return if e == E.A { \"a\" } else { \"b\" } } }\n"
-                "const ZERO = P(0)\nfn novo() -> P { return P(5).mais() }\n", encoding="utf-8")
-            self.assert_output("import m as k\nstruct m { x: int; fn novo(a) -> int { return a.x }; fn mais(a) -> int { return 0 } }\n"
-                               "print(k.novo().mais(2)); print(k.ZERO.mais().mais(n: 3)); print(k.E.A.nome() + k.E.B(1).nome())\n"
-                               "print(m(8).novo() + m(1).mais()); let ps: list[k.P] = [k.P(1)]; print(ps[0].mais().x)",
-                               ["P(x=8)", "P(x=4)", "ab", "8", "2"], directory)
-            for typed in (True, False):
-                for source, message in {"m.P.mais(m.P(1))": r"mais é um método; escreva valor\.mais",
-                                        'spawn("m.P.mais", m.P(1))': "mais é um método"}.items():
-                    with self.subTest(source=source, typed=typed), self.assertRaisesRegex(ValueError, message):
-                        prepare("import m\n" + source, directory, typed=typed)
+        self.write("m", "struct P { x: int; fn mais(p, n: int = 1) -> P { p.x += n; return p } }\n"
+                        "enum E { A, B(n: int); fn nome(e) -> string { return if e == E.A { \"a\" } else { \"b\" } } }\n"
+                        "const ZERO = P(0)\nfn novo() -> P { return P(5).mais() }\n")
+        self.assert_output("import m as k\nstruct m { x: int; fn novo(a) -> int { return a.x }; fn mais(a) -> int { return 0 } }\n"
+                           "print(k.novo().mais(2)); print(k.ZERO.mais().mais(n: 3)); print(k.E.A.nome() + k.E.B(1).nome())\n"
+                           "print(m(8).novo() + m(1).mais()); let ps: list[k.P] = [k.P(1)]; print(ps[0].mais().x)",
+                           ["P(x=8)", "P(x=4)", "ab", "8", "2"])
+        for typed in (True, False):
+            for source, message in {"m.P.mais(m.P(1))": r"mais é um método; escreva valor\.mais",
+                                    'spawn("m.P.mais", m.P(1))': "mais é um método"}.items():
+                with self.subTest(source=source, typed=typed), self.assertRaisesRegex(ValueError, message):
+                    prepare("import m\n" + source, self.folder, typed=typed)
 
     def test_declaration_errors(self):
         cases = {
@@ -148,10 +137,9 @@ let b = B(diga); print(b.m(troca(b)))
 
     def test_bytecode_without_types(self):
         code = Compiler().program(parse_source(ACCOUNT + "print(c.mais(nota: \"b\").ver())"))
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory, "x.mbc")
-            path.write_bytes(dump(code))
-            self.assertEqual(output(load(path)), ["b", "Ana=1"])
+        path = self.folder / "x.mbc"
+        path.write_bytes(dump(code))
+        self.assertEqual(output(load(path)), ["b", "Ana=1"])
 
     def test_long_chains_are_checked_in_linear_time(self):
         start = time.perf_counter()

@@ -4,21 +4,13 @@ import unittest
 from pathlib import Path
 
 from mini_runtime.editor.symbols import Symbols
-from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.frontend.formatter import format_source
+from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.semantics.checker import diagnose
 from mini_runtime.tooling.runner import prepare
-from tests.support import compile_typed, output, run
+from tests.support import MiniTestCase, output, run
 
 
-class BlockValueTests(unittest.TestCase):
-    def assert_output(self, source, expected):
-        """Run a program typed, optimized, formatted and in the untyped mode."""
-        for mode, code in (("typed", compile_typed(source)), ("optimized", prepare(source, ".", typed=True, optimize=True)),
-                           ("formatted", compile_typed(format_source(source))), ("untyped", Compiler().program(parse_source(source)))):
-            with self.subTest(mode=mode, source=source):
-                self.assertEqual(output(code), expected)
-
+class BlockValueTests(MiniTestCase):
     def assert_error(self, source, message):
         with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
             run(source, typed=True)

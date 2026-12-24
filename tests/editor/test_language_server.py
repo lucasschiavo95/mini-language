@@ -1,10 +1,10 @@
 """Symbols, diagnostics and the LSP server."""
 import io
-import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 
@@ -20,18 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def messages(data):
-    stream = io.BytesIO(data)
-    result = []
-    while stream.tell() < len(data):
-        headers = {}
-        while True:
-            line = stream.readline()
-            if line == b"\r\n":
-                break
-            name, value = line.decode().split(":", 1)
-            headers[name.lower()] = value.strip()
-        result.append(json.loads(stream.read(int(headers["content-length"]))))
-    return result
+    return list(iter(partial(read_message, io.BytesIO(data)), None))
 
 
 class LanguageServerTests(unittest.TestCase):
@@ -92,13 +81,7 @@ print(value)
                  ("main", 3, 20): {"geo": 1, "main": 1}}
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory).resolve()
-            for name, text in files.items():
-                (folder / f"{name}.mini").write_text(text, encoding="utf-8")
-            for (name, line, column), expected in cases.items():
-                with self.subTest(file=name, line=line, column=column):
-                    changes = self.rename(folder / f"{name}.mini", files[name], line, column)
-                    self.assertEqual({path.stem: len(edits) for path, edits in changes.items()}, expected)
-                    self.check_renamed(folder, files, changes)
+            self.assert_renames(folder, files, cases)
 
     def test_lsp_rename_only_selected_scope(self):
         uri = (ROOT / "sample.mini").as_uri()
@@ -236,13 +219,7 @@ print(value)
         }
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory).resolve()
-            for name, text in files.items():
-                (folder / f"{name}.mini").write_text(text, encoding="utf-8")
-            for (name, line, column), expected in cases.items():
-                with self.subTest(file=name, line=line, column=column):
-                    changes = self.rename(folder / f"{name}.mini", files[name], line, column)
-                    self.assertEqual({path.stem: len(edits) for path, edits in changes.items()}, expected)
-                    self.check_renamed(folder, files, changes)
+            self.assert_renames(folder, files, cases)
             for source, expected in {"import precos as p\nlet x = 1\nprint(p.ta": ["Item", "padrao", "taxa", "total"],
                                      "import precos as p\nprint(precos.": [], "let p = 1\np.": []}.items():
                 with self.subTest(completion=source):
@@ -382,6 +359,16 @@ print(m.Outra(1).ver())
         found = server.rename({"textDocument": document, "position": {"line": line - 1, "character": column - 1},
                                "newName": "novo_nome"})
         return {lsp.path_for(uri): edits for uri, edits in found["changes"].items()}
+
+    def assert_renames(self, folder, files, cases):
+        """Rename what is at each place and check how many edits each file gets."""
+        for name, text in files.items():
+            (folder / f"{name}.mini").write_text(text, encoding="utf-8")
+        for (name, line, column), expected in cases.items():
+            with self.subTest(file=name, line=line, column=column):
+                changes = self.rename(folder / f"{name}.mini", files[name], line, column)
+                self.assertEqual({path.stem: len(edits) for path, edits in changes.items()}, expected)
+                self.check_renamed(folder, files, changes)
 
     def check_renamed(self, folder, files, changes):
         """Check that the project still has no errors after the edits."""

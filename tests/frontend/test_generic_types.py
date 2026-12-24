@@ -1,14 +1,11 @@
 """Type parameters of structures and enums."""
-import tempfile
 import unittest
-from pathlib import Path
 
 from mini_runtime.bytecode.format import dump, load
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.formatter import format_source
 from mini_runtime.semantics.checker import check, diagnose
-from mini_runtime.tooling.runner import prepare
-from tests.support import output
+from tests.support import MiniTestCase, output
 
 TYPES = """
 struct Pilha[T] {
@@ -30,17 +27,8 @@ fn uma[T](x: T) -> Pilha[T] { return nova().mais(x) }
 """
 
 
-class GenericTypeTests(unittest.TestCase):
-    def assert_output(self, source, expected, folder=".", prefix=TYPES):
-        """Check the output with and without types and optimization."""
-        for typed, optimize in ((True, False), (True, True), (False, False), (False, True)):
-            with self.subTest(source=source, typed=typed, optimize=optimize):
-                self.assertEqual(output(prepare(prefix + source, folder, typed=typed, optimize=optimize)), expected)
-
-    def assert_refused(self, cases, typed=True, prefix=TYPES):
-        for source, message in cases.items():
-            with self.subTest(source=source, typed=typed), self.assertRaisesRegex(ValueError, message):
-                output(prepare(prefix + source, ".", typed=typed))
+class GenericTypeTests(MiniTestCase):
+    PREFIX = TYPES
 
     def test_values(self):
         cases = {
@@ -125,27 +113,24 @@ class GenericTypeTests(unittest.TestCase):
                            "let e: Elo[int] = cadeia(3000, Elo()); print(e.v)", ["Nothing"], prefix="")
 
     def test_modules(self):
-        with tempfile.TemporaryDirectory() as folder:
-            Path(folder, "m.mini").write_text(
-                "struct Caixa[T] { v: T; fn com[U](c, u: U) -> Par[T, U] { return Par(c.v, u) } }\nstruct Par[A, B] { a: A, b: B }\n"
-                "enum Talvez[T] { Sim(x: T), Nao; fn ou(t, p: T) -> T { return match t { Sim(x) { x } else { p } } } }\n"
-                "const UM: Caixa[int] = Caixa(1)\n", encoding="utf-8")
-            self.assert_output("import m\nlet c: m.Caixa[string] = m.Caixa(\"x\")\nprint(c.com(m.UM))\nlet t: m.Talvez[m.Caixa[int]] = m.Talvez.Nao\n"
-                               "print(t.ou(m.UM)); print(m.Talvez.Sim(2).ou(1))",
-                               ["Par(a=x, b=Caixa(v=1))", "Caixa(v=1)", "2"], folder, "")
+        self.write("m", "struct Caixa[T] { v: T; fn com[U](c, u: U) -> Par[T, U] { return Par(c.v, u) } }\nstruct Par[A, B] { a: A, b: B }\n"
+                        "enum Talvez[T] { Sim(x: T), Nao; fn ou(t, p: T) -> T { return match t { Sim(x) { x } else { p } } } }\n"
+                        "const UM: Caixa[int] = Caixa(1)\n")
+        self.assert_output("import m\nlet c: m.Caixa[string] = m.Caixa(\"x\")\nprint(c.com(m.UM))\nlet t: m.Talvez[m.Caixa[int]] = m.Talvez.Nao\n"
+                           "print(t.ou(m.UM)); print(m.Talvez.Sim(2).ou(1))",
+                           ["Par(a=x, b=Caixa(v=1))", "Caixa(v=1)", "2"], prefix="")
 
     def test_bytecode(self):
         source = TYPES + "let p: Pilha[int] = Pilha(); print(p.mais(1)); print(Arvore.No(Arvore.Folha, 1, Arvore.Folha))"
         nodes = parse_source(source)
         check(nodes)
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder, "p.mbc")
-            path.write_bytes(dump(Compiler().program(nodes), True))
-            self.assertEqual(output(load(path)), ["Pilha(itens=[1])", "No(esq=Folha, valor=1, dir=Folha)"])
-            for old, new in (('["T"]', '["T", "T"]'), ('["T"]', '[1]'), ('list[T]', 'list[T, T]'), ('Arvore[T]', 'Arvore[T')):
-                path.write_text(dump(Compiler().program(nodes), True).decode().replace(old, new), encoding="utf-8")
-                with self.subTest(new=new), self.assertRaisesRegex(ValueError, "inválid"):
-                    load(path)
+        path = self.folder / "p.mbc"
+        path.write_bytes(dump(Compiler().program(nodes), True))
+        self.assertEqual(output(load(path)), ["Pilha(itens=[1])", "No(esq=Folha, valor=1, dir=Folha)"])
+        for old, new in (('["T"]', '["T", "T"]'), ('["T"]', '[1]'), ('list[T]', 'list[T, T]'), ('Arvore[T]', 'Arvore[T')):
+            path.write_text(dump(Compiler().program(nodes), True).decode().replace(old, new), encoding="utf-8")
+            with self.subTest(new=new), self.assertRaisesRegex(ValueError, "inválid"):
+                load(path)
 
     def test_formatter(self):
         self.assertEqual(format_source("struct P[T, U] {\na: T\nfn f(p) -> P[T, U] {\nreturn p\n}\n}\n"),

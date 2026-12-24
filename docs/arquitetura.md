@@ -109,7 +109,7 @@ não substitui as políticas de execução ou o isolamento do sistema operaciona
 
 `editor/symbols.py` resolve símbolos por escopo para o servidor LSP, com os tipos que o próprio arquivo informa
 (`local_types.py`).
-`tooling/runner.py` prepara e executa programas para `mini` e `main.py`.
+`tooling/runner.py` prepara e executa programas para `mini` e `main.py`, que leem as opções.
 `packages/project.py` cuida de projetos e pacotes e `frontend/formatter.py`
 formata o código fonte.
 A extensão do VS Code registra os recursos do editor em `vscode/extension.js`

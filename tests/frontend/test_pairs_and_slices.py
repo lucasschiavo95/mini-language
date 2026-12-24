@@ -6,20 +6,10 @@ from mini_runtime.bytecode.verifier import verify
 from mini_runtime.editor.symbols import Symbols
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.runtime.vm import execute
-from mini_runtime.semantics.checker import check
-from tests.support import output, run, run_typed
+from tests.support import MiniTestCase, output, run, run_typed
 
 
-class PairTests(unittest.TestCase):
-    def assert_refused(self, cases):
-        for source, message in cases.items():
-            with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
-                check(parse_source(source))
-
-    def assert_output(self, source, expected):
-        self.assertEqual(run_typed(source), expected)
-        self.assertEqual(output(Compiler().program(parse_source(source))), expected)
-
+class PairTests(MiniTestCase):
     def test_loops_with_two_names(self):
         self.assert_output("""
 let d = {"a": 1, "b": 2}

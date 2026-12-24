@@ -84,19 +84,19 @@ def type_names(value):
 
 # Checks for the operands of each instruction and the message for invalid ones.
 OPERANDS = {
-    **{op: ((), "") for op in (
-        "PROPAGATE", "ENTER", "LEAVE", "INDEX", "RETURN", "NEG", "NOT", "CHECK_BOOL", "ADD", "SUB", "MUL", "DIV",
-        "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "RETURN_NOTHING", "PRINT", "POP", "ITER_INIT", "ITER_END",
-        "IDIV", "SLICE", "ITER_PAIRS", "ITER_VALUE")},
+    **dict.fromkeys((
+        "PROPAGATE", "ENTER", "LEAVE", "INDEX", "SLICE", "RETURN", "RETURN_NOTHING", "NEG", "NOT", "CHECK_BOOL", "ADD", "SUB",
+        "MUL", "DIV", "IDIV", "MOD", "EQ", "NE", "LT", "LE", "GT", "GE", "IN", "PRINT", "POP", "ITER_INIT", "ITER_END",
+        "ITER_PAIRS", "ITER_VALUE"), ((), "")),
     "PUSH": ((constant,), "Constante inválida"),
     "LOAD": ((text,), "Variável inválida"),
-    **{op: ((text, valid_type), "Variável inválida") for op in ("DECLARE", "CONST", "STORE")},
-    **{op: ((count,), "Tamanho inválido") for op in ("LIST", "DICT", "UNWIND")},
+    **dict.fromkeys(("DECLARE", "CONST", "STORE"), ((text, valid_type), "Variável inválida")),
+    **dict.fromkeys(("LIST", "DICT", "UNWIND"), ((count,), "Tamanho inválido")),
     "UNPACK": ((count, text), "Separação inválida"),
-    **{op: ((count,), "Salto inválido") for op in ("JUMP", "JUMP_IF_FALSE", "ITER_NEXT")},
+    **dict.fromkeys(("JUMP", "JUMP_IF_FALSE", "ITER_NEXT"), ((count,), "Salto inválido")),
     "LOOP_DISPATCH": ((count, count, count), "Destino de laço inválido"),
     "ESCAPE": ((lambda value: value in ("break", "continue"),), "Saída de laço inválida"),
-    **{op: ((text,), "Campo inválido") for op in ("FIELD", "SET_FIELD", "METHOD")},
+    **dict.fromkeys(("FIELD", "SET_FIELD", "METHOD"), ((text,), "Campo inválido")),
     "SET_INDEX": ((optional_text,), "Destino inválido"),
     "CALL": ((text, count), "Chamada inválida"),
     "CALL_NAMED": ((text, count, labels), "Chamada inválida"),

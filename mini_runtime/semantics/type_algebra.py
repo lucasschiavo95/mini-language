@@ -236,6 +236,7 @@ def all_match(values, annotation, bindings):
 
 
 def matches(value, annotation, bindings=None):
+    """Tell whether a value has a type."""
     if annotation is None or annotation == "?":
         return True
     primitive = PRIMITIVES.get(annotation)
@@ -243,30 +244,49 @@ def matches(value, annotation, bindings=None):
         return type(value) is primitive
     bindings = bindings if bindings is not None else {}
     base, args = split_type(annotation)
-    if base == "Frozen" and len(args) == 1:
-        return isinstance(value, Frozen) and matches(thaw(value), args[0], bindings)
     if annotation in bindings:
         return compatible(value_type(value), bindings[annotation])
     if base == "fn":
         return isinstance(value, FunctionValue) and compatible(value.type_name, substitute(annotation, bindings))
-    if base == "Task" and len(args) == 1:
-        return isinstance(value, Task) and compatible(value.result_type, args[0])
-    if base == "list" and len(args) == 1:
-        return type(value) is list and all_match(value, args[0], bindings)
-    if base == "dict" and len(args) == 2:
-        return (type(value) is dict and all_match(value, args[0], bindings)
-                and all_match(value.values(), args[1], bindings))
-    if base == "Option" and len(args) == 1:
-        return isinstance(value, Variant) and value.tag in ("Some", "Nothing") and (
-            value.tag == "Nothing" or matches(value.value, args[0], bindings))
-    if base == "Result" and len(args) == 2:
-        return isinstance(value, Variant) and value.tag in ("Ok", "Err") and matches(
-            value.value, args[0 if value.tag == "Ok" else 1], bindings)
+    count, test = MATCHES.get(base, (None, None))
+    if count == len(args):
+        return test(value, args, bindings)
     if isinstance(value, JsonValue):
         return annotation == "json"
     if isinstance(value, Record):
         return value.kind == annotation or bool(value.bindings) and record_matches(value, annotation)
     return value_type(value) == annotation
+
+
+def frozen_matches(value, args, bindings):
+    return isinstance(value, Frozen) and matches(thaw(value), args[0], bindings)
+
+
+def task_matches(value, args, bindings):
+    return isinstance(value, Task) and compatible(value.result_type, args[0])
+
+
+def list_matches(value, args, bindings):
+    return type(value) is list and all_match(value, args[0], bindings)
+
+
+def dict_matches(value, args, bindings):
+    return type(value) is dict and all_match(value, args[0], bindings) and all_match(value.values(), args[1], bindings)
+
+
+def option_matches(value, args, bindings):
+    return isinstance(value, Variant) and (
+        value.tag == "Nothing" or value.tag == "Some" and matches(value.value, args[0], bindings))
+
+
+def result_matches(value, args, bindings):
+    return isinstance(value, Variant) and value.tag in ("Ok", "Err") and matches(
+        value.value, args[0 if value.tag == "Ok" else 1], bindings)
+
+
+# How many types each generic type has inside and how to check a value of it.
+MATCHES = {"Frozen": (1, frozen_matches), "Task": (1, task_matches), "list": (1, list_matches),
+           "dict": (2, dict_matches), "Option": (1, option_matches), "Result": (2, result_matches)}
 
 
 def record_matches(value, annotation):

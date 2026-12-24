@@ -1,37 +1,16 @@
 """Enum declarations, values, cases and their errors."""
-import tempfile
-import unittest
-from pathlib import Path
 
-from mini_runtime.bytecode.format import load, save
-from mini_runtime.bytecode.optimizer import optimize_code
 from mini_runtime.editor.symbols import Symbols
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.semantics.checker import check
 from mini_runtime.tooling.runner import prepare
-from tests.support import output, run_typed
+from tests.support import MiniTestCase, output, run_typed
 
 SHAPES = "enum Forma { Circulo(raio: float), Retangulo(largura: float, altura: float), Ponto }\n"
 TREE = "enum Arvore { Folha(valor: int); No(esquerda: Arvore, direita: Arvore) }\n"
 
 
-class EnumTests(unittest.TestCase):
-    def assert_output(self, source, expected):
-        code = Compiler().program(parse_source(source))
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "enum.mbc"
-            save(path, optimize_code(code))
-            programs = {"untyped": code, "file": load(path), "typed": prepare(source, ".", typed=True, optimize=True)}
-            for mode, program in programs.items():
-                with self.subTest(mode=mode):
-                    self.assertEqual(output(program), expected)
-
-    def assert_refused(self, cases, prefix="", action=check):
-        for source, message in cases.items():
-            with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
-                action(parse_source(prefix + source))
-
+class EnumTests(MiniTestCase):
     def test_values(self):
         self.assert_output(SHAPES + """
 let r = Forma.Retangulo(altura: 2.0, largura: 1.0)
@@ -102,7 +81,7 @@ print(len(itens))
             "enum len { X }": "reservado",
         }
         self.assert_refused(errors)
-        self.assert_refused(errors, action=lambda nodes: Compiler().program(nodes))
+        self.assert_refused(errors, typed=False)
         self.assert_refused({
             "enum A { X(a: Coisa) }": "tipo desconhecido: Coisa",
             "enum A { X }; struct A { x: int }": "duplicada ou reservada: A",
@@ -138,7 +117,7 @@ print(len(itens))
         }
         cases = {f"let f = Forma.Ponto; match f {{ {text} }}": message for text, message in errors.items()}
         self.assert_refused(cases, prefix=SHAPES)
-        self.assert_refused(cases, prefix=SHAPES, action=lambda nodes: Compiler().program(nodes))
+        self.assert_refused(cases, prefix=SHAPES, typed=False)
         self.assert_refused({
             "match 1 { Ponto { } else { } }": "os casos são de um enum, recebido int",
             "match Forma.Ponto { Some(x) { } Nothing { } }": "exigem Option",
@@ -156,12 +135,11 @@ print(len(itens))
                     output(Compiler().program(parse_source(SHAPES + source)))
 
     def test_enum_with_the_name_of_a_module(self):
-        with tempfile.TemporaryDirectory() as directory:
-            Path(directory, "cor.mini").write_text("fn azul() -> int { return 1 }", encoding="utf-8")
-            with self.assertRaisesRegex(SourceError, "cor já é o nome de um módulo"):
-                prepare("import cor\nenum cor { azul }", directory, typed=True)
-            self.assertEqual(output(prepare("import cor\nenum Cor { azul(n: int) }\nprint(Cor.azul(cor.azul()))",
-                                            directory, typed=True)), ["azul(n=1)"])
+        self.write("cor", "fn azul() -> int { return 1 }")
+        with self.assertRaisesRegex(SourceError, "cor já é o nome de um módulo"):
+            prepare("import cor\nenum cor { azul }", self.folder, typed=True)
+        self.assertEqual(output(prepare("import cor\nenum Cor { azul(n: int) }\nprint(Cor.azul(cor.azul()))",
+                                        self.folder, typed=True)), ["azul(n=1)"])
 
     def test_names_can_be_found(self):
         source = ("enum Cor { Azul(tom: int); Verde }\n"

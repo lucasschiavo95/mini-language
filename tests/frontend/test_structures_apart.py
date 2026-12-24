@@ -1,26 +1,13 @@
 """Variables for the fields of a structure, as in let Point(x, y) = point."""
-import tempfile
-import unittest
-from pathlib import Path
 
-from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.semantics.checker import check
-from mini_runtime.tooling.runner import prepare
-from tests.support import output
+from tests.support import MiniTestCase
 
 PREFIX = "struct P { x: int, y: int }; "
 
 
-class StructureApartTests(unittest.TestCase):
-    def assert_output(self, source, expected, folder="."):
-        for options in ({"typed": True}, {"typed": True, "optimize": True}, {"typed": False}):
-            with self.subTest(**options):
-                self.assertEqual(output(prepare(source, folder, **options)), expected)
-
-    def assert_refused(self, cases, action=check):
-        for source, message in cases.items():
-            with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
-                action(parse_source(PREFIX + source))
+class StructureApartTests(MiniTestCase):
+    def assert_refused(self, cases, typed=True):
+        super().assert_refused(cases, typed, PREFIX)
 
     def test_declarations(self):
         self.assert_output("""
@@ -59,11 +46,9 @@ print(dobro(4)); print(map([1, 2], dobro))
 """, ["z!", "2.5", "8", "[2, 4]"])
 
     def test_structures_of_modules(self):
-        with tempfile.TemporaryDirectory() as directory:
-            Path(directory, "geo.mini").write_text(
-                "struct P { x: int, y: int }\nfn soma(p: P) -> int { let P(x, y) = p; return x + y }", encoding="utf-8")
-            self.assert_output("import geo\nimport geo as g\nstruct P { nome: string }\nlet geo.P(x, y) = geo.P(3, 4)\nlet P(n) = P(\"a\")\n"
-                               "for g.P(a, _) in [g.P(x, y)] { print($\"{n}{a}{y}\") }\nprint(geo.soma(geo.P(x, y)))", ["a34", "7"], directory)
+        self.write("geo", "struct P { x: int, y: int }\nfn soma(p: P) -> int { let P(x, y) = p; return x + y }")
+        self.assert_output("import geo\nimport geo as g\nstruct P { nome: string }\nlet geo.P(x, y) = geo.P(3, 4)\nlet P(n) = P(\"a\")\n"
+                           "for g.P(a, _) in [g.P(x, y)] { print($\"{n}{a}{y}\") }\nprint(geo.soma(geo.P(x, y)))", ["a34", "7"])
 
     def test_errors(self):
         cases = {
@@ -87,7 +72,7 @@ print(dobro(4)); print(map([1, 2], dobro))
             "let m.P[int](a, b) = P(1, 2)": "escreva só o nome da estrutura",
         }
         self.assert_refused(cases)
-        self.assert_refused(cases, action=lambda nodes: output(Compiler().program(nodes)))
+        self.assert_refused(cases, typed=False)
         self.assert_refused({
             "let PP(a, b) = P(1, 2)": "PP não é uma estrutura; você quis dizer 'P'",
             "let P(a, b) = P(1, 2); let c: string = a": "esperado string, recebido int",
