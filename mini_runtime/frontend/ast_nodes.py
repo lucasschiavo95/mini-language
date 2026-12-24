@@ -207,9 +207,19 @@ class Shape:
     structure: str | None = None  # The structure that the name stands for, if it is not a variant.
     head: str | None = None  # What tells this shape from the others of the same type.
     fields: list | None = None  # The names of the fields of a structure.
+    type_name: str | None = None  # The type of the value that a capture names, if it is known.
 
     def __post_init__(self):
         self.head = self.head or self.name
+
+
+def captures(pattern):
+    """Return the patterns inside another that give a name to a value, in order."""
+    if isinstance(pattern, Constant):
+        return []
+    if pattern.capture:
+        return [] if pattern.name == "_" else [pattern]  # The name _ stands for a value that the case does not use.
+    return [item for part in pattern.parts or () for item in captures(part)]
 
 
 @dataclass
@@ -223,20 +233,9 @@ class Case:
     guard: object = None
 
     @property
-    def captures(self):
-        """The patterns that give a name to a value, in order."""
-        found, pending = [], self.patterns[::-1]
-        while pending:
-            pattern = pending.pop()
-            if isinstance(pattern, Shape):
-                if pattern.capture and pattern.name != "_":
-                    found.append(pattern)
-                pending.extend(reversed(pattern.parts or ()))
-        return found
-
-    @property
     def names(self):
-        return [pattern.name for pattern in self.captures]
+        """The names that the case gives to values. Every pattern gives the same ones."""
+        return [item.name for item in captures(self.patterns[0])] if self.patterns else []
 
 
 @dataclass

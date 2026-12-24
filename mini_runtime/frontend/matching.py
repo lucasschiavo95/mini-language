@@ -1,11 +1,11 @@
 """Rules for the cases of a match statement."""
-from mini_runtime.frontend.ast_nodes import Constant, Literal, Shape, Unary
+from mini_runtime.frontend.ast_nodes import Constant, Literal, Shape, Unary, captures
+from mini_runtime.frontend.coverage import Coverage
 from mini_runtime.frontend.diagnostics import SourceError, suggestion
-from mini_runtime.semantics.type_algebra import split_type
+from mini_runtime.semantics.type_algebra import merge_types, split_type
 
 VARIANTS = {"Some": "Option", "Nothing": "Option", "Ok": "Result", "Err": "Result"}
 LITERALS = {int: "int", str: "string", bool: "bool"}
-MAX_WORK = 2_000_000  # Cases compared before giving up on a match with too many combinations.
 
 
 def literal(node, token):
@@ -26,13 +26,6 @@ def family(pattern):
     return None if pattern.capture else VARIANTS.get(pattern.name, "enum")
 
 
-def exact(pattern):
-    """Return the value of a constant that is not a range, or None. The type keeps true apart from 1."""
-    if isinstance(pattern, Constant) and pattern.high is None:
-        return type(pattern.low.value), pattern.low.value
-    return None
-
-
 class Cases:
     """Check the cases of a match, given the type of its value.
 
@@ -45,21 +38,34 @@ class Cases:
         self.variants_of = variants_of or (lambda kind: enums.get(split_type(kind)[0]))
         self.fields_of = fields_of or (lambda kind: structs.get(split_type(kind)[0]))
         self.used = used or (lambda kind, names, token: None)
-        self.work = 0
-        self.token = None
 
     def check(self, node, kind="?"):
-        self.token = node.token
         patterns = [pattern for case in node.cases for pattern in case.patterns]
         self.resolve(patterns, kind)
         for case in node.cases:
-            if len(case.patterns) > 1 and case.names:
-                raise SourceError("um caso com várias opções não pode dar nomes a valores; use _", case.token)
-        self.refuse_unreachable(node.cases, kind)
-        if node.cases[-1].patterns:
-            missing = self.missing(node.cases, patterns, kind)
-            if missing:
-                raise SourceError(f"match incompleto: falta {' e '.join(missing)}", node.token)
+            self.check_names(case)
+        coverage = Coverage(node, kind, self.options)
+        coverage.refuse_unreachable()
+        missing = node.cases[-1].patterns and coverage.missing()
+        if missing:
+            raise SourceError(f"match incompleto: falta {' e '.join(missing)}", node.token)
+
+    def check_names(self, case):
+        """Check that the options of a case give the same names to values of the same types."""
+        first = None
+        for pattern in case.patterns:
+            found = {}
+            for item in captures(pattern):
+                if item.name in found:
+                    raise SourceError(f"nome repetido no caso: {item.name}", item.token)
+                found[item.name] = item
+            first = found if first is None else first
+            if first.keys() != found.keys():
+                name = min(first.keys() ^ found.keys())
+                raise SourceError(f"as opções de um caso devem dar os mesmos nomes, e {name} não está em todas; use _", pattern.token)
+            for name, item in found.items():
+                if merge_types(first[name].type_name, item.type_name) is None:
+                    raise SourceError(f"{name} tem tipos diferentes nas opções: {first[name].type_name} e {item.type_name}", item.token)
 
     # What each pattern means depends on the type of the value in its place.
 
@@ -141,6 +147,7 @@ class Cases:
             # A name alone inside a case is a variant if the type has one, and otherwise names the value.
             pattern.capture = not variants or pattern.name not in variants
             if pattern.capture:
+                pattern.type_name = kind
                 return
         expected = family(pattern)
         if expected == "enum":
@@ -164,130 +171,3 @@ class Cases:
         if pattern.parts is not None and len(pattern.parts) != len(fields):
             names = ", ".join(fields) or "nenhum"
             raise SourceError(f"quantidade incorreta de nomes em {pattern.name}; os campos são: {names}", pattern.token)
-
-    # A row has one pattern for each place that is still to be compared. None accepts any value.
-
-    def refuse_unreachable(self, cases, kind):
-        """Refuse a case whose values are all accepted by the ones before it."""
-        values, rows, written = set(), [], set()
-        for case in cases:
-            own_values, own_rows = set(), []
-            for pattern in case.patterns:
-                value = exact(pattern)
-                repeated = value in values or value in own_values
-                if value is None or not repeated and rows + own_rows:
-                    accepted = [*rows, *own_rows, *([self.constant(item)] for item in ({*values, *own_values} if value is None else ()))]
-                    repeated = self.uncovered(accepted, [plain(pattern)], [kind]) is None
-                text = shown(pattern)
-                if repeated:
-                    if text in written:
-                        raise SourceError(f"caso repetido: {text}", pattern.token)
-                    raise SourceError(f"o caso {text} nunca é escolhido, pois os anteriores já o cobrem", pattern.token)
-                written.add(text)
-                if value is None:
-                    own_rows.append([plain(pattern)])
-                else:
-                    own_values.add(value)
-            if case.guard is None:
-                values |= own_values
-                rows += own_rows
-            else:
-                written -= {shown(pattern) for pattern in case.patterns}
-
-    def constant(self, value):
-        return Constant(Literal(value[1]))
-
-    def missing(self, cases, patterns, kind):
-        """Return what no case always accepts, since the condition of a case may refuse a value."""
-        options = self.options(kind, patterns)
-        if options is None:
-            return ["else"]
-        every = [[plain(pattern)] for pattern in patterns]
-        rows = [[plain(pattern)] for case in cases if case.guard is None for pattern in case.patterns]
-        result = []
-        for name in options:
-            wanted = [Constant(Literal(name)) if type(name) is bool else Shape(name, None, structure=name)]
-            found = self.uncovered(rows, wanted, [kind])
-            if found:
-                result.append(found[0] + " sem condição" * (self.uncovered(every, wanted, [kind]) is None))
-        return result
-
-    def uncovered(self, rows, wanted, kinds):
-        """Return texts of values that fit the wanted row and none of the others, or None if there are none."""
-        self.work += len(rows) + 1
-        if self.work > MAX_WORK:
-            raise SourceError("o match tem casos demais para conferir; divida-o em partes", self.token)
-        if not wanted:
-            return None if rows else []
-        first, rest = wanted[0], wanted[1:]
-        column = [row[0] for row in rows if row[0] is not None]
-        if not column and first is None:
-            # No case looks at this place. Opening its type could also never end, if the type is inside itself.
-            found = self.uncovered([row[1:] for row in rows], rest, kinds[1:])
-            return None if found is None else ["_", *found]
-        options = self.options(kinds[0], column if first is None else [*column, first])
-        if options is None:
-            return self.uncovered_constant(rows, column, first, rest, kinds[1:])
-        used = {head(pattern) for pattern in column}
-        names = list(options) if first is None else [head(first)]
-        # A name that no case has decides alone, as every other row accepts it or not whatever it is.
-        names = [name for name in names if name not in used][:1] or names
-        for name in names:
-            size = len(options[name])
-            inner = [[*parts(row[0], size), *row[1:]] for row in rows if row[0] is None or head(row[0]) == name]
-            found = self.uncovered(inner, [*parts(first, size), *rest], [*options[name], *kinds[1:]])
-            if found is not None:
-                return [described(name, found[:size], name in used), *found[size:]]
-        return None
-
-    def uncovered_constant(self, rows, column, first, rest, kinds):
-        """Do the same for a place with numbers or texts, which always have more values than the cases."""
-        if first is None:
-            choices = [("_", lambda pattern: False)]
-        elif type(first.low.value) is str:
-            choices = [(shown(first), lambda pattern: pattern.low.value == first.low.value)]
-        else:
-            low, high = bounds(first)
-            # No case starts or ends inside these parts of the range, so any of their numbers stands for the others.
-            cuts = {low, *(edge for pattern in column for start, end in [bounds(pattern)] for edge in (start, end + 1) if low < edge <= high)}
-            choices = [(str(cut), lambda pattern, cut=cut: bounds(pattern)[0] <= cut <= bounds(pattern)[1]) for cut in sorted(cuts)]
-        for text, accepts in choices:
-            found = self.uncovered([row[1:] for row in rows if row[0] is None or accepts(row[0])], rest, kinds)
-            if found is not None:
-                return [text, *found]
-        return None
-
-
-def plain(pattern):
-    """Return a pattern without what only gives a name, which accepts any value."""
-    return None if isinstance(pattern, Shape) and pattern.capture else pattern
-
-
-def head(pattern):
-    return pattern.low.value if isinstance(pattern, Constant) else pattern.head
-
-
-def parts(pattern, size):
-    if pattern is None or isinstance(pattern, Constant) or pattern.parts is None:
-        return [None] * size
-    return [plain(part) for part in pattern.parts]
-
-
-def bounds(pattern):
-    return pattern.low.value, (pattern.high or pattern.low).value
-
-
-def described(name, inside, used):
-    """Write a value that no case accepts. If the cases have its name, what is inside tells the difference."""
-    text = str(name).lower() if type(name) is bool else name
-    return f"{text}({', '.join(inside)})" if inside and (used or set(inside) != {"_"}) else text
-
-
-def shown(pattern):
-    """Write a pattern without the names that it gives."""
-    if isinstance(pattern, Constant):
-        values = [item.value for item in (pattern.low, pattern.high) if item]
-        return "..".join(str(value).lower() if type(value) is bool else f'"{value}"' if type(value) is str else str(value) for value in values)
-    if pattern.capture:
-        return "_"
-    return described(pattern.name, [shown(part) for part in pattern.parts or ()], False)

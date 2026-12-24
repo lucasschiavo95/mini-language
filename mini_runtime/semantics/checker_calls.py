@@ -4,6 +4,7 @@ from mini_runtime.frontend.callargs import argument_order, changed_fields
 from mini_runtime.frontend.defaults import missing_arguments
 from mini_runtime.frontend.diagnostics import SourceError, suggestion
 from mini_runtime.frontend.enums import constant_variant
+from mini_runtime.frontend.hints import FUNCTIONS, advice
 from mini_runtime.frontend.lowering import at
 from mini_runtime.runtime.regex import compile_pattern
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
@@ -122,7 +123,7 @@ class CallChecks:
             hint = f"; escreva {name}({dotted(node.callee.value) or 'valor'}, ...)"
         else:
             methods = [item.rpartition(".")[2] for item in self.functions if item.rpartition(".")[0] == owner]
-            hint = suggestion(name, [*methods, *self.structs.get(owner, ())]) or unwrapping(owner)
+            hint = suggestion(name, [*methods, *self.structs.get(owner, ())]) or unwrapping(owner) or advice(FUNCTIONS, name)
         raise SourceError(self.written(node, f"{owner} não tem o método {name}{hint}"), node.callee.name_token)
 
     def called_variable(self, node, scope):
@@ -193,7 +194,7 @@ class CallChecks:
             candidates = {*self.functions, *self.structs, *BUILTINS}
             owner, _, method = self.written(node, node.name).rpartition(".")
             hint = f"; escreva {method}({owner}, ...)" if owner and method in candidates else (
-                self.recursion_hint(node.name) or self.suggestion(node, node.name, candidates))
+                self.recursion_hint(node.name) or advice(FUNCTIONS, node.name) or self.suggestion(node, node.name, candidates))
             self.error(node, f"função não definida: {node.name}{hint}")
         return self.declared_call_type(node, fn, fn.params, scope)
 

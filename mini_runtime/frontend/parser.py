@@ -7,6 +7,7 @@ from mini_runtime.frontend.cursor import KEYWORDS, TokenCursor
 from mini_runtime.frontend.declarations import DeclarationParser
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
+from mini_runtime.frontend.hints import STATEMENTS as STATEMENTS_ELSEWHERE, advice, syntax_advice
 from mini_runtime.frontend.lowering import ELEMENT
 from mini_runtime.frontend.matching import VARIANTS, literal
 from mini_runtime.semantics.type_algebra import collection
@@ -28,13 +29,15 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         result = []
         self.separators()
         while self.current.kind != "EOF" and self.current.value != "}":
+            start = self.current
             node = self.statement()
             result.append(node)
             result.extend(getattr(node, "methods", ()))  # They are functions like the others from here on.
             if (self.current.kind not in ("NEWLINE", "EOF")
                     and self.current.value not in (";", "}")
                     and not isinstance(node, (If, Match, While, For, Function, Struct, Enum, Try))):
-                self.error("esperada quebra de linha ou ';'")
+                self.error("esperada quebra de linha ou ';'"
+                           + (advice(STATEMENTS_ELSEWHERE, start.value) or syntax_advice(self.tokens, self.index)))
             self.separators()
         return result
 
@@ -163,6 +166,8 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         self.separators()
         name, handler = None, []
         if self.accept("catch"):
+            if self.current.value == "{":
+                self.error("dê um nome ao erro, como em catch erro { ... }")
             name = self.identifier()
             self.separators()
             handler = self.block()
@@ -390,7 +395,8 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         self.expect("(")
         outer = self.open()
         value = self.expression()
-        self.accept(",")
+        if self.accept(",") and self.current.value != ")":
+            self.error('esperado um só valor em print; para juntar vários, use $"{a} {b}"')
         self.close(")", outer)
         return Print(value)
 

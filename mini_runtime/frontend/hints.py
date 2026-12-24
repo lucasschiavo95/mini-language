@@ -1,0 +1,69 @@
+"""What to write in Mini in place of what other languages have, shown at the end of error messages."""
+
+VALUES = {
+    **dict.fromkeys(("null", "None", "nil", "undefined"), "use Nothing(), com o tipo Option[...]"),
+    "True": "use true", "False": "use false",
+    **dict.fromkeys(("self", "this"), "o valor antes do ponto é o primeiro parâmetro do método"),
+}
+FUNCTIONS = {
+    **dict.fromkeys(("str", "String", "toString"), 'use $"{valor}"'),
+    **dict.fromkeys(("println", "echo", "puts", "printf"), "use print(valor)"),
+    **dict.fromkeys(("input", "readline", "scanf"), "use read_line(), que dá um Option[string]"),
+    **dict.fromkeys(("push", "add"), "use append(lista, valor)"),
+    **dict.fromkeys(("length", "size", "count"), "use len(valor)"),
+    **dict.fromkeys(("int", "parseInt"), "use parse_int(texto) ou floor(numero)"),
+    **dict.fromkeys(("float", "parseFloat"), "use parse_float(texto) ou as_float(numero)"),
+    **dict.fromkeys(("raise", "throw", "panic", "error"), "use fail(mensagem)"),
+    **dict.fromkeys(("split", "explode"), "use split_text(texto, separador)"),
+    **dict.fromkeys(("join", "implode"), "use join_text(textos, separador)"),
+    **dict.fromkeys(("contains", "includes", "has"), "use valor in lista"),
+    "enumerate": "use for posicao, valor in lista", "strip": "use trim(texto)", "sorted": "use sort(lista)",
+    "reversed": "use reverse(lista)", "clone": "use copy(valor)", "each": "use for valor in lista",
+}
+TYPES = {
+    **dict.fromkeys(("str", "String", "char", "text"), "use string"),
+    **dict.fromkeys(("number", "num"), "use int ou float"),
+    **dict.fromkeys(("Int", "integer", "Integer", "long", "i32", "i64"), "use int"),
+    **dict.fromkeys(("Float", "double", "Double", "f64"), "use float"),
+    **dict.fromkeys(("Bool", "boolean", "Boolean"), "use bool"),
+    **dict.fromkeys(("array", "Array", "List", "Vec", "vector"), "use list[tipo]"),
+    **dict.fromkeys(("map", "Map", "HashMap", "Dict", "object"), "use dict[chave, valor]"),
+    **dict.fromkeys(("void", "None", "null", "unit"), "uma função sem resultado não declara o tipo dele"),
+    "tuple": "use uma struct",
+}
+STATEMENTS = {
+    **dict.fromkeys(("elif", "elsif", "elseif"), "use else if"),
+    **dict.fromkeys(("def", "func", "function", "fun", "sub"), "use fn nome(...) { ... }"),
+    **dict.fromkeys(("throw", "raise"), "use fail(mensagem)"),
+    **dict.fromkeys(("var", "val", "mut"), "use let nome = valor"),
+    "class": "use struct", "switch": "use match", "foreach": "use for", "loop": "use while true",
+    "except": "use catch", "del": "use remove(lista, posicao) ou remove(dicionario, chave)",
+}
+OPERATORS = {("*", "*"): "use pow(base, expoente)", ("+", "+"): "use nome += 1", ("-", "-"): "use nome -= 1"}
+
+
+def advice(table, name):
+    return f"; {table[name]}" if name in table else ""
+
+
+def syntax_advice(tokens, index, wanted=""):
+    """Return what to write in place of the token that the parser did not expect."""
+    token, before = tokens[index].value, tokens[index - 1] if index else None
+    if token == "..":
+        return "; use range(inicio, fim), que para antes do fim"
+    if token == "=>":
+        return "; o bloco de um caso vem logo depois dele, sem =>" if wanted == "'{'" else "; use fn(x) => valor"
+    if before is None:
+        return ""
+    if before.value == "case" and wanted == "'{'":
+        return "; escreva o valor direto, sem case"
+    if before.value == "new":
+        return "; escreva Nome(...), sem new"
+    if token == "if" and before.line == tokens[index].line:
+        return "; use if condicao { a } else { b }"
+    if token == "," and wanted == "'='":
+        return "; para vários nomes, use let [a, b] = lista"
+    if token == "{" and before.kind == "NAME" and wanted != "'{'":
+        return f"; para criar uma estrutura, use {before.value}(campo: valor)"
+    # The parser refuses the second + of i++, but only what comes after i--.
+    return advice(OPERATORS, (before.value, token)) or advice(OPERATORS, (tokens[index - 2].value if index > 1 else "", before.value))

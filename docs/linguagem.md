@@ -166,7 +166,19 @@ print(descrever(Some(Forma.Circulo(Ponto(3, 4), 2))))
 Dentro de outro caso, um nome sozinho é uma variante se o tipo naquele lugar for um enum que a tenha, como em
 `Some(Vermelho)`, e nos outros lugares guarda o valor. O verificador mostra o que falta por inteiro, como
 `Some(Linha)`, e recusa um caso que nunca seria escolhido porque os anteriores já o cobrem.
-Um caso com várias opções não dá nomes a valores.
+
+As opções de um caso podem dar nomes a valores, desde que todas deem os mesmos nomes, com os mesmos tipos:
+
+```mini
+enum Operacao { Saque(valor: int), Envio(para: string, valor: int), Consulta }
+fn custo(operacao: Operacao) -> int {
+    return match operacao {
+        Saque(valor), Envio(_, valor) { valor + 1 }
+        Consulta { 0 }
+    }
+}
+print(custo(Operacao.Envio("Ana", 10)))
+```
 
 `if` e `match` também podem ser usados como valores. O resultado é o último valor do bloco executado, que
 pode ter outros comandos antes.

@@ -1,4 +1,4 @@
-# Especificação do Mini 2.21
+# Especificação do Mini 2.22
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -40,7 +40,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   `string` sempre exigem `else`, ou `_` ou um nome dentro de outro caso.
 - O que está dentro de `Some`, `Ok`, `Err`, de uma variante ou de uma estrutura é outro caso. Um nome sozinho ali é uma
   variante, se o tipo daquele lugar for um enum que a tenha, e senão guarda o valor. `_` aceita qualquer valor. Sem
-  parênteses, uma variante ou estrutura com campos aceita qualquer conteúdo. Um caso com várias opções não tem nomes.
+  parênteses, uma variante ou estrutura com campos aceita qualquer conteúdo. As opções de um
+  caso dão os mesmos nomes, com os mesmos tipos, e os valores vêm da primeira que servir, antes da condição do caso.
 - Um caso do `match` pode ter uma condição `bool` depois de `if`, que usa os nomes do caso e só é avaliada se o valor
   servir. Se ela for `false`, os casos seguintes são tentados. Um caso com condição não conta para cobrir as
   possibilidades, e o mesmo valor pode aparecer em outros casos depois dele. `else` não aceita condição.

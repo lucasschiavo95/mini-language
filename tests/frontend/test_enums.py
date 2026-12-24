@@ -142,7 +142,7 @@ print(len(itens))
         self.assert_refused({
             "match 1 { Ponto { } else { } }": "os casos são de um enum, recebido int",
             "match Forma.Ponto { Some(x) { } Nothing { } }": "exigem Option",
-            "match Forma.Ponto { Retangulo(a, a) { } else { } }": "variável já declarada: a",
+            "match Forma.Ponto { Retangulo(a, a) { } else { } }": "nome repetido no caso: a",
         }, prefix=SHAPES)
 
     def test_wrong_values_without_types(self):

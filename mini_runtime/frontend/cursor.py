@@ -1,5 +1,6 @@
 """Read tokens for the parser, with the names, lists and brackets that every part of the grammar uses."""
 from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.frontend.hints import syntax_advice
 from mini_runtime.frontend.lexer import Token
 
 # "try", "catch" and "finally" are only reserved where a statement starts,
@@ -64,6 +65,8 @@ class TokenCursor:
         opening, hint = self.opening, ""
         if opening and opening.line != self.current.line and (self.joined or self.current.kind == "EOF"):
             hint = f"; {opening.value!r} foi aberto na linha {opening.line}"
+        else:
+            hint = syntax_advice(self.tokens, self.index, what)
         self.error(f"esperado {what}{hint}")
 
     def error(self, message):

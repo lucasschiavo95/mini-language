@@ -2,6 +2,7 @@
 from mini_runtime.frontend.ast_nodes import Formatted, Variable
 from mini_runtime.frontend.diagnostics import SourceError, suggestion
 from mini_runtime.frontend.enums import constant_variant
+from mini_runtime.frontend.hints import FUNCTIONS, VALUES, advice
 from mini_runtime.frontend.lowering import ITEM
 from mini_runtime.runtime.conversions import format_problem
 from mini_runtime.runtime.numeric import check_number
@@ -27,15 +28,21 @@ class ExpressionChecks:
     def type_of_Variable(self, node, scope):
         found = scope.lookup(node.name)
         if found is None:
-            hint = self.suggestion(node, node.name, scope.visible().union(self.functions))
-            if node.name in BUILTINS or node.name in self.functions:
-                hint = f"; para chamar a função, escreva {node.name}(...)"
-            elif node.name in self.enums:
-                hint = f"; {node.name} é um enum, escreva {node.name}.{next(iter(self.enums[node.name]))}"
-            elif node.name in self.structs:
-                hint = f"; {node.name} é uma estrutura, escreva {node.name}({', '.join(self.structs[node.name])})"
-            self.error(node, f"variável não declarada: {node.name}{hint}")
+            self.error(node, f"variável não declarada: {node.name}{self.undeclared_hint(node, scope)}")
         return found
+
+    def undeclared_hint(self, node, scope):
+        name = node.name
+        if name in BUILTINS or name in self.functions:
+            return f"; para chamar a função, escreva {name}(...)"
+        if name in self.enums:
+            return f"; {name} é um enum, escreva {name}.{next(iter(self.enums[name]))}"
+        if name in self.structs:
+            return f"; {name} é uma estrutura, escreva {name}({', '.join(self.structs[name])})"
+        enum = next((enum for enum, variants in self.enums.items() if name in variants), None)
+        if enum:
+            return f"; escreva {enum}.{name}"
+        return advice(VALUES, name) or self.suggestion(node, name, scope.visible().union(self.functions))
 
     def type_of_ListLiteral(self, node, scope):
         return list_type(self.common(node, [self.expression(item, scope) for item in node.items], "lista"))
@@ -75,7 +82,10 @@ class ExpressionChecks:
         """Return the type of a field, given that of the structure that has it."""
         fields = self.fields_of(value)
         if fields is None or node.name not in fields:
-            self.error(node, f"campo {node.name} não existe em {value}" + (suggestion(node.name, fields or ()) or unwrapping(value)))
+            hint = suggestion(node.name, fields or ()) or unwrapping(value) or advice(FUNCTIONS, node.name)
+            if split_type(value)[0] == "dict":
+                hint = f'; use dicionario["{node.name}"]'
+            self.error(node, f"campo {node.name} não existe em {value}{hint}")
         if node.name_token:
             self.used(self.declared_type(value), (node.name,), node.name_token)
         return fields[node.name]
@@ -140,7 +150,7 @@ class ExpressionChecks:
             return "bool"
         numeric = left in NUMBERS and right in NUMBERS
         if numeric and left != right:
-            self.error(node, "números de tipos diferentes exigem conversão explícita")
+            self.error(node, "números de tipos diferentes exigem conversão explícita; use as_float(...) no valor int")
         if node.op in ("==", "!="):
             if not numeric and not (compatible(left, right) or compatible(right, left)):
                 self.error(node, f"não é possível comparar {left} e {right}")
@@ -156,6 +166,8 @@ class ExpressionChecks:
                 hint = '; use $"{valor}" para formar o texto'
             elif node.op == "+" and is_list(left) and compatible(right, split_type(left)[1][0]):
                 hint = "; use [valor] para juntar um elemento"
+            else:
+                hint = unwrapping(left) or unwrapping(right)
             self.error(node, f"{node.op} não aceita {left} e {right}{hint}")
         if node.op in ("<", "<=", ">", ">="):
             return "bool"

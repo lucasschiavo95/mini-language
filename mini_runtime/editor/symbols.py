@@ -1,16 +1,16 @@
 """Lexical symbol resolution for editor features."""
 from dataclasses import dataclass, fields, is_dataclass
 
+from mini_runtime.editor.local_types import LocalTypes
 from mini_runtime.frontend.ast_nodes import (
-    Assign, BlockValue, Call, CallValue, Constant, Enum, Extern, Function, If, Import, ListLiteral, Literal, Match,
-    Member, Struct, Variable,
+    Assign, Constant, Enum, Extern, Function, Import, Literal, Member, Struct, Variable,
 )
 from mini_runtime.frontend.closures import member_call
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.frontend.methods import owner, short_name
 from mini_runtime.semantics.builtin_catalog import COPY
-from mini_runtime.semantics.type_algebra import RESERVED_TYPES, collection, list_type, split_type, substitute
+from mini_runtime.semantics.type_algebra import RESERVED_TYPES, collection, split_type
 
 
 def key(token):
@@ -52,7 +52,7 @@ class Scope:
         return self.start is None or key(self.start) <= position <= key(self.end)
 
 
-class Symbols:
+class Symbols(LocalTypes):
     def __init__(self, source):
         self.root = Scope()
         self.all = []
@@ -160,62 +160,6 @@ class Symbols:
         if module.value in self.modules:
             self.qualified.append(((self.modules[module.value], name.value), name, call))
 
-    def type_of(self, node, scope):
-        if isinstance(node, Variable):
-            symbol = scope.lookup(node.name)
-            return symbol.type_name if symbol and symbol.kind != "function" else None
-        if isinstance(node, (If, Match)):
-            bodies = [node.body, node.otherwise] if isinstance(node, If) else [case.body for case in node.cases]
-            return next(filter(None, (self.type_of(body[-1], scope) for body in bodies)), None)
-        if isinstance(node, BlockValue):
-            return self.type_of(node.value, scope)
-        if isinstance(node, ListLiteral) and node.items:
-            kind = self.type_of(node.items[0], scope)
-            return kind and list_type(kind)
-        if isinstance(node, CallValue):
-            if not isinstance(node.callee, Member):
-                return self.result_of(self.type_of(node.callee, scope))
-            symbol, kind = self.member(node.callee, scope)
-            return kind if symbol is None or symbol.kind == "method" else self.result_of(kind)
-        if isinstance(node, Call):
-            head, *names = node.name.split(".")
-            symbol = scope.lookup(head)
-            if names and self.starts_at_value(symbol, names):
-                return self.type_of(member_call(node), scope)
-            if symbol and symbol.kind in ("variable", "parameter"):
-                return self.result_of(symbol.type_name)
-            symbol = self.root.lookup(head)
-            if symbol is None and node.name == COPY and node.args:
-                return self.type_of(node.args[0], scope)
-            return node.name if symbol and symbol.kind == "struct" else symbol.type_name if symbol else None
-        if isinstance(node, Member):
-            symbol, kind = self.member(node, scope)
-            return kind if symbol and symbol.kind != "method" else None
-        return None
-
-    def declared(self, kind):
-        """Return the symbol of the structure or enum of a type."""
-        return self.root.lookup(split_type(kind or "")[0])
-
-    def member(self, node, scope):
-        """Return the symbol and the type of the name after a dot, if this file alone tells the type of what comes before."""
-        kind = self.type_of(node.value, scope)
-        owner = self.declared(kind)
-        symbol = self.members.get(owner, {}).get(node.name)
-        if symbol is None:
-            return None, None
-        arguments = dict(zip(self.type_params.get(owner, ()), split_type(kind)[1]))
-        return symbol, substitute(symbol.type_name, arguments)
-
-    def starts_at_value(self, symbol, names):
-        """Tell whether a dotted call starts at a variable or at a variant, as in Color.Red.name()."""
-        return symbol and (symbol.kind in ("variable", "parameter") or symbol.kind == "enum" and len(names) > 1)
-
-    def result_of(self, kind):
-        """Return the type of the result of a function type."""
-        base, args = split_type(kind or "")
-        return args[-1] if base == "fn" else None
-
     def define(self, token, kind, scope, member=False):
         if token.value in scope.names:
             self.ambiguous.add(scope.names[token.value])
@@ -241,7 +185,10 @@ class Symbols:
         """Visit a block in its own scope, which may declare names first and a condition that uses them."""
         scope = Scope(parent, body.start if guard is None else guard.token, body.end)
         for name in names:
-            self.define(name, "variable", scope)
+            if name.value in scope.names:
+                self.refer(scope.names[name.value], name)  # Another option of the same case.
+            else:
+                self.define(name, "variable", scope)
         self.visit(guard, scope)
         for node in body:
             self.visit(node, scope)
@@ -409,11 +356,6 @@ class Symbols:
         parts = pattern.parts or ()
         kinds = [*kinds, *[None] * len(parts)]
         return [token for part, inner in zip(parts, kinds) for token in self.pattern_names(part, inner)]
-
-    def inner_types(self, members, owner, args):
-        """Return the types of the fields of a structure or variant, given the arguments of its type."""
-        arguments = dict(zip(self.type_params.get(owner, ()), args))
-        return [substitute(field.type_name, arguments) for field in members.values() if field.kind == "field"]
 
     def named(self, kind, names):
         """Return the symbol of a field or variant, or of a field of a variant."""

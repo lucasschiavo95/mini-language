@@ -74,6 +74,12 @@ print(value)
             diagnostic = diagnostics((root / "main.mini").as_uri(), "import mod\nprint(mod.f())")[0]
             self.assertEqual(diagnostic["relatedInformation"][0]["location"]["uri"], module.resolve().as_uri())
 
+    def test_name_shared_by_the_options_of_a_case(self):
+        index = Symbols("enum E { A(x: int), B(x: int) }\nfn f(e: E) -> int { return match e { A(v), B(v) { v + 1 } } }\n")
+        symbol = next(item for item in index.all if item.name == "v")
+        self.assertEqual([token.col for token in symbol.uses], [40, 46, 51])
+        self.assertNotIn(symbol, index.ambiguous)
+
     def test_rename_inside_cases(self):
         files = {
             "geo": "struct Ponto { x: int, y: int }\nenum Forma { Circulo(p: Ponto), Nada }\n",

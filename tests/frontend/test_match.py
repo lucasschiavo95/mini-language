@@ -188,6 +188,22 @@ for p in [Ponto(0, Nothing()), Ponto(1, Nothing()), Ponto(2, Some(Cor.Azul)), Po
 """
         self.assert_output(source, ["vazio", "resto", "azul 2", "igual 9", "faixa 5", "resto"])
 
+    def test_options_with_the_same_names(self):
+        source = """
+enum Op { Saque(valor: int), Envio(para: string, valor: int), Nada }
+fn f(op: Option[Op]) -> string {
+    return match op {
+        Some(Saque(v)), Some(Envio(_, v)) if v > 9 { $"muito {v}" }
+        Some(Saque(v)), Some(Envio("ana", v)) { let g = fn() => v + 1; $"{g()}" }
+        Some(Envio), Some(Nada), Nothing { "outro" }
+    }
+}
+for op in [Some(Op.Saque(10)), Some(Op.Envio("bia", 11)), Some(Op.Saque(1)), Some(Op.Envio("ana", 2)), Some(Op.Envio("bia", 3)), Nothing()] {
+    print(f(op))
+}
+"""
+        self.assert_output(source, ["muito 10", "muito 11", "2", "3", "outro", "outro"])
+
     def test_structure_and_variant_with_the_same_name(self):
         source = """
 struct Ponto { x: int, y: int }
@@ -222,7 +238,9 @@ print(soma(Lista.No(1, Lista.No(2, Lista.No(3, Lista.Fim)))))
             "match p { P(a) { } }": "os campos são: x, cor",
             'match p { P("a", _) { } else { } }': "exigem string, recebido int",
             "match c { Some(1) { } else { } }": "exigem int, recebido Cor",
-            "match c { Some(x), Nothing { } }": "não pode dar nomes",
+            "match c { Some(x), Nothing { } }": "x não está em todas",
+            "match p { P(x, _), P(_, x) { } }": "x tem tipos diferentes nas opções: int e Cor",
+            "match c { Some(Mista(a, _)), Some(Mista(_, b)) { } else { } }": "não está em todas",
             "match 5 { _ { } }": "use else",
             "match p { Cor.Azul { } else { } }": "sem Cor",
         }.items():

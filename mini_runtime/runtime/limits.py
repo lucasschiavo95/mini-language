@@ -49,15 +49,18 @@ class Budget:
         self.closed = False
         self.random = RandomNumbers()
 
+    def exhausted(self):
+        return ValueError(f"Limite de instruções atingido: {self.max_steps}; para mudá-lo, use mini --max-steps N run ...")
+
     def tick(self):
         if self.local:
             if self.max_steps is not None and self.steps >= self.max_steps:
-                raise ValueError("Limite de instruções atingido")
+                raise self.exhausted()
             self.steps += 1
             return
         with self.lock:
             if self.max_steps is not None and self.steps >= self.max_steps:
-                raise ValueError("Limite de instruções atingido")
+                raise self.exhausted()
             self.steps += 1
 
     def spend(self, steps):
@@ -66,7 +69,7 @@ class Budget:
             self.steps += steps
             if self.max_steps is not None and self.steps > self.max_steps:
                 self.steps = self.max_steps
-                raise ValueError("Limite de instruções atingido")
+                raise self.exhausted()
 
     def restart(self):
         """Give the next interactive entry a full instruction allowance."""
