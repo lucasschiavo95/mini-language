@@ -1,26 +1,12 @@
 """Default values of parameters and fields."""
-import tempfile
-import unittest
-from pathlib import Path
 
 from mini_runtime.editor.symbols import Symbols
 from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.semantics.checker import check, diagnose
-from mini_runtime.tooling.runner import prepare
-from tests.support import output, run_typed
+from mini_runtime.semantics.checker import diagnose
+from tests.support import MiniTestCase, output, run_typed
 
 
-class DefaultTests(unittest.TestCase):
-    def assert_output(self, source, expected, folder="."):
-        for optimize in (False, True):
-            with self.subTest(optimize=optimize):
-                self.assertEqual(output(prepare(source, folder, typed=True, optimize=optimize)), expected)
-
-    def assert_refused(self, cases, action=check):
-        for source, message in cases.items():
-            with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
-                action(parse_source(source))
-
+class DefaultTests(MiniTestCase):
     def test_missing_arguments_take_the_default(self):
         source = """
 fn f(a: int, b: int = 2 * 5, c: string = "fim") -> string { return $"{a} {b} {c}" }
@@ -48,13 +34,11 @@ print(f()); print(f()); for i in range(2) { print(f([5, 5])) }
         self.assert_refused({"fn f[T](x: T = 1) { }": "esperado T, recebido int"})
 
     def test_defaults_of_a_module(self):
-        with tempfile.TemporaryDirectory() as directory:
-            Path(directory, "m.mini").write_text(
-                "struct P { x: int }\nenum E { A; B(p: P) }\nfn f(p: P = P(3), e: E = E.B(P(4))) { print(p); print(e) }\n"
-                "fn g() { f(e: E.A) }", encoding="utf-8")
-            self.assert_output("import m\nstruct P { y: int }\nm.f()\nm.f(m.P(1))\nm.g()\n"
-                               "fn h(p: m.P = m.P(9), e: m.E = m.E.A) { m.f(p, e) }\nh()",
-                               ["P(x=3)", "B(p=P(x=4))", "P(x=1)", "B(p=P(x=4))", "P(x=3)", "A", "P(x=9)", "A"], directory)
+        self.write("m", "struct P { x: int }\nenum E { A; B(p: P) }\nfn f(p: P = P(3), e: E = E.B(P(4))) { print(p); print(e) }\n"
+                        "fn g() { f(e: E.A) }")
+        self.assert_output("import m\nstruct P { y: int }\nm.f()\nm.f(m.P(1))\nm.g()\n"
+                           "fn h(p: m.P = m.P(9), e: m.E = m.E.A) { m.f(p, e) }\nh()",
+                           ["P(x=3)", "B(p=P(x=4))", "P(x=1)", "B(p=P(x=4))", "P(x=3)", "A", "P(x=9)", "A"])
 
     def test_declaration_errors(self):
         cases = {
@@ -66,7 +50,7 @@ print(f()); print(f()); for i in range(2) { print(f([5, 5])) }
             "fn f(a: int = Ok(1)?) { }": r"não pode usar \?",
         }
         self.assert_refused(cases)
-        self.assert_refused(cases, action=lambda nodes: Compiler().program(nodes))
+        self.assert_refused(cases, typed=False)
         self.assert_refused({
             'fn f(a: int = "x") { }': "Linha 1, coluna 15: esperado int, recebido string",
             'fn f(xs: list[int] = ["x"]) { }': "esperado int, recebido string",
@@ -95,13 +79,10 @@ g()
         self.assertEqual(output(Compiler().program(parse_source(source))), expected)
 
     def test_constants_of_modules(self):
-        with tempfile.TemporaryDirectory() as directory:
-            Path(directory, "base.mini").write_text("const N = 3", encoding="utf-8")
-            Path(directory, "m.mini").write_text(
-                "import base\nconst N = base.N + 1\nstruct P { x: int = N, y: int = base.N }\nfn f(n: int = N) -> int { return n }",
-                encoding="utf-8")
-            self.assert_output("import m\nconst N = 100\nfn g(a: int = m.N, b: int = N) -> int { return a + b }\n"
-                               "print(m.f()); print(m.P()); print(g())", ["4", "P(x=4, y=3)", "104"], directory)
+        self.write("base", "const N = 3")
+        self.write("m", "import base\nconst N = base.N + 1\nstruct P { x: int = N, y: int = base.N }\nfn f(n: int = N) -> int { return n }")
+        self.assert_output("import m\nconst N = 100\nfn g(a: int = m.N, b: int = N) -> int { return a + b }\n"
+                           "print(m.f()); print(m.P()); print(g())", ["4", "P(x=4, y=3)", "104"])
 
     def test_constant_errors(self):
         cases = {
@@ -117,7 +98,7 @@ g()
             "const X = 1; fn f(a: int = X()) { }": "não pode chamar funções: X",
         }
         self.assert_refused(cases)
-        self.assert_refused(cases, action=lambda nodes: Compiler().program(nodes))
+        self.assert_refused(cases, typed=False)
         self.assert_refused({
             'const X = "a"; fn f(a: int = X) { }': "Linha 1, coluna 30: esperado int, recebido string",
             "const X: Option[int] = Nothing(); fn f(a: Option[string] = X) { }": r"esperado Option\[string\], recebido Option\[int\]",
@@ -183,7 +164,7 @@ print(f()); print(f()); print([Conta("x").saldo])
             "struct A { b: Option[B] = Some(B()) }; struct B { a: Option[A] = Some(A()) }": "depende dele mesmo",
         }
         self.assert_refused(cases)
-        self.assert_refused(cases, action=lambda nodes: Compiler().program(nodes))
+        self.assert_refused(cases, typed=False)
 
     def test_field_errors(self):
         self.assert_refused({
@@ -204,10 +185,9 @@ print(f()); print(f()); print([Conta("x").saldo])
         self.assert_refused({"; ".join(reversed(chain.split("; "))): "valores padrão excedem"})
 
     def test_fields_of_a_module(self):
-        with tempfile.TemporaryDirectory() as directory:
-            Path(directory, "m.mini").write_text("struct P { x: int = 3 }\nstruct Q { p: P = P() }", encoding="utf-8")
-            self.assert_output("import m\nstruct R { q: m.Q = m.Q() }\nprint(R())\nprint(m.Q(m.P(1)))",
-                               ["R(q=Q(p=P(x=3)))", "Q(p=P(x=1))"], directory)
+        self.write("m", "struct P { x: int = 3 }\nstruct Q { p: P = P() }")
+        self.assert_output("import m\nstruct R { q: m.Q = m.Q() }\nprint(R())\nprint(m.Q(m.P(1)))",
+                           ["R(q=Q(p=P(x=3)))", "Q(p=P(x=1))"])
 
     def test_labels_in_the_default_of_a_field(self):
         symbols = Symbols("struct P { b: int }\nstruct Q { a: P = P(b: 1); b: int = 2 }\nprint(Q(b: 3).b)\n")

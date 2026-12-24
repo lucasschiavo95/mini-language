@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from mini_runtime.editor.dap import Adapter
+from mini_runtime.editor.framing import read_message
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.runtime.environment import Environment
 
@@ -25,17 +26,8 @@ class DebugAdapterTests(unittest.TestCase):
 
             def reader():
                 try:
-                    while True:
-                        headers = {}
-                        while True:
-                            line = process.stdout.readline()
-                            if not line:
-                                return
-                            if line == b"\r\n":
-                                break
-                            name, value = line.decode().split(":", 1)
-                            headers[name.lower()] = value.strip()
-                        messages.put(json.loads(process.stdout.read(int(headers["content-length"]))))
+                    while message := read_message(process.stdout):
+                        messages.put(message)
                 except Exception as error:
                     messages.put(error)
             threading.Thread(target=reader, daemon=True).start()

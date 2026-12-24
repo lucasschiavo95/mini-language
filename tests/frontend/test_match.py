@@ -1,25 +1,14 @@
 """The match statement and else if."""
-import tempfile
-import unittest
-from pathlib import Path
 
-from mini_runtime.frontend.compiler import Compiler, parse_source
+from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.formatter import format_source
 from mini_runtime.semantics.checker import check
 from mini_runtime.tooling.runner import prepare
-from tests.support import output, run
+from tests.support import MiniTestCase, output, run
 
 
-class MatchTests(unittest.TestCase):
-    def assert_output(self, source, expected):
-        """Run a program with and without optimization and in the untyped mode."""
-        for optimize in (False, True):
-            with self.subTest(optimize=optimize):
-                self.assertEqual(output(prepare(source, ".", typed=True, optimize=optimize)), expected)
-        with self.subTest("untyped"):
-            self.assertEqual(output(Compiler().program(parse_source(source))), expected)
-
+class MatchTests(MiniTestCase):
     def test_variants(self):
         source = """
 fn show(r: Result[int, string]) -> string {
@@ -256,21 +245,18 @@ print(soma(Lista.No(1, Lista.No(2, Lista.No(3, Lista.Fim)))))
         check(parse_source(f"struct P {{ {fields} }}; fn f(p: P) {{ match p {{ {cases} P {{ }} }} }}"))
 
     def test_shapes_of_modules(self):
-        with tempfile.TemporaryDirectory() as directory:
-            Path(directory, "geo.mini").write_text(
-                "struct Ponto { x: int, y: int }\nenum Forma { Circulo(p: Ponto, r: int), Nada }\n"
-                "fn eixo(p: Ponto) -> bool { return match p { Ponto(0, _), Ponto(_, 0) { true } Ponto { false } } }\n",
-                encoding="utf-8")
-            source = """import geo as g
+        self.write("geo", "struct Ponto { x: int, y: int }\nenum Forma { Circulo(p: Ponto, r: int), Nada }\n"
+                        "fn eixo(p: Ponto) -> bool { return match p { Ponto(0, _), Ponto(_, 0) { true } Ponto { false } } }\n")
+        source = """import geo as g
 match Some(g.Forma.Circulo(g.Ponto(0, 4), 2)) {
     Some(Circulo(g.Ponto(0, y), r)) { print(y + r) }
     Some(Circulo), Some(Nada), Nothing { }
 }
 print(g.eixo(g.Ponto(1, 0)))
 """
-            self.assertEqual(output(prepare(source, directory, typed=True)), ["6", "true"])
-            with self.assertRaisesRegex(SourceError, "esperado geo.Ponto|Ponto"):
-                prepare(source.replace("g.Ponto(0, y)", "Ponto(0, y)"), directory, typed=True)
+        self.assertEqual(output(prepare(source, self.folder, typed=True)), ["6", "true"])
+        with self.assertRaisesRegex(SourceError, "esperado geo.Ponto|Ponto"):
+            prepare(source.replace("g.Ponto(0, y)", "Ponto(0, y)"), self.folder, typed=True)
 
     def test_endless_loop_at_the_end_of_a_function(self):
         self.assert_output("""

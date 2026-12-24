@@ -1,29 +1,12 @@
 """Compound assignment, text interpolation, fields, membership and functions without a value."""
-import unittest
 
 from mini_runtime.editor.symbols import Symbols
-from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.lexer import tokenize
-from mini_runtime.semantics.checker import check
-from mini_runtime.tooling.runner import prepare
-from tests.support import output, run_typed
+from tests.support import MiniTestCase, run_typed
 
 
-class SyntaxTests(unittest.TestCase):
-    def assert_output(self, source, expected):
-        """Run a program with and without optimization and in the untyped mode."""
-        for optimize in (False, True):
-            with self.subTest(optimize=optimize):
-                self.assertEqual(output(prepare(source, ".", typed=True, optimize=optimize)), expected)
-        with self.subTest("untyped"):
-            self.assertEqual(output(Compiler().program(parse_source(source))), expected)
-
-    def assert_refused(self, cases):
-        for source, message in cases.items():
-            with self.subTest(source=source), self.assertRaisesRegex(SourceError, message):
-                check(parse_source(source))
-
+class SyntaxTests(MiniTestCase):
     def test_compound_assignment(self):
         source = """
 struct P { x: int; ys: list[int] }

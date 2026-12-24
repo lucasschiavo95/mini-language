@@ -54,19 +54,20 @@ class CallChecks:
             return self.record_type(node, scope, *constructor, expected)
         if builtin and node.name in FUNCTIONAL:
             return self.functional_type(node, scope)
-        if builtin:
-            types = self.argument_types(node, scope)
-            try:
-                if node.name in PATTERNS and types[1:2] == ["string"] and isinstance(node.args[1], Literal):
-                    compile_pattern(node.args[1].value)
-                kind = builtin_type(node.name, types)
-                if node.name == "sum" and len(types) == 1 and kind == "float":
-                    # An empty list does not tell its type at run time.
-                    node.args.append(at(node.token, Literal(0.0)))
-                return kind
-            except ValueError as error:
-                self.error(node, str(error))
-        return self.function_type(node, scope)
+        return self.builtin_call_type(node, scope) if builtin else self.function_type(node, scope)
+
+    def builtin_call_type(self, node, scope):
+        types = self.argument_types(node, scope)
+        try:
+            if node.name in PATTERNS and types[1:2] == ["string"] and isinstance(node.args[1], Literal):
+                compile_pattern(node.args[1].value)
+            kind = builtin_type(node.name, types)
+        except ValueError as error:
+            self.error(node, str(error))
+        if node.name == "sum" and len(types) == 1 and kind == "float":
+            # An empty list does not tell its type at run time.
+            node.args.append(at(node.token, Literal(0.0)))
+        return kind
 
     def copy_type(self, node, scope):
         """Check copy(value, field: new) and return the type of the value."""

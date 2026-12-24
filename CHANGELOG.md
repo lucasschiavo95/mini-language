@@ -1,5 +1,10 @@
 # Alterações do Mini
 
+## 2.30.1
+
+- `main.py` diz quais opções de saída não podem ser usadas juntas.
+- O código foi reorganizado, sem mudança na linguagem.
+
 ## 2.30.0
 
 - As opções de um caso do `match` podem dar os mesmos nomes a valores, como em `Saque(v), Envio(_, v) { ... }`.

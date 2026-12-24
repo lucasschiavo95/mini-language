@@ -2,11 +2,11 @@
 import unittest
 
 from mini_runtime.editor.symbols import Symbols
-from mini_runtime.frontend.compiler import Compiler, parse_source
+from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.diagnostics import lsp_range, render
 from mini_runtime.frontend.formatter import format_source
 from mini_runtime.runtime.conversions import format_value
-from tests.support import compile_typed, output
+from tests.support import MiniTestCase, compile_typed
 
 BLOCK = '''let nome = "Ana"
 fn f(a: float) -> string {
@@ -20,17 +20,7 @@ fn f(a: float) -> string {
 '''
 
 
-class TextTests(unittest.TestCase):
-    def assert_output(self, source, expected):
-        for mode, code in {"typed": compile_typed(source), "untyped": Compiler().program(parse_source(source))}.items():
-            with self.subTest(source=source, mode=mode):
-                self.assertEqual(output(code), expected)
-
-    def assert_refused(self, cases):
-        for source, message in cases.items():
-            with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
-                compile_typed(source)
-
+class TextTests(MiniTestCase):
     def test_formats(self):
         for text, expected in {
             "12.5:.2": "12.50", "12.5:.0": "12", "2.5:8.2": "    2.50", "2.5:<8.2": "2.50    ", "2.5:.15": "2.500000000000000",

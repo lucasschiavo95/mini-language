@@ -144,36 +144,46 @@ class ExpressionChecks:
         if node.op in ("and", "or"):
             self.require(node.left, left, "bool")
             self.require(node.right, right, "bool")
-            return "bool"
-        if node.op == "in":
+        elif node.op == "in":
             self.membership(node, left, right)
-            return "bool"
+        elif node.op in ("==", "!="):
+            self.equality(node, left, right)
+        elif node.op in ("<", "<=", ">", ">="):
+            self.arithmetic(node, left, right)
+        else:
+            return self.arithmetic(node, left, right)
+        return "bool"
+
+    def numbers(self, node, left, right):
+        """Tell whether both sides are numbers, which must have the same type."""
         numeric = left in NUMBERS and right in NUMBERS
         if numeric and left != right:
             self.error(node, "números de tipos diferentes exigem conversão explícita; use as_float(...) no valor int")
-        if node.op in ("==", "!="):
-            if not numeric and not (compatible(left, right) or compatible(right, left)):
-                self.error(node, f"não é possível comparar {left} e {right}")
-            self.refuse_functions(node, left)
-            return "bool"
+        return numeric
+
+    def equality(self, node, left, right):
+        if not self.numbers(node, left, right) and not (compatible(left, right) or compatible(right, left)):
+            self.error(node, f"não é possível comparar {left} e {right}")
+        self.refuse_functions(node, left)
+
+    def arithmetic(self, node, left, right):
+        """Check an operator of numbers, some of which also accept texts or lists, and return the type of the result."""
         if left == right == "string" and node.op in ("+", "<", "<=", ">", ">="):
-            return "string" if node.op == "+" else "bool"
+            return "string"
         if node.op == "+" and is_list(left) and is_list(right):
             return self.common(node, (left, right), "+")
-        if not numeric:
-            hint = ""
-            if node.op == "+" and "string" in (left, right) and left in PRIMITIVES and right in PRIMITIVES:
-                hint = '; use $"{valor}" para formar o texto'
-            elif node.op == "+" and is_list(left) and compatible(right, split_type(left)[1][0]):
-                hint = "; use [valor] para juntar um elemento"
-            else:
-                hint = unwrapping(left) or unwrapping(right)
-            self.error(node, f"{node.op} não aceita {left} e {right}{hint}")
-        if node.op in ("<", "<=", ">", ">="):
-            return "bool"
+        if not self.numbers(node, left, right):
+            self.error(node, f"{node.op} não aceita {left} e {right}{self.operand_hint(node.op, left, right)}")
         if node.op == "//" and left != "int":
             self.error(node, "// exige int; use floor(a / b) para float")
         return "float" if node.op == "/" else left
+
+    def operand_hint(self, op, left, right):
+        if op == "+" and "string" in (left, right) and left in PRIMITIVES and right in PRIMITIVES:
+            return '; use $"{valor}" para formar o texto'
+        if op == "+" and is_list(left) and compatible(right, split_type(left)[1][0]):
+            return "; use [valor] para juntar um elemento"
+        return unwrapping(left) or unwrapping(right)
 
     def membership(self, node, item, container):
         base, args = collection(container)

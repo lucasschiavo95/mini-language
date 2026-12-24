@@ -96,6 +96,10 @@ class Cases:
             return f"{suggested}[?]" if suggested == "Option" else "Result[?, ?]"
         if suggested not in (None, "enum"):
             return suggested
+        return self.declared_type(patterns)
+
+    def declared_type(self, patterns):
+        """Return the enum or structure that has the names of the patterns, or ? if none of them is one for sure."""
         shapes = [pattern for pattern in patterns if not pattern.capture] or [
             pattern for pattern in patterns if any(pattern.name in variants for variants in self.enums.values())]
         if not shapes:
