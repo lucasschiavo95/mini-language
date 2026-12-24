@@ -1,7 +1,7 @@
 """Register and validate top-level declarations."""
 from copy import deepcopy
 
-from mini_runtime.frontend.ast_nodes import Enum, Extern, Function, Struct
+from mini_runtime.frontend.ast_nodes import Enum, ExpressionStatement, Extern, Function, Struct
 from mini_runtime.frontend.closures import resolve
 from mini_runtime.frontend.defaults import fill_defaults, parameters
 from mini_runtime.frontend.diagnostics import SourceError
@@ -115,5 +115,6 @@ class DeclarationChecks:
         before = len(self.errors)
         returns = self.statements(function.body, scope, function.result_type or NO_VALUE)
         if function.result_type and not returns and len(self.errors) == before:
-            self.declaration_attempt(self.error, function, f"a função {function.name} precisa retornar em todos os caminhos")
+            self.declaration_attempt(self.error, function, f"a função {function.name} precisa retornar em todos os caminhos" + (
+                "; use return antes do último valor" if function.body and isinstance(function.body[-1], ExpressionStatement) else ""))
         self.type_vars, self.return_type = set(), None

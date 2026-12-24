@@ -1,0 +1,56 @@
+"""Errors that tell what to write in place of what other languages have."""
+import unittest
+
+from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.frontend.diagnostics import SourceError
+from mini_runtime.semantics.checker import check
+
+
+class HintTests(unittest.TestCase):
+    def test_syntax_of_other_languages(self):
+        for source, message in {
+            "if true { } elif false { }": "use else if",
+            "def f() { }": "use fn nome",
+            "var x = 1": "use let",
+            'throw "x"': "use fail",
+            "let x = 2 ** 3": "use pow",
+            "let i = 0; i++": r"use nome \+= 1",
+            "let i = 0; i--": "use nome -= 1",
+            "let a, b = [1, 2]": r"use let \[a, b\]",
+            "for i in 0..3 { }": "use range",
+            "let f = x => x": "use fn",
+            "let x = 1 if true else 2": "use if condicao",
+            "print(1 if true else 2)": "use if condicao",
+            "struct P { x: int }; let p = P { x: 1 }": r"use P\(campo: valor\)",
+            "struct P { x: int }; let p = new P(1)": "sem new",
+            "match 1 { 1 => { } else { } }": "sem =>",
+            "match 1 { case 1 { } else { } }": "sem case",
+            'print("a", "b")': "para juntar vários",
+            "try { } catch { }": "dê um nome ao erro",
+        }.items():
+            with self.subTest(source=source), self.assertRaisesRegex(SourceError, message):
+                parse_source(source)
+
+    def test_names_of_other_languages(self):
+        for source, message in {
+            "let x = null": r"use Nothing\(\)",
+            "print(True)": "use true",
+            "enum C { A, B }; print(A)": r"escreva C\.A",
+            "print(str(1))": "use ",
+            "let x = input()": "use read_line",
+            "let xs = [1]; xs.push(2)": "use append",
+            "let xs = [1]; print(xs.length)": "use len",
+            'let d = {"a": 1}; print(d.a)': r'use dicionario\["a"\]',
+            'let x: str = "a"': "use string",
+            "fn f() -> void { }": "não declara o tipo",
+            "fn f() -> int { 1 }": "use return antes",
+            "fn f() -> int { }": "todos os caminhos$",
+            'print(parse_int("1") + 1)': "use match ou unwrap",
+            'let x = if true { 1 } else { parse_int("1") }': "use match ou unwrap",
+            "print(1 == 1.5)": "use as_float",
+        }.items():
+            with self.subTest(source=source), self.assertRaisesRegex(SourceError, message):
+                check(parse_source(source))
+
+    def test_names_that_the_program_declares(self):
+        check(parse_source("struct List { x: int }; fn input() -> int { return 1 }; let new = input(); let case = List(new); print(case.x)"))

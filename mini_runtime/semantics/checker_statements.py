@@ -157,7 +157,8 @@ class StatementChecks:
         kind = self.contextual(node.value, scope, branches.expected)
         merged = kind if branches.type_name is None else merge_types(branches.type_name, kind)
         if merged is None:
-            self.error(node, f"os blocos do {branches.label} dão tipos diferentes: {branches.type_name} e {kind}")
+            self.error(node, f"os blocos do {branches.label} dão tipos diferentes: {branches.type_name} e {kind}"
+                             + (unwrapping(kind) or unwrapping(branches.type_name)))
         branches.type_name = merged
 
     def check_Print(self, node, scope, result_type):

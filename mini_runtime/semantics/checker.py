@@ -5,6 +5,7 @@ from mini_runtime.frontend.ast_nodes import (
     Binary, Call, CallValue, DictLiteral, FunctionName, If, Lambda, ListLiteral, Match, Member, NodeVisitor,
 )
 from mini_runtime.frontend.diagnostics import SourceError, suggestion
+from mini_runtime.frontend.hints import TYPES, advice
 from mini_runtime.semantics.checker_calls import CallChecks
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
 from mini_runtime.semantics.checker_expressions import ExpressionChecks
@@ -90,7 +91,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
             self.refuse_keys(node, name)
         elif args or base not in {"int", "float", "bool", "string", "json", *variables}:
             candidates = {"int", "float", "bool", "string", "json", *TYPE_ARITIES, *self.structs, *self.enums, *variables}
-            self.error(node, f"tipo desconhecido: {name}" + self.suggestion(node, name, candidates))
+            self.error(node, f"tipo desconhecido: {name}" + (advice(TYPES, base) or self.suggestion(node, name, candidates)))
 
     def common(self, node, types, label):
         result = "?"

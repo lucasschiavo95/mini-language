@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## 2.30.0
+
+- As opções de um caso do `match` podem dar os mesmos nomes a valores, como em `Saque(v), Envio(_, v) { ... }`.
+- Os erros dizem o que escrever no lugar do que outras linguagens têm, como `elif`, `null`, `i++`, `0..3` ou
+  `Ponto { x: 1 }`.
+- O erro do limite de instruções mostra o limite e como mudá-lo.
+
 ## 2.29.0
 
 - Um caso do `match` pode ter outros dentro, como `Some(Circulo(Ponto(0, y), raio))`, e também aceita estruturas.

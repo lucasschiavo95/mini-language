@@ -179,6 +179,11 @@ CASES = {
                     'Some(C(e)) { $"{value_or(e, 0)}" } Nothing { "nada" } } }; '
                     'for o in [Some(E.A(P(0, 3), "a")), Some(E.A(P(9, 0), "z")), Some(E.A(P(1, 0), "b")), Some(E.B), Some(E.A(P(0, 4), "a")), '
                     'Some(E.C(Some(-2))), Some(E.C(Some(3))), Some(E.C(Nothing())), Nothing()] { print(f(o)) }',
+    "shared_names": 'enum E { A(x: int, s: string), B(s: string), C(o: Option[int]), D }; fn f(e: Option[E], k: int) -> string { return match e { '
+                    'Some(A(0, s)), Some(B(s)) if s != "z" { $"s={s}" } Some(A(n, _)), Some(C(Some(n))) if n > k { let g = fn() => n * 2; $"n={g()}" } '
+                    'Some(A(_, _)), Some(B(_)), Some(C(_)) { "resto" } Some(D), Nothing { "fim" } } }; '
+                    'for e in [Some(E.A(0, "a")), Some(E.A(0, "z")), Some(E.A(5, "a")), Some(E.B("b")), Some(E.B("z")), Some(E.C(Some(9))), Some(E.C(Nothing())), Some(E.D), Nothing()] '
+                    '{ print(f(e, 2)) }; let r: Result[list[int], list[int]] = Err([1]); match r { Ok(v), Err(v) { append(v, 2); print(v) } }; print(r)',
     "copy": 'struct P[T] { v: T, xs: list[int], n: string }; let p = P(1, [1], "um"); let q = copy(p, n: "dois", v: 2); append(q.xs, 7); '
             'print(p); print(q); let d: dict[string, list[int]] = {}; for i in range(50) { d[$"k{i}"] = [i] }; let e = copy(d); e["z"] = []; '
             'print(len(d)); print(len(e)); print(e["k49"]); let xs = copy(p.xs); append(xs, 0); print(p.xs); print(map([xs], copy)); '

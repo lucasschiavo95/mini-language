@@ -1,6 +1,6 @@
 """Translate match, compound and list assignment and $"..." strings to simpler nodes for the checker, the VM and the C backend."""
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Binary, Call, Constant, Formatted, Index, IsVariant, Literal, Member, SetField, SetIndex, Unary, Variable, VariantField,
+    Assign, Binary, BlockValue, Call, Constant, Formatted, If, Index, IsVariant, Literal, Member, SetField, SetIndex, Shape, Unary, Variable, VariantField,
 )
 from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.semantics.builtin_catalog import FORMAT
@@ -35,8 +35,7 @@ def branches(node):
     """
     for case in node.cases:
         value = at(case.token, Variable(SUBJECT))
-        names = [statement for pattern in case.patterns for statement in captures(pattern, value)]
-        yield None if case is node.cases[-1] else condition(case, value), names, case.guard, case.body
+        yield None if case is node.cases[-1] else condition(case, value), bindings(case, value), case.guard, case.body
 
 
 def condition(case, value):
@@ -77,14 +76,32 @@ def inside(pattern, value):
         yield part, at(part.token, inner)
 
 
-def captures(pattern, value):
-    """Return the statements that name the values inside a pattern."""
-    if isinstance(pattern, Constant):
+def bindings(case, value):
+    """Return the statements that name the values of a case. With several options, the first that fits gives the values."""
+    if not case.names:
         return []
-    if pattern.capture:
-        # The name _ stands for a value that the case does not use.
-        return [] if pattern.name == "_" else [at(pattern.token, Assign(pattern.name, value, declared=True))]
-    return [statement for part, inner in inside(pattern, value) for statement in captures(part, inner)]
+    *others, last = case.patterns
+    found = {pattern.name: (pattern.token, inner) for pattern, inner in named(last, value)}
+    for option in reversed(others):
+        fits = balanced(option.token, "and", tests(option, value))
+        for pattern, inner in named(option, value):
+            found[pattern.name] = pattern.token, choice(pattern.token, fits, inner, found[pattern.name][1])
+    return [at(token, Assign(name, inner, declared=True)) for name, (token, inner) in found.items()]
+
+
+def named(pattern, value):
+    """Yield each pattern that gives a name with the expression that reads its value."""
+    if isinstance(pattern, Shape) and pattern.capture and pattern.name != "_":
+        yield pattern, value
+    elif isinstance(pattern, Shape):
+        for part, inner in inside(pattern, value):
+            yield from named(part, inner)
+
+
+def choice(token, condition, yes, no):
+    node = at(token, If(condition, [at(token, BlockValue(yes))], [at(token, BlockValue(no))]))
+    node.gives_value = True
+    return node
 
 
 def update(node):
