@@ -16,7 +16,7 @@ from mini_runtime.frontend.modules import link
 from mini_runtime.semantics.checker import diagnose
 from mini_runtime.semantics.typesystem import BUILTINS
 
-KEYWORDS = {"let", "const", "fn", "return", "if", "else", "match", "while", "struct", "enum", "import", "try", "catch", "finally",
+KEYWORDS = {"let", "const", "fn", "return", "if", "else", "match", "while", "struct", "enum", "type", "import", "try", "catch", "finally",
             "true", "false", "and", "or", "not", "print", "int", "float", "bool",
             "string", "list", "dict", "Option", "Result", "Task", "for", "in", "break", "continue",
             "extern", "from", "as", "json", "Frozen"}
@@ -67,7 +67,7 @@ def declared_names(source):
     except ValueError:
         return set()
     return {name.value for word, name in zip(tokens, tokens[1:])
-            if word.value in ("let", "const", "fn", "struct", "enum", "import", "as") and name.kind == "NAME"}
+            if word.value in ("let", "const", "fn", "struct", "enum", "type", "import", "as") and name.kind == "NAME"}
 
 
 def imported_modules(source):

@@ -1,4 +1,4 @@
-# Especificação do Mini 2.22
+# Especificação do Mini 2.23
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -45,6 +45,9 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Um caso do `match` pode ter uma condição `bool` depois de `if`, que usa os nomes do caso e só é avaliada se o valor
   servir. Se ela for `false`, os casos seguintes são tentados. Um caso com condição não conta para cobrir as
   possibilidades, e o mesmo valor pode aparecer em outros casos depois dele. `else` não aceita condição.
+- `if let caso = valor bloco` equivale a `match valor { caso bloco else { ... } }`, em que o último bloco é o que vem
+  depois de `else`, ou vazio. `while let caso = valor bloco` avalia o valor a cada volta e termina quando ele não serve no
+  caso. Os nomes do caso só existem no primeiro bloco.
 - Um `if` ou `match` usado como expressão tem o valor da última expressão do bloco executado, que também pode
   ser outro `if` ou `match`. O `if` exige `else`. Os blocos devem ter valores de um mesmo tipo, fora os que
   terminam com `fail` ou `exit`. `return`, e `break` ou `continue` de um laço externo, são recusados neles;
@@ -53,7 +56,10 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Um valor de `enum` tem uma única variante e não muda depois de criado. Dois
   valores são iguais se têm a mesma variante e campos iguais. Variáveis não
   podem ter o nome de um enum.
-- Um módulo exporta funções, estruturas, enums e constantes, usados como `modulo.nome`,
+- `type Nome = tipo` declara outro nome para um tipo, igual a ele em todos os usos, mesmo antes da declaração. O nome não
+  pode ser o de outra declaração nem o de um tipo da linguagem, e o tipo não pode conter o próprio nome. Se for o de uma
+  estrutura ou enum sem argumentos, o nome também cria valores e aparece nos casos do `match`.
+- Um módulo exporta funções, estruturas, enums, tipos e constantes, usados como `modulo.nome`,
   ou como `apelido.nome` depois de `import modulo as apelido`. Tipos com o mesmo nome em
   módulos diferentes são diferentes.
 - As constantes de um módulo recebem seus valores uma única vez, antes do programa, na ordem
@@ -93,6 +99,11 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Uma variável que guarda uma função tem precedência sobre uma função declarada com o mesmo nome.
 - `map`, `filter`, `sort_by` e `reduce` percorrem uma cópia da lista, do início ao fim. `sort_by`
   chama a função uma vez por elemento e mantém a ordem dos empates.
+- `count` chama a função para cada elemento da lista e retorna quantas vezes ela deu `true`.
+- `min` e `max` aceitam dois valores ou uma lista com elementos. Entre valores iguais, vale o primeiro.
+- `unique` mantém o primeiro dos elementos iguais, na ordem da lista. `repeat` não copia os elementos, e uma quantidade
+  negativa equivale a zero.
+- `char_code` exige um só caractere. `char_from_code` recusa o código 0, os de 55296 a 57343 e os maiores que 1114111.
 - `any` e `all` chamam a função na ordem da lista e param no primeiro elemento que decide o resultado. Em uma lista
   vazia, `any` é `false` e `all` é `true`.
 - `copy(valor)` cria uma lista, um dicionário ou uma estrutura com os mesmos elementos ou campos, que não são copiados.
@@ -125,7 +136,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
 
 ```ebnf
     programa     = { separador | declaracao | comando } ;
-    declaracao   = funcao | estrutura | enumeracao | externo | importacao ;
+    declaracao   = funcao | estrutura | enumeracao | outro_nome | externo | importacao ;
     funcao       = "fn" nome [ tipos_genericos ] "(" [ parametros ] ")"
                    [ "->" tipo ] bloco ;
     estrutura    = "struct" nome [ tipos_genericos ] "{" { metodo | parametro separador } [ parametro ] "}" ;
@@ -134,6 +145,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     campo        = nome ":" tipo ;
     enumeracao   = "enum" nome [ tipos_genericos ] "{" { metodo | variante separador } [ variante ] "}" ;
     variante     = nome [ "(" [ campo { "," campo } ] ")" ] ;
+    outro_nome   = "type" nome "=" tipo ;
     externo      = "extern" "fn" nome "(" [ parametros ] ")" "->" tipo
                    "from" string [ "as" string ] ;
     importacao   = "import" nome [ "as" nome ] ;
@@ -148,7 +160,8 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
                  | "[" destino { "," destino } "]" "=" expressao
                  | destino atribuicao expressao | "print" "(" expressao ")"
                  | condicional | selecao
-                 | "while" expressao bloco | "for" ( nome [ "," ( nome | nomes | campos ) ] | nomes | campos ) "in" expressao bloco
+                 | "while" ( expressao | teste ) bloco
+                 | "for" ( nome [ "," ( nome | nomes | campos ) ] | nomes | campos ) "in" expressao bloco
                  | "try" bloco ( "catch" nome bloco [ "finally" bloco ]
                               | "finally" bloco )
                  | "break" | "continue" | "return" [ expressao ] | expressao ;
@@ -159,7 +172,8 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     interpolada  = "$" aspas { texto | "{" expressao [ ":" formato ] "}" } aspas ;
     aspas        = '"' | '"""' ;
     formato      = [ "<" | ">" | "^" | "0" ] largura [ "." casas ] | "." casas ;
-    condicional  = "if" expressao bloco [ "else" ( bloco | condicional ) ] ;
+    teste        = "let" opcao { "," opcao } "=" expressao ;
+    condicional  = "if" ( expressao | teste ) bloco [ "else" ( bloco | condicional ) ] ;
     selecao      = "match" expressao "{" caso { caso } "}" ;
     caso         = padrao [ "if" expressao ] bloco ;
     padrao       = "else" | opcao { "," opcao } ;
@@ -170,7 +184,7 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
     chamada      = nome_qualificado "(" [ argumentos ] ")"
                    | expressao "." nome "(" [ argumentos ] ")"
                    | expressao "(" [ expressao { "," expressao } ] ")" ;
-    valor_de_bloco = "if" expressao bloco_com_valor "else" ( bloco_com_valor | valor_de_bloco )
+    valor_de_bloco = "if" ( expressao | teste ) bloco_com_valor "else" ( bloco_com_valor | valor_de_bloco )
                    | "match" expressao "{" caso_com_valor { caso_com_valor } "}" ;
     caso_com_valor = padrao [ "if" expressao ] bloco_com_valor ;
     bloco_com_valor = "{" { separador | comando } ( expressao | valor_de_bloco ) { separador } "}" ;

@@ -33,14 +33,14 @@ CORE_ARITIES = {
                      "json_as_int", "http_get", "to_int", "to_float", "to_string", "freeze", "thaw", "fail"), 1),
     "Nothing": 0,
     FORMAT: 4,
-    **dict.fromkeys(("value_or", "write_text", "get", "json_get", "min", "max"), 2),
+    **dict.fromkeys(("value_or", "write_text", "get", "json_get"), 2),
 }
 
 AUTOMATION = set(AUTOMATION_SIGNATURES)
 TASK_ACTIONS = {"join_task", "cancel_task"}
 TASK_STARTERS = {"spawn", "parallel_map"}
 # How many arguments the built-ins that call a function receive. The function is the last one.
-FUNCTIONAL = {"map": 2, "filter": 2, "sort_by": 2, "any": 2, "all": 2, "reduce": 3}
+FUNCTIONAL = {"map": 2, "filter": 2, "sort_by": 2, "any": 2, "all": 2, "count": 2, "reduce": 3}
 # The only built-in with named arguments, which are the fields of a structure that change in the copy.
 COPY = "copy"
 BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS, *FUNCTIONAL, COPY} - {FORMAT}
@@ -49,7 +49,7 @@ REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replac
                         "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float",
                         "pow", "random_int", "random_float", "random_item", "random_seed", "shuffle",
                         "regex_test", "regex_find", "regex_find_all", "regex_replace",
-                        "sum", "read_line", COPY, *FUNCTIONAL}
+                        "sum", "read_line", "repeat", "unique", "char_code", "char_from_code", COPY, *FUNCTIONAL}
 RESERVED_BUILTINS = BUILTINS - REPLACEABLE_BUILTINS
 # Calls that never come back to the next statement.
 ENDING_BUILTINS = {"fail", "exit"}
@@ -57,7 +57,7 @@ ENDING_BUILTINS = {"fail", "exit"}
 
 # Arguments of the built-ins without a table when they are used as values.
 OTHER_ARITIES = {"range": 1, "sort": 1, "reverse": 1, "values": 1, "round": 1, "append": 2, "remove": 2, "find": 2,
-                 "pow": 2, "random_item": 1, "shuffle": 1, "sum": 1, COPY: 1}
+                 "pow": 2, "min": 2, "max": 2, "repeat": 2, "unique": 1, "random_item": 1, "shuffle": 1, "sum": 1, COPY: 1}
 
 
 def value_arity(name):

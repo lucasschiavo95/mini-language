@@ -350,3 +350,14 @@ def dotted(node):
         return node.name
     owner = dotted(node.value) if isinstance(node, Member) else None
     return owner and f"{owner}.{node.name}"
+
+
+@dataclass
+class TypeAlias:
+    """Another name for a type, as in type Grades = list[int]. The linker writes the type in the places that use it."""
+    name: str
+    kind: str
+
+
+# What a program declares, which the other statements can use wherever it is.
+DECLARATIONS = (Function, Extern, Struct, Enum, TypeAlias)

@@ -3,7 +3,7 @@ from dataclasses import dataclass, fields, is_dataclass
 
 from mini_runtime.editor.local_types import LocalTypes
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Constant, Enum, Extern, Function, Import, Literal, Member, Struct, Variable,
+    Assign, Constant, Enum, Extern, Function, Import, Literal, Member, Struct, TypeAlias, Variable,
 )
 from mini_runtime.frontend.closures import member_call
 from mini_runtime.frontend.compiler import parse_source
@@ -50,6 +50,9 @@ class Scope:
 
     def contains(self, position):
         return self.start is None or key(self.start) <= position <= key(self.end)
+
+
+TYPES = ("struct", "enum", "type")
 
 
 class Symbols(LocalTypes):
@@ -101,6 +104,8 @@ class Symbols(LocalTypes):
                     self.refer(self.aliases[node.alias], node.alias_token)
             elif isinstance(node, Struct):
                 self.type_params[self.define(node.name_token, "struct", self.root)] = node.type_params
+            elif isinstance(node, TypeAlias):
+                self.define(node.name_token, "type", self.root).type_name = node.kind
             elif isinstance(node, Enum):
                 symbol = self.define(node.name_token, "enum", self.root)
                 symbol.type_name, self.type_params[symbol] = node.name, node.type_params
@@ -139,10 +144,13 @@ class Symbols(LocalTypes):
 
     def labels(self):
         for callee, call in self.named_calls:
-            params = self.parameters.get(callee, {})
+            owner = self.target(callee)
+            params = self.parameters.get(owner, {})
             for token in getattr(call, "label_tokens", ()):
                 if token and token.value in params:
                     self.refer(params[token.value], token)
+                elif token and callee and owner is None:
+                    self.doubts.append(token)  # The type comes from another module.
 
     def type_references(self, names):
         for token, *member in names:
@@ -150,7 +158,7 @@ class Symbols(LocalTypes):
                 self.qualify(token, member[0])
                 continue
             symbol = self.root.lookup(token.value)
-            if symbol and symbol.kind in ("struct", "enum"):
+            if symbol and symbol.kind in TYPES:
                 self.refer(symbol, token)
 
     def qualify(self, module, name, call=None):
@@ -257,18 +265,22 @@ class Symbols(LocalTypes):
 
     def visit_Call(self, node, scope):
         name, _, variant = node.name.partition(".")
-        enum = scope.lookup(name)
+        head = scope.lookup(name)
+        enum = self.target(head)
         if variant and enum and enum.kind == "enum" and "." not in variant:
             self.use(node.token, scope)
             symbol = self.members[enum].get(variant)
             if symbol:
                 self.refer(symbol, node.part_tokens[1])
                 self.named_calls.append((symbol, node))
-        elif variant and self.starts_at_value(enum, variant.split(".")):
+        elif variant and self.starts_at_value(head, variant.split(".")):
             self.visit(member_call(node), scope)
             return
         elif variant:
+            if head and head.kind == "type":
+                self.use(node.token, scope)
             self.qualify(node.token, node.part_tokens[1], None if "." in variant else node)
+            self.doubts.extend(filter(None, (*node.part_tokens[1:], *(node.label_tokens if node.labels else ()))))
         else:
             self.use(node.token, scope)
             symbol = scope.lookup(node.name)
@@ -329,7 +341,7 @@ class Symbols(LocalTypes):
         """Refer to what a pattern uses and return the tokens of the names that it gives to values."""
         if isinstance(pattern, Constant):
             return []
-        base, args = split_type(kind or "")
+        base, args = split_type(self.expanded(kind) or "")
         owner = self.root.lookup(base)
         symbol = self.members.get(owner, {}).get(pattern.name) if owner and owner.kind == "enum" else None
         if pattern.capture and not (symbol and symbol.kind == "variant"):
@@ -347,9 +359,12 @@ class Symbols(LocalTypes):
         elif pattern.member_token:
             self.qualify(pattern.token, pattern.member_token)
         else:
-            structure = self.root.lookup(pattern.name)
-            if structure and structure.kind == "struct" and pattern.name not in self.variant_names:
-                self.refer(structure, pattern.token)
+            written = self.root.lookup(pattern.name)
+            structure = self.target(written)
+            known = structure and structure.kind == "struct" and pattern.name not in self.variant_names
+            if known or written and written.kind == "type":
+                self.refer(written, pattern.token)
+            if known:
                 kinds = self.inner_types(self.members[structure], structure, args if owner is structure else ())
             else:
                 self.doubts.append(pattern.token)
@@ -400,7 +415,7 @@ class Symbols(LocalTypes):
         result = {}
         while scope:
             for name, symbol in scope.names.items():
-                if symbol.kind in ("function", "struct", "enum", "parameter") or key(symbol.token) <= position:
+                if symbol.kind in ("function", "parameter", *TYPES) or key(symbol.token) <= position:
                     result.setdefault(name, symbol)
             scope = scope.parent
         return {**dict.fromkeys(self.modules), **result}

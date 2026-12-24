@@ -2,8 +2,10 @@
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.type_algebra import Variant, compatible, element_type, is_list, list_type, split_type
 
-NAMES = {"range", "append", "sort", "slice", "remove", "insert", "reverse", "find", "values", "sum"}
+NAMES = {"range", "append", "sort", "slice", "remove", "insert", "reverse", "find", "values", "sum",
+         "min", "max", "repeat", "unique"}
 SORTABLE = (int, float, str)
+SORTABLE_TYPES = ("int", "float", "string")
 
 
 def typecheck(name, types):
@@ -23,8 +25,31 @@ def append_type(types):
 
 
 def sort_type(types):
-    if len(types) != 1 or types[0] not in ("list[int]", "list[float]", "list[string]", "list[?]"):
-        raise ValueError("sort exige lista de int, float ou string")
+    return sortable_list("sort", types)
+
+
+def unique_type(types):
+    return sortable_list("unique", types)
+
+
+def sortable_list(name, types):
+    if len(types) != 1 or not is_list(types[0]) or element_type(types[0]) not in (*SORTABLE_TYPES, "?"):
+        raise ValueError(f"{name} exige lista de int, float ou string")
+    return types[0]
+
+
+def extreme_type(name):
+    def rule(types):
+        items = [element_type(types[0])] if len(types) == 1 and is_list(types[0]) else types if len(types) == 2 else [""]
+        if items[0] not in SORTABLE_TYPES or items[-1] != items[0]:
+            raise ValueError(f"{name} exige uma lista ou dois valores do mesmo tipo, que pode ser int, float ou string")
+        return items[0]
+    return rule
+
+
+def repeat_type(types):
+    if len(types) != 2 or not (types[0] == "string" or is_list(types[0])) or types[1] != "int":
+        raise ValueError("repeat exige lista ou string e a quantidade de vezes")
     return types[0]
 
 
@@ -80,7 +105,8 @@ def sum_type(types):
 
 RULES = {"range": range_type, "append": append_type, "sort": sort_type, "slice": slice_type, "remove": remove_type,
          "insert": insert_type, "reverse": reverse_type, "find": find_type, "values": values_type,
-         "sum": sum_type}
+         "sum": sum_type, "min": extreme_type("min"), "max": extreme_type("max"), "repeat": repeat_type,
+         "unique": unique_type}
 
 
 def call(name, values, budget=None):
@@ -106,12 +132,46 @@ def make_range(values, budget):
 
 
 def sort(values, budget):
-    if len(values) != 1 or type(values[0]) is not list:
-        raise ValueError("sort exige lista")
-    kinds = set(map(type, values[0]))
-    if len(kinds) > 1 or not kinds.issubset(SORTABLE):
-        raise ValueError("sort exige lista de int, float ou string")
-    return sorted(values[0])
+    return sorted(sortable_items("sort", values))
+
+
+def unique(values, budget):
+    """Keep the first of the equal elements."""
+    return list(dict.fromkeys(sortable_items("unique", values)))
+
+
+def sortable_items(name, values):
+    if len(values) != 1 or type(values[0]) is not list or not same_sortable(values[0]):
+        raise ValueError(f"{name} exige lista de int, float ou string")
+    return values[0]
+
+
+def same_sortable(items):
+    kinds = set(map(type, items))
+    return len(kinds) <= 1 and kinds.issubset(SORTABLE)
+
+
+def extreme(name, choose):
+    def action(values, budget):
+        items = values[0] if len(values) == 1 and type(values[0]) is list else values
+        if not same_sortable(items) or items is values and len(values) != 2:
+            raise ValueError(f"{name} exige uma lista ou dois valores do mesmo tipo, que pode ser int, float ou string")
+        if not items:
+            raise ValueError(f"{name} exige uma lista com elementos")
+        return choose(items)
+    return action
+
+
+def repeat(values, budget):
+    if len(values) != 2 or type(values[0]) not in (list, str) or type(values[1]) is not int:
+        raise ValueError("repeat exige lista ou string e a quantidade de vezes")
+    value, times = values
+    size = len(value) * max(times, 0)
+    if budget and type(value) is str and size > budget.limits.max_string_length:
+        raise ValueError("Limite de tamanho de string atingido")
+    if budget and type(value) is list and size > budget.limits.max_collection_items:
+        raise ValueError("Limite de tamanho de coleção atingido")
+    return value * times
 
 
 def take_slice(values, budget):
@@ -172,4 +232,5 @@ def add_all(values, budget):
 
 
 ACTIONS = {"range": make_range, "sort": sort, "slice": take_slice, "remove": remove,
-           "reverse": reverse, "find": find, "values": dictionary_values, "sum": add_all}
+           "reverse": reverse, "find": find, "values": dictionary_values, "sum": add_all,
+           "min": extreme("min", min), "max": extreme("max", max), "repeat": repeat, "unique": unique}

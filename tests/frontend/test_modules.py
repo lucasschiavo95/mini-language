@@ -133,7 +133,7 @@ for n in u.nomes { print(n) }
             "struct P { x: int }; fn f() -> P { return 1 }": "esperado P, recebido int",
             "const a: string = 1": "esperado string, recebido int",
             "let y = 1": "use const y = ...",
-            "print(1)": "só pode conter funções, estruturas, enums, constantes e importações$",
+            "print(1)": "só pode conter funções, estruturas, enums, tipos, constantes e importações$",
         }.items():
             with self.subTest(source=source):
                 self.assert_refused({"ruim": source}, {"import ruim": f"ruim.mini: Linha 1.*{message}"})

@@ -101,7 +101,7 @@ terceiros, leia [segurança](docs/seguranca.md).
 
 - Estruturas e enums com métodos e tipos genéricos, como `Pilha[int]`, módulos, `Option`, `Result` e `try`/`catch`
 - Textos com valores formatados, como `$"{preco:.2}"`, e de várias linhas
-- `match` com condições, como em `Some(n) if n > 10`, e verificação de casos esquecidos
+- `match` com condições, como em `Some(n) if n > 10`, e verificação de casos esquecidos; `if let` e `while let` para um só caso
 - Listas que se juntam com `+` e se separam com `let [a, b] = lista`
 - Arquivos, processos, HTTP, CSV, JSON e datas na biblioteca padrão
 - Tarefas e `parallel_map`, com limites de instruções, tarefas e tamanho de dados

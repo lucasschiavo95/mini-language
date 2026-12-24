@@ -10,13 +10,15 @@ FUNCTIONS = {
     **dict.fromkeys(("println", "echo", "puts", "printf"), "use print(valor)"),
     **dict.fromkeys(("input", "readline", "scanf"), "use read_line(), que dá um Option[string]"),
     **dict.fromkeys(("push", "add"), "use append(lista, valor)"),
-    **dict.fromkeys(("length", "size", "count"), "use len(valor)"),
+    **dict.fromkeys(("length", "size"), "use len(valor)"),
     **dict.fromkeys(("int", "parseInt"), "use parse_int(texto) ou floor(numero)"),
     **dict.fromkeys(("float", "parseFloat"), "use parse_float(texto) ou as_float(numero)"),
     **dict.fromkeys(("raise", "throw", "panic", "error"), "use fail(mensagem)"),
     **dict.fromkeys(("split", "explode"), "use split_text(texto, separador)"),
     **dict.fromkeys(("join", "implode"), "use join_text(textos, separador)"),
     **dict.fromkeys(("contains", "includes", "has"), "use valor in lista"),
+    "ord": "use char_code(texto)", "chr": "use char_from_code(codigo)",
+    **dict.fromkeys(("Set", "set", "distinct"), "use unique(lista) para tirar os repetidos"),
     "enumerate": "use for posicao, valor in lista", "strip": "use trim(texto)", "sorted": "use sort(lista)",
     "reversed": "use reverse(lista)", "clone": "use copy(valor)", "each": "use for valor in lista",
 }
@@ -30,12 +32,14 @@ TYPES = {
     **dict.fromkeys(("map", "Map", "HashMap", "Dict", "object"), "use dict[chave, valor]"),
     **dict.fromkeys(("void", "None", "null", "unit"), "uma função sem resultado não declara o tipo dele"),
     "tuple": "use uma struct",
+    **dict.fromkeys(("set", "Set"), "use dict[valor, bool], ou unique(lista) para tirar os repetidos"),
 }
 STATEMENTS = {
     **dict.fromkeys(("elif", "elsif", "elseif"), "use else if"),
     **dict.fromkeys(("def", "func", "function", "fun", "sub"), "use fn nome(...) { ... }"),
     **dict.fromkeys(("throw", "raise"), "use fail(mensagem)"),
     **dict.fromkeys(("var", "val", "mut"), "use let nome = valor"),
+    "typedef": "use type Nome = tipo", "alias": "use type Nome = tipo",
     "class": "use struct", "switch": "use match", "foreach": "use for", "loop": "use while true",
     "except": "use catch", "del": "use remove(lista, posicao) ou remove(dicionario, chave)",
 }

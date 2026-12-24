@@ -1,0 +1,42 @@
+# if let, while let, type e as funções de listas.
+struct Carro { placa: string, horas: int }
+type Vagas = dict[int, Carro]
+type Tarifa = fn(int) -> int
+
+fn proximo(fila: list[Carro]) -> Option[Carro] {
+    return if len(fila) > 0 { Some(remove(fila, 0)) } else { Nothing() }
+}
+
+fn estacionar(vagas: Vagas, fila: list[Carro], total: int) {
+    while let Some(carro) = proximo(fila) {
+        for vaga in range(1, total + 1) {
+            if vaga not in vagas {
+                vagas[vaga] = carro
+                break
+            }
+        }
+    }
+}
+
+fn cobrar(vagas: Vagas, vaga: int, tarifa: Tarifa) -> int {
+    if let Some(Carro(placa, horas)) = get(vagas, vaga) {
+        print($"{placa} paga {tarifa(horas)}")
+        remove(vagas, vaga)
+        return tarifa(horas)
+    }
+    print($"vaga {vaga} vazia")
+    return 0
+}
+
+let fila = [Carro("ABC1", 2), Carro("XYZ9", 5), Carro("DEF4", 1), Carro("GHI7", 5)]
+let horas = map(fila, fn(carro) => carro.horas)
+print($"de {min(horas)} a {max(horas)} horas, {count(horas, fn(h) => h > 3)} por muito tempo")
+print(unique(horas))
+
+let vagas: Vagas = {}
+estacionar(vagas, fila, 10)
+let tarifa: Tarifa = fn(horas) => 8 + max(horas - 1, 0) * 4
+print(repeat("=", 20))
+let recebido = cobrar(vagas, 2, tarifa) + cobrar(vagas, 2, tarifa) + cobrar(vagas, 4, tarifa)
+print($"recebido: {recebido}")
+print(keys(vagas))

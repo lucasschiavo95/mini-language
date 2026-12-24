@@ -87,6 +87,30 @@ static const char *text_reverse(const char *s) {
     }
     return result;
 }
+static const char *text_repeat(const char *s, int64_t times) {
+    size_t count = times > 0 ? (size_t)times : 0, size = strlen(s);
+    if (size && count > (SIZE_MAX - 1) / size) too_long();
+    char *result = mini_alloc(size * count + 1);
+    (((MiniAllocation *)result) - 1)->info.scan = false;
+    for (size_t i = 0; i < size * count; i += size) memcpy(result + i, s, size);
+    return result;
+}
+static int64_t char_code(const char *s) {
+    if (text_len(s) != 1) fail("char_code exige um texto com um só caractere");
+    size_t width = utf8_width((unsigned char)*s);
+    int64_t code = (unsigned char)*s & (width == 1 ? 0x7f : 0xff >> (width + 1));
+    for (size_t i = 1; i < width; ++i) code = code << 6 | ((unsigned char)s[i] & 0x3f);
+    return code;
+}
+static const char *char_from_code(int64_t code) {
+    if (code < 1 || code > 0x10ffff || (code >= 0xd800 && code < 0xe000))
+        fail("char_from_code exige um código Unicode, de 1 a 1114111, que seja de um caractere");
+    char buffer[4];
+    size_t width = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    for (size_t i = width; --i; code >>= 6) buffer[i] = (char)(0x80 | (code & 0x3f));
+    buffer[0] = (char)(width == 1 ? code : (0xff00 >> width & 0xff) | code);
+    return text_piece(buffer, width);
+}
 static int64_t text_find(const char *s, const char *piece) {
     const char *found = strstr(s, piece);
     int64_t position = 0;

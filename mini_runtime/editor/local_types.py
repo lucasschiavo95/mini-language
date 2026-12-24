@@ -9,7 +9,15 @@ class LocalTypes:
     def type_of(self, node, scope):
         """Return the type of an expression, or None if this file does not tell it."""
         method = getattr(self, f"type_of_{type(node).__name__}", None)
-        return method(node, scope) if method else None
+        return self.expanded(method(node, scope)) if method else None
+
+    def expanded(self, kind):
+        """Return the type that a name given with type stands for, or the type itself."""
+        seen = set()
+        while kind and kind not in seen and (symbol := self.root.lookup(kind)) and symbol.kind == "type":
+            seen.add(kind)
+            kind = symbol.type_name
+        return kind
 
     def type_of_Variable(self, node, scope):
         symbol = scope.lookup(node.name)
@@ -56,7 +64,11 @@ class LocalTypes:
 
     def declared(self, kind):
         """Return the symbol of the structure or enum of a type."""
-        return self.root.lookup(split_type(kind or "")[0])
+        return self.root.lookup(split_type(self.expanded(kind) or "")[0])
+
+    def target(self, symbol):
+        """Return the structure or enum that a name given with type stands for, if this file has it, or the symbol itself."""
+        return self.declared(symbol.type_name) if symbol and symbol.kind == "type" else symbol
 
     def member(self, node, scope):
         """Return the symbol and the type of the name after a dot, if this file alone tells the type of what comes before."""
@@ -70,7 +82,7 @@ class LocalTypes:
 
     def starts_at_value(self, symbol, names):
         """Tell whether a dotted call starts at a variable or at a variant, as in Color.Red.name()."""
-        return symbol and (symbol.kind in ("variable", "parameter") or symbol.kind == "enum" and len(names) > 1)
+        return symbol and (symbol.kind in ("variable", "parameter") or symbol.kind in ("enum", "type") and len(names) > 1)
 
     def result_of(self, kind):
         """Return the type of the result of a function type."""

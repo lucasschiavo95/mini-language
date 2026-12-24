@@ -126,13 +126,6 @@ def number(name, args, context):
     return math.sqrt(value)
 
 
-@handler("min", "max")
-def smaller_or_larger(name, args, context):
-    if type(args[0]) not in (int, float) or type(args[0]) is not type(args[1]):
-        raise ValueError(f"{name} exige dois números do mesmo tipo")
-    return min(args) if name == "min" else max(args)
-
-
 @handler("fail")
 def fail(name, args, context):
     require_strings(name, args)

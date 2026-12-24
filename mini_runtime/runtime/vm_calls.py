@@ -199,10 +199,10 @@ class CallDispatcher:
         if name == "map":
             return results
         kinds = set(map(type, results))
-        if name == "filter":
+        if name in ("filter", "count"):
             if not kinds <= {bool}:
-                raise ValueError("filter exige função que retorne bool")
-            return [item for item, kept in zip(items, results) if kept]
+                raise ValueError(f"{name} exige função que retorne bool")
+            return sum(results) if name == "count" else [item for item, kept in zip(items, results) if kept]
         if len(kinds) > 1 or not kinds.issubset(SORT_KEYS):
             raise ValueError("sort_by exige função que retorne int, float ou string")
         return [items[i] for i in sorted(range(len(items)), key=results.__getitem__)]

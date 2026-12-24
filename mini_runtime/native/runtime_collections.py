@@ -127,11 +127,35 @@ static MiniList *list_merge_sort(MiniList *source, MiniList *keys, char type) {
     return list;
 }
 static MiniList *list_sort(MiniList *source, char type) { return list_merge_sort(source, NULL, type); }
+/* Return the positions of the elements in the order of their keys. */
+static MiniList *sorted_positions(MiniList *keys, char type) {
+    MiniList *positions = list_new(keys->len);
+    for (size_t i = 0; i < keys->len; ++i) positions->items[i].i = (int64_t)i;
+    return list_merge_sort(positions, keys, type);
+}
+/* Keep the first of the equal elements, which is also the first of them in the sorted positions. */
+static MiniList *list_unique(MiniList *source, char type) {
+    MiniList *sorted = sorted_positions(source, type), *kept = list_new(source->len), *result = list_new(0);
+    for (size_t i = 0; i < source->len; ++i) {
+        size_t position = (size_t)sorted->items[i].i;
+        kept->items[position].b = !i || sorts_before(type, source->items[sorted->items[i - 1].i], source->items[position]);
+    }
+    for (size_t i = 0; i < source->len; ++i)
+        if (kept->items[i].b) list_append(result, source->items[i]);
+    return result;
+}
+static MiniValue list_extreme(MiniList *list, char type, bool smallest) {
+    if (!list->len) fail(smallest ? "min exige uma lista com elementos" : "max exige uma lista com elementos");
+    MiniValue found = list->items[0];
+    for (size_t i = 1; i < list->len; ++i) {
+        MiniValue item = list->items[i];
+        if (smallest ? sorts_before(type, item, found) : sorts_before(type, found, item)) found = item;
+    }
+    return found;
+}
 /* Fill a list with the elements of another in the order of their keys. */
 static void list_arrange(MiniList *result, MiniList *source, MiniList *keys, char type) {
-    MiniList *positions = list_new(source->len);
-    for (size_t i = 0; i < source->len; ++i) positions->items[i].i = (int64_t)i;
-    MiniList *sorted = list_merge_sort(positions, keys, type);
+    MiniList *sorted = sorted_positions(keys, type);
     for (size_t i = 0; i < source->len; ++i) result->items[i] = source->items[sorted->items[i].i];
 }
 static MiniList *list_slice(MiniList *source, int64_t start, int64_t end) {
@@ -145,6 +169,13 @@ static MiniList *list_join(MiniList *a, MiniList *b) {
     MiniList *list = list_new(a->len + b->len);
     if (a->len) memcpy(list->items, a->items, a->len * sizeof(MiniValue));
     if (b->len) memcpy(list->items + a->len, b->items, b->len * sizeof(MiniValue));
+    return list;
+}
+static MiniList *list_repeat(MiniList *source, int64_t times) {
+    size_t count = times > 0 ? (size_t)times : 0, size = source->len;
+    if (size && count > SIZE_MAX / sizeof(MiniValue) / size) no_memory();
+    MiniList *list = list_new(size * count);
+    for (size_t i = 0; i < list->len; i += size) memcpy(list->items + i, source->items, size * sizeof(MiniValue));
     return list;
 }
 static MiniValue list_remove(MiniList *list, int64_t position) {

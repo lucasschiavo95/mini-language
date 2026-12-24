@@ -7,6 +7,8 @@ SIGNATURES = {
     "split_text": (["string", "string"], "Result[list[string], string]"),
     "join_text": (["list[string]", "string"], "string"),
     "replace": (["string", "string", "string"], "string"),
+    "char_code": (["string"], "int"),
+    "char_from_code": (["int"], "string"),
 }
 NAMES = set(SIGNATURES)
 
@@ -14,7 +16,7 @@ NAMES = set(SIGNATURES)
 def call(name, values, budget=None):
     count = len(SIGNATURES[name][0])
     if len(values) != count:
-        raise ValueError(f"{name} exige {'três' if count == 3 else 'dois'} argumentos")
+        raise ValueError(f"{name} exige {('um argumento', 'dois argumentos', 'três argumentos')[count - 1]}")
     return ACTIONS[name](budget, *values)
 
 
@@ -64,5 +66,18 @@ def replace(budget, value, old, new):
     return value.replace(old, new)
 
 
+def char_code(budget, value):
+    if type(value) is not str or len(value) != 1:
+        raise ValueError("char_code exige um texto com um só caractere")
+    return ord(value)
+
+
+def char_from_code(budget, code):
+    # A text cannot have the code 0 in C, and those of the second range only exist in pairs in UTF-16.
+    if type(code) is not int or not 0 < code < 0x110000 or 0xD800 <= code < 0xE000:
+        raise ValueError("char_from_code exige um código Unicode, de 1 a 1114111, que seja de um caractere")
+    return chr(code)
+
+
 ACTIONS = {"starts_with": starts_with, "ends_with": ends_with, "split_text": split_text, "join_text": join_text,
-           "replace": replace}
+           "replace": replace, "char_code": char_code, "char_from_code": char_from_code}

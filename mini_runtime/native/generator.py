@@ -5,7 +5,7 @@ from dataclasses import fields as dataclass_fields, is_dataclass
 from pathlib import Path
 import re
 
-from mini_runtime.frontend.ast_nodes import Assign, Enum, Extern, Function, FunctionName, Lambda, NodeVisitor, Struct, Unpack
+from mini_runtime.frontend.ast_nodes import DECLARATIONS, Assign, Extern, FunctionName, Lambda, NodeVisitor, Unpack
 from mini_runtime.semantics.checker import Checker, Scope
 from mini_runtime.semantics.typesystem import bind_type, split_type, substitute, type_variables
 from mini_runtime.native.build import build  # noqa: F401 (part of this module's interface)
@@ -297,7 +297,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             self.begin_roots()
             self.line(f"mini_globals = global_roots; mini_global_count = {len(self.global_slots)};")
             self.main_scope = Scope()
-            self.statements([node for node in self.nodes if not isinstance(node, (Function, Struct, Enum, Extern))],
+            self.statements([node for node in self.nodes if not isinstance(node, DECLARATIONS)],
                             self.main_scope, {})
             self.line("mini_roots = root_frame.prev;")
             self.line("return 0;")

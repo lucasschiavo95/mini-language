@@ -17,8 +17,8 @@ def give_value(node):
 
 
 def mark_values(node):
-    label = LABELS[type(node)]
-    if isinstance(node, If) and not isinstance(node.otherwise, Block):
+    label = "if" if hasattr(node, "lacks_else") else LABELS[type(node)]
+    if isinstance(node, If) and not isinstance(node.otherwise, Block) or getattr(node, "lacks_else", False):
         raise SourceError("um if usado como valor precisa de else", node.token)
     for body in [node.body, node.otherwise] if isinstance(node, If) else [case.body for case in node.cases]:
         last = body[-1] if body else None
