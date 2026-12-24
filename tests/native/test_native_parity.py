@@ -1,3 +1,4 @@
+import io
 import os
 import json
 import random
@@ -7,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.modules import link
@@ -64,6 +66,45 @@ print(number("erro"))
 print(error_info("E1", "falha")["code"])
 ''')
 
+    def test_conditions_and_option_propagation(self):
+        self.compare('''
+enum F { C(r: float, n: string), P }
+fn nome(f: F) -> string {
+    match f { C(r, n) if r > 1.0 and len(n) > 1 { return n + "!" } P if false { return "p" } C(_, n) { return n } P { return "ponto" } }
+}
+for f in [F.C(2.0, "ab"), F.C(2.0, "a"), F.C(0.5, "abc"), F.P] { print(nome(f)) }
+for i in range(6) { print(match i { 1, 2 if i > 1 { "dois" } 1 { "um" } 5 if i // 5 == 1 { "cinco" } else { $"{i}" } }) }
+fn passo(d: dict[string, string], k: string) -> Option[string] {
+    try { return Some(get(d, get(d, k)?)? + ".") } finally { print("fim") }
+}
+print(passo({"a": "b", "b": "c"}, "a")); print(passo({"a": "b"}, "a"))
+''')
+
+    def test_sums_and_searches(self):
+        self.compare('''
+let nada: list[float] = []
+print(sum([1, 2, 3])); print(sum([1, 2], 10)); print(sum(nada)); print(sum([0.1, 0.2, 0.3])); print(sum([-0.0]))
+print(any([1, 0], fn(n) => 1 // n > 0)); print(all([0, 1], fn(n) { print(n); return n > 0 }))
+print(any(nada, fn(n) => true)); print(all(nada, fn(n) => false))
+try { print(sum([9223372036854775807, 1, -5])) } catch e { print(e) }
+try { print(sum([1e308, 1e308])) } catch e { print(e) }
+for t in [" 12 ", "x", "1.5", "99999999999999999999"] { print(parse_int(t)); print(parse_float(t)) }
+''')
+
+    def test_input(self):
+        source = '''
+let linhas: list[string] = []
+while true {
+    try {
+        match read_line() { Some(l) if l == "sair" { break } Some(l) { append(linhas, l) } Nothing { print("acabou"); break } }
+    } catch e { print(e) }
+}
+print(linhas); print(read_line()); print(read_line())
+'''
+        entry = "olá\r\n\n{}\n".format("x" * 300).encode() + b"ru\xffim\n\xed\xa0\x80\n\xf0\x9f\x98\x80\nsair\nresto"
+        self.compare(source, entry=entry)
+        self.compare(source)
+
     def test_types_of_modules(self):
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, "a.mini").write_text(
@@ -98,13 +139,14 @@ for i in range(0, 3) { texto += base.nomes[0] }
 print(texto)
 """, directory)
 
-    def compare(self, source, folder="."):
-        expected = output(prepare(source, folder, typed=True))
+    def compare(self, source, folder=".", entry=b""):
+        with mock.patch("sys.stdin", io.TextIOWrapper(io.BytesIO(entry), encoding="utf-8", errors="surrogateescape", newline="\n")):
+            expected = output(prepare(source, folder, typed=True))
         with tempfile.TemporaryDirectory() as directory:
             exe = Path(directory) / ("program.exe" if os.name == "nt" else "program")
             build(emit_c(link(parse_source(source), folder)), exe)
-            result = subprocess.run([str(exe)], capture_output=True, encoding="utf-8", check=True)
-            self.assertEqual(result.stdout.splitlines(), expected)
+            result = subprocess.run([str(exe)], input=entry, capture_output=True, check=True)
+            self.assertEqual(result.stdout.decode("utf-8").splitlines(), expected)
 
     def test_exceptions_and_control_flow(self):
         self.compare("""

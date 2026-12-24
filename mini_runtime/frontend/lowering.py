@@ -29,9 +29,12 @@ def subject(node):
 
 
 def branches(node):
-    """Yield the condition and the statements of each case. The last case needs no condition."""
+    """Yield what each case tests, the statements that name its values, its guard and its body.
+
+    The last case needs no test, since the others left nothing else.
+    """
     for case in node.cases:
-        yield None if case is node.cases[-1] else condition(case), binding(case) + list(case.body)
+        yield None if case is node.cases[-1] else condition(case), binding(case), case.guard, case.body
 
 
 def condition(case):

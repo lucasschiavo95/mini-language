@@ -112,6 +112,12 @@ class Resolver:
             setattr(node, item.name, self.visit(getattr(node, item.name), frame))
         return node
 
+    def case(self, node, frame):
+        frame.scopes.append({name: Binding() for name in node.names})
+        node.guard = self.visit(node.guard, frame)
+        self.visit(node.body, frame)
+        frame.scopes.pop()
+
     def block(self, body, frame, *names):
         """Visit statements in a scope of their own, which may declare names first."""
         frame.scopes.append({name: Binding() for name in names if name})
@@ -183,7 +189,7 @@ class Resolver:
     def visit_Match(self, node, frame):
         node.value = self.visit(node.value, frame)
         for case in node.cases:
-            self.block(case.body, frame, *case.names)
+            self.case(case, frame)
         return node
 
     def visit_Try(self, node, frame):

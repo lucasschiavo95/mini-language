@@ -138,6 +138,9 @@ print(value)
         self.assertEqual(lines, {(1, 5): [(1, 5), (4, 20), (6, 7)], (3, 8): [(3, 8), (3, 19)]})
         self.assertIn("e", symbols.visible((4, 20)))
         self.assertNotIn("e", symbols.visible((3, 19)))
+        symbols = Symbols('let n = 1\nmatch Some(2) {\n    Some(n) if n > 1 { print(n) }\n    else { print(n) }\n}\n')
+        self.assertEqual([(token.line, token.col) for token in symbols.at((3, 10)).uses], [(3, 10), (3, 16), (3, 30)])
+        self.assertIn("n", symbols.visible((3, 16)))
 
     def test_malformed_request_does_not_end_the_session(self):
         requests = [{"id": 1, "method": "textDocument/didOpen", "params": {"textDocument": 3}},
@@ -300,7 +303,7 @@ print(m.Outra(1).ver())
         cases = {
             "for n in ns {\n    n.": fields, "for i, n in ns {\n    if n.": fields, "ns[0].": fields, "ns[0].no": fields,
             "let n = ns[0]\nprint(n.": fields, "unwrap(Some(ns[0])).": fields, "map(ns, fn(n: N) => n.": fields,
-            "match o { Some(n) {\n    n.": fields, "match e { B(n) { } A {\n    e.": ["txt"], "E.A.": ["txt"], "G(ns[0]).": ["eu", "t"],
+            "match o { Some(n) {\n    n.": fields, "match o { Some(n) if n.": fields, "match o { Some(n) if n.v > 1 and n.": fields, "match e { B(n) { } A {\n    e.": ["txt"], "E.A.": ["txt"], "G(ns[0]).": ["eu", "t"],
             "G(ns[0]).eu().": fields, "fn f(xs: list[N]) {\n    for x in xs {\n        let y = x.": fields, "if ns[0].v == ns[0].": fields,
             'print("("); print(ns[0].': fields, 'let x: int = "a"\nns[0].': fields, "import nada\nns[0].": fields,
             "ns.": [], "5.": [], "let y = 1.": [], "e.txt().": [], 'print("fim.': [], "ns[": None,

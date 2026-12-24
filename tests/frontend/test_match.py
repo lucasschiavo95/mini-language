@@ -51,6 +51,49 @@ print(len(xs)); print(x)
 """
         self.assert_output(source, ["um", "3", "1", "fora"])
 
+    def test_conditions(self):
+        source = """
+enum Forma { Circulo(raio: float), Ponto }
+fn nome(f: Forma, limite: float) -> string {
+    return match f {
+        Circulo(r) if r > limite and any([r], fn(x) => x == r) { let y = r * 2.0; $"grande {y}" }
+        Circulo(_) { "pequeno" }
+        Ponto { "ponto" }
+    }
+}
+print(nome(Forma.Circulo(5.0), 1.0)); print(nome(Forma.Circulo(1.0), 1.0)); print(nome(Forma.Ponto, 1.0))
+let n = "fora"
+for i in range(5) {
+    match i { 1, 2 if i == 2 { continue } 3 if true { break } 1, 2, 3 { print("um") } else { print(i) } }
+}
+match Some(4) { Some(n) if n > 9 { print("não") } Some(n) if 8 // n == 2 { print(n) } else { print("outro") } }
+print(n)
+"""
+        self.assert_output(source, ["grande 10.0", "pequeno", "ponto", "0", "um", "4", "fora"])
+
+    def test_condition_runs_only_when_the_value_fits(self):
+        source = """
+fn testa(n: int) -> bool { print($"testa {n}"); return n > 1 }
+match Some(1) { Nothing if testa(9) { } Some(n) if testa(n) { } Some(n) if testa(n + 1) { print("aqui") } Some(_) { } Nothing { } }
+"""
+        self.assert_output(source, ["testa 1", "testa 2", "aqui"])
+
+    def test_condition_errors(self):
+        cases = {
+            "match Some(1) { Some(n) if n > 1 { } Nothing { } }": "match incompleto: falta Some sem condição",
+            "enum E { A, B }; match E.A { A if true { } }": "falta A sem condição e B",
+            "match 1 { 1 if true { } }": "falta else",
+            "match 1 { 1 { } 1 if true { } else { } }": "caso repetido: 1",
+            "match 1 { 1, 1 if true { } else { } }": "caso repetido: 1",
+            "match 1 { 1 { } else if true { } }": "else não aceita condição",
+            "match 1 { 1 if 2 { } else { } }": "esperado bool, recebido int",
+            "match Some(1) { Some(n) if m > 1 { } else { } }": "variável não declarada: m",
+            "match Some(1) { Some(n) if n > 1 { } else { print(n) } }": "variável não declarada: n",
+        }
+        for source, message in cases.items():
+            with self.subTest(source=source), self.assertRaisesRegex(SourceError, message):
+                prepare(source, ".", typed=True)
+
     def test_loops_and_finally(self):
         source = """
 for i in range(6) {

@@ -41,3 +41,6 @@ da versão 2.23.0 publicada. O formato gerado é a versão 12, com métodos em u
 
 `mini-2.26.0.mbc` foi gerado de `mini-2.26.0.mini` pelo comando `mini build`
 da versão 2.26.0 publicada. O formato gerado é a versão 13, com uma estrutura e um enum genéricos.
+
+`mini-2.27.1.mbc` foi gerado de `mini-2.27.1.mini` pelo comando `mini build`
+da versão 2.27.1 publicada. O formato gerado é a versão 14, com uma estrutura separada em variáveis e `?`.

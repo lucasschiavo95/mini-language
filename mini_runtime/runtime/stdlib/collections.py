@@ -1,7 +1,8 @@
 """Collection built-ins."""
+from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.type_algebra import Variant, compatible, element_type, is_list, list_type, split_type
 
-NAMES = {"range", "append", "sort", "slice", "remove", "insert", "reverse", "find", "values"}
+NAMES = {"range", "append", "sort", "slice", "remove", "insert", "reverse", "find", "values", "sum"}
 SORTABLE = (int, float, str)
 
 
@@ -67,8 +68,19 @@ def values_type(types):
     return list_type(args[1])
 
 
+def sum_type(types):
+    base, args = split_type(types[0]) if len(types) in (1, 2) else ("", ())
+    if base != "list" or args[0] not in ("int", "float", "?"):
+        raise ValueError("sum exige lista de int ou float e, se quiser, o valor inicial")
+    kind = args[0] if args[0] != "?" else types[-1] if len(types) == 2 else "int"
+    if kind not in ("int", "float") or types[1:] not in ([], [kind]):
+        raise ValueError("sum exige valor inicial do mesmo tipo dos elementos")
+    return kind
+
+
 RULES = {"range": range_type, "append": append_type, "sort": sort_type, "slice": slice_type, "remove": remove_type,
-         "insert": insert_type, "reverse": reverse_type, "find": find_type, "values": values_type}
+         "insert": insert_type, "reverse": reverse_type, "find": find_type, "values": values_type,
+         "sum": sum_type}
 
 
 def call(name, values, budget=None):
@@ -145,5 +157,19 @@ def dictionary_values(values, budget):
     return list(values[0].values())
 
 
+def add_all(values, budget):
+    """Add from the left, checking each result as the operator + does."""
+    if len(values) not in (1, 2) or type(values[0]) is not list:
+        raise ValueError("sum exige lista de int ou float e, se quiser, o valor inicial")
+    items = values[0]
+    kind = type(values[1] if len(values) == 2 else items[0] if items else 0)
+    if kind not in (int, float) or any(type(item) is not kind for item in items):
+        raise ValueError("sum exige lista de int ou float e, se quiser, o valor inicial")
+    total = values[1] if len(values) == 2 else kind(0)
+    for item in items:
+        total = check_number(total + item)
+    return total
+
+
 ACTIONS = {"range": make_range, "sort": sort, "slice": take_slice, "remove": remove,
-           "reverse": reverse, "find": find, "values": dictionary_values}
+           "reverse": reverse, "find": find, "values": dictionary_values, "sum": add_all}

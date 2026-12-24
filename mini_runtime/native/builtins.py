@@ -108,6 +108,10 @@ def insert(kind, types, args):
     return f"list_insert({args[0]}, {args[1]}, {box(item_type, args[2])})"
 
 
+def total(kind, types, args):
+    return f"{'sum_i' if kind == 'int' else 'sum_f'}({args[0]}, {args[1] if len(args) == 2 else '0'})"
+
+
 def round_number(kind, types, args):
     return f"round_places({args[0]}, {args[1]})" if len(args) == 2 else f"whole(nearbyint({args[0]}))"
 
@@ -127,6 +131,8 @@ BUILTIN_CALLS = {
     FORMAT: format_text,
     "to_int": to_int,
     "to_float": to_float,
+    "parse_int": helper("text_to_int"),
+    "parse_float": helper("text_to_float"),
     "get": get,
     "keys": helper("dict_key_list"),
     "append": append,
@@ -138,6 +144,7 @@ BUILTIN_CALLS = {
     "insert": insert,
     "reverse": lambda kind, types, args: f"{'text' if kind == 'string' else 'list'}_reverse({args[0]})",
     "values": helper("dict_value_list"),
+    "sum": total,
     "round": round_number,
     "floor": lambda kind, types, args: f"whole(floor({args[0]}))",
     "ceil": lambda kind, types, args: f"whole(ceil({args[0]}))",
@@ -165,5 +172,6 @@ BUILTIN_CALLS = {
     "format_csv": helper("csv_format"),
     "path_stem": helper("path_stem_text", "false"),
     "path_suffix": helper("path_stem_text", "true"),
+    "read_line": helper("input_line"),
     "path_is_absolute": helper("path_absolute"),
 }

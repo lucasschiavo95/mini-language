@@ -288,18 +288,32 @@ class Compiler(NodeVisitor):
         self.scope_depth += 1
         self.statement_Assign(subject(node))
         ends = []
-        for condition, body in branches(node):
-            branch = None
-            if condition is not None:
-                self.expression(condition)
-                branch = self.emit("JUMP_IF_FALSE", None)
-            self.block(body)
-            if branch is not None:
+        for condition, names, guard, body in branches(node):
+            other = self.jump_unless(condition)
+            self.emit("ENTER")
+            self.scope_depth += 1
+            self.statements(names)
+            refused = self.jump_unless(guard)
+            self.statements(body)
+            self.scope_depth -= 1
+            self.emit("LEAVE")
+            if other is not None:
                 ends.append(self.emit("JUMP", None))
-                self.patch(branch)
+            if refused is not None:
+                self.patch(refused)
+                self.emit("LEAVE")
+            if other is not None:
+                self.patch(other)
         self.patch(*ends)
         self.scope_depth -= 1
         self.emit("LEAVE")
+
+    def jump_unless(self, condition):
+        """Emit a jump for when the condition is false and return its position, or None without a condition."""
+        if condition is None:
+            return None
+        self.expression(condition)
+        return self.emit("JUMP_IF_FALSE", None)
 
     def statement_Try(self, node):
         parts = []

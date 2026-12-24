@@ -4,7 +4,7 @@ from difflib import get_close_matches
 
 from mini_runtime.frontend.ast_nodes import Assign, Case, Enum, For, Function, Lambda, Member, Try, Variable
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.matching import VARIANTS
+from mini_runtime.frontend.matching import VARIANTS, missing_cases
 
 
 def suggestion(name, candidates):
@@ -68,17 +68,15 @@ def constant_variant(node, enums):
 
 def check_cases(node, enum, variants):
     """Refuse cases that do not fit an enum."""
-    seen = set()
     for case in node.cases:
         for option in case.values:
             if option.value not in variants:
                 raise SourceError(f"{enum} não tem o caso {option.value}{suggestion(option.value, variants)}", option.token)
-            seen.add(option.value)
         if case.names and len(case.names) != len(variants[case.values[0].value]):
             name = case.values[0].value
             names = ", ".join(variants[name]) or "nenhum"
             raise SourceError(f"quantidade incorreta de nomes em {name}; os campos são: {names}", case.token)
-    missing = [name for name in variants if name not in seen]
+    missing = missing_cases(variants, node.cases)
     if missing and node.cases[-1].tag != "else":
         raise SourceError(f"match incompleto: falta {' e '.join(missing)}", node.token)
 

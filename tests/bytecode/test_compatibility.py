@@ -26,7 +26,8 @@ class CompatibilityTests(unittest.TestCase):
                  "mini-2.19.0": (10, ["Ana  |  2.50", "  fim", "003"]),
                  "mini-2.22.0": (11, ["6", "[2, 1, 3]", "alto"]),
                  "mini-2.23.0": (12, ["15", "Ana tem R$ 15", "aberto"]),
-                 "mini-2.26.0": (13, ["[1, 2]", "0 x", "Some(2)"])}
+                 "mini-2.26.0": (13, ["[1, 2]", "0 x", "Some(2)"]),
+                 "mini-2.27.1": (14, ["Ok(16)", "false"])}
         for name, (version, expected) in cases.items():
             with self.subTest(name=name):
                 fixture = FIXTURES / f"{name}.mbc"

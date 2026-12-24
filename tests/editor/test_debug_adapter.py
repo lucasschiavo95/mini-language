@@ -18,7 +18,7 @@ class DebugAdapterTests(unittest.TestCase):
     def test_launch_breakpoint_variables_and_step(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "program.mini"
-            path.write_text("let x: int = 1\nx = x + 2\nprint(x)\n", encoding="utf-8")
+            path.write_text("let x: int = 1\nx = x + 2\nprint(value_or(read_line(), $\"{x}\"))\n", encoding="utf-8")
             process = subprocess.Popen([sys.executable, "-m", "mini_runtime.cli", "debug-adapter"],
                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             messages = queue.Queue()

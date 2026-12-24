@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 from mini_runtime.runtime.builtin_runtime import CallContext
@@ -13,6 +14,8 @@ from mini_runtime.runtime.io_runtime import copy_file_scoped, process
 from mini_runtime.runtime.stdlib.data import lexical_path
 from mini_runtime.semantics.builtin_catalog import AUTOMATION_SIGNATURES
 from mini_runtime.semantics.type_algebra import Variant, matches
+
+READING = threading.Lock()  # Two tasks cannot read the input at the same time.
 
 
 def exit_program(context, code):
@@ -24,6 +27,21 @@ def exit_program(context, code):
 def eprint(context, text):
     print(text, file=sys.stderr)
     return True
+
+
+def read_line(context):
+    """Return the next line of the input without its end, or Nothing after the last one."""
+    sys.stdout.flush()
+    with READING:
+        line = sys.stdin.readline(context.max_string + 3) if sys.stdin else ""
+    if not line:
+        return Variant("Nothing", None)
+    line = line.removesuffix("\n").removesuffix("\r")
+    if len(line) > context.max_string:
+        raise ValueError("Limite de tamanho de string atingido")
+    if any("\ud800" <= character <= "\udfff" for character in line):
+        raise ValueError("read_line exige texto UTF-8")
+    return Variant("Some", line)
 
 
 def env(context, name):
@@ -87,6 +105,7 @@ DIRECT = {
     "path_parent": lambda context, path: str(Path(path).parent),
     "join_path": lambda context, left, right: str(Path(left) / right),
     "env": env,
+    "read_line": read_line,
     "file_is_file": file_is_file,
     "file_exists": file_exists,
     "glob_files": glob_files,

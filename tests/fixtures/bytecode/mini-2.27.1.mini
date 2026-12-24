@@ -1,0 +1,11 @@
+struct Nota { nome: string, valor: string }
+
+fn soma(notas: list[Nota]) -> Result[int, string] {
+    let total = 0
+    for Nota(nome, valor) in notas {
+        total += result_context(parse_int(valor), nome)?
+    }
+    return Ok(total)
+}
+print(soma([Nota("Ana", "9"), Nota("Bia", "7")]))
+print(is_ok(soma([Nota("Ana", "nove")])))

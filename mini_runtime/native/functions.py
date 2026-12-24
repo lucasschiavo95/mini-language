@@ -93,6 +93,8 @@ class NativeFunctions:
         produced = split_type(types[-1])[1][-1]
         if name == "reduce":
             result = self.temp(kind, args[1])
+        elif name in ("any", "all"):
+            result = self.temp(kind, "false" if name == "any" else "true")
         else:
             result = self.temp(kind, f"list_new({'0' if name == 'filter' else f'{items}->len'})")
         keys = self.temp(list_type(produced), f"list_new({items}->len)") if name == "sort_by" else None
@@ -104,6 +106,10 @@ class NativeFunctions:
             if name == "reduce":
                 self.line(f"{result} = {value};")
                 self.root_pointer(result, kind)
+            elif name in ("any", "all"):
+                with self.braces(f"if ({value if name == 'any' else '!' + value}) {{"):
+                    self.line(f"{result} = {value};")
+                    self.line("break;")
             elif name == "filter":
                 self.line(f"if ({value}) list_append({result}, {box(element, item)});")
             else:

@@ -305,8 +305,14 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
                 values.append(self.variant_name())
         else:
             self.error("esperado caso: Some(nome), Nothing, Ok(nome), Err(nome), variante de enum, constantes ou else")
+        guard = None
+        if self.current.value == "if":
+            if tag == "else":
+                self.error("else não aceita condição; use um if dentro do bloco")
+            self.advance()
+            guard = self.subject()
         self.separators()
-        node = Case(tag, values, [name.value for name in names], self.block())
+        node = Case(tag, values, [name.value for name in names], self.block(), guard)
         node.name_tokens = names
         return node
 

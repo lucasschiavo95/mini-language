@@ -58,7 +58,8 @@ def candidates(above, before, after, below):
     """Return versions of a source with the mark, from the most complete to the most likely to have no syntax errors."""
     marked = before + MARK
     alone = CHAIN.search(before)
-    texts = [[*above, marked + re.sub(r"^\w*", "", after), *below], *closed([*above, marked])]
+    # The mark may end a condition, which needs a block.
+    texts = [[*above, marked + re.sub(r"^\w*", "", after), *below], *closed([*above, marked]), *closed([*above, marked + " { }"])]
     if alone:
         # The rest of the line may be unfinished, as in if value.
         texts += [[*above, alone[0] + MARK, *below], *closed([*above, alone[0] + MARK])]

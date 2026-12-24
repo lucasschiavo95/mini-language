@@ -114,8 +114,12 @@ class ExpressionChecks:
         if node.op == "?":
             base, args = split_type(value)
             enclosing, result = split_type(self.return_type) if self.return_type else ("", ())
+            if base == "Option":
+                if enclosing != "Option":
+                    self.error(node, "? de uma Option exige função que retorne Option")
+                return args[0]
             if base != "Result" or enclosing != "Result" or not compatible(args[1], result[1]):
-                self.error(node, "? exige Result e função com o mesmo tipo de erro")
+                self.error(node, "? exige Result ou Option, e função que retorne o mesmo, com o mesmo tipo de erro")
             return args[0]
         if node.op == "not":
             self.require(node, value, "bool")

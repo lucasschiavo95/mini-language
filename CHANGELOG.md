@@ -1,5 +1,13 @@
 # Alterações do Mini
 
+## 2.28.0
+
+- Um caso do `match` pode ter uma condição, como em `Some(n) if n > 10 { ... }`.
+- `?` também aceita `Option`: extrai o valor de um `Some` ou retorna `Nothing` da função.
+- Novas funções `sum`, `any` e `all` para listas, e `read_line` para ler o que a pessoa digita ou a saída de outro programa.
+- Em C, `parse_int` e `parse_float` são aceitos.
+- O formato do bytecode é a versão 15. As anteriores continuam sendo lidas.
+
 ## 2.27.1
 
 - Depois de um ponto, o editor oferece os campos e métodos pelo tipo do que vem antes, como em `notas[0].`, na variável

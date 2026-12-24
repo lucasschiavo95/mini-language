@@ -4,6 +4,7 @@ from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.defaults import missing_arguments
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant, suggestion
+from mini_runtime.frontend.lowering import at
 from mini_runtime.runtime.regex import compile_pattern
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
 from mini_runtime.semantics.builtin_catalog import FORMAT
@@ -55,7 +56,11 @@ class CallChecks:
             try:
                 if node.name in PATTERNS and types[1:2] == ["string"] and isinstance(node.args[1], Literal):
                     compile_pattern(node.args[1].value)
-                return builtin_type(node.name, types)
+                kind = builtin_type(node.name, types)
+                if node.name == "sum" and len(types) == 1 and kind == "float":
+                    # An empty list does not tell its type at run time.
+                    node.args.append(at(node.token, Literal(0.0)))
+                return kind
             except ValueError as error:
                 self.error(node, str(error))
         return self.function_type(node, scope)
