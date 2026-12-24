@@ -336,7 +336,7 @@ class NativeExpressions:
         source, changes = args[0], dict(zip(names, args[1:]))
         base = split_type(kind)[0]
         if base in ("list", "dict"):
-            return f"{base}_copy({source})"
+            return f"{base}_clone({source})"
         fields = self.checker.fields_of(kind)
         values = [self.field_value(kind, inner, changes[name]) if name in changes else f"{source}->f_{name}"
                   for name, inner in fields.items()]
