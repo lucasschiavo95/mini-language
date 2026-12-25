@@ -64,6 +64,7 @@ class StandardLibraryTests(unittest.TestCase):
             '{"a"}': "JSON inválido na linha 1, coluna 5: esperado ':' depois do nome", "[1 2]": "JSON inválido na linha 1, coluna 4: esperado ',' ou o fechamento",
             "1 2": "JSON inválido na linha 1, coluna 3: texto depois do fim do valor", '["a]': "JSON inválido na linha 1, coluna 2: texto sem aspas de fechamento",
             '"\t"': "JSON inválido na linha 1, coluna 2: caractere de controle dentro de um texto", '"\\u1"': "JSON inválido na linha 1, coluna 3: \\u exige quatro dígitos hexadecimais",
+            '["\\u00e9': "JSON inválido na linha 1, coluna 2: texto sem aspas de fechamento", '"\\ud83d\\u004': "JSON inválido na linha 1, coluna 9: \\u exige quatro dígitos hexadecimais",
             '"\\x"': "JSON inválido na linha 1, coluna 2: sequência de escape inválida", "NaN": "Constante JSON inválida: NaN",
             "1e999": "Número JSON fora do intervalo: 1e999", "9" * 5000: "Número JSON com dígitos demais", "[" * 501 + "]" * 501: "JSON excede a profundidade máxima",
             '"\\ud800"': "JSON com metade de um caractere Unicode", '"\\ude00\\ud83d"': "JSON com metade de um caractere Unicode",

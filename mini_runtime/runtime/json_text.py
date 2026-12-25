@@ -44,6 +44,10 @@ def describe(error):
     before = text[:position].rstrip(" \t\n\r") if closing and text[position:position + 1] == closing else ""
     if before.endswith(","):
         position, message = len(before) - 1, "Illegal trailing comma"
+    # And a text that ended right after a whole \uXXXX was reported as a wrong escape.
+    if message.startswith("Invalid \\uXXXX") and re.fullmatch("[0-9a-fA-F]{4}", text[position + 1:position + 6]):
+        position = [found.start() for found in BRACKETS.finditer(text) if found[0][0] == '"'][-1]
+        message = "Unterminated string"
     message = next((ours for start, ours in MESSAGES.items() if message.startswith(start)), message)
     line = text.count("\n", 0, position) + 1
     return f"JSON inválido na linha {line}, coluna {position - text.rfind(chr(10), 0, position)}: {message}"
