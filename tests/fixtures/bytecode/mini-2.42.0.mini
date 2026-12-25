@@ -1,0 +1,3 @@
+fn troca(texto: string) -> string { return regex_replace(texto, "(\\w+)-(\\d+)", "$2:$1") }
+print(map(["ação-10", "b"], troca))
+print([upper(parte) for parte in regex_find_all("ß, é 1", "\\w")])

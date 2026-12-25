@@ -18,7 +18,10 @@ def read_text_limited(path, limit, policy=None, *, resolved=False):
     else:
         stream = open(path, encoding="utf-8")
     with stream:
-        text = stream.read(limit + 1)
+        try:
+            text = stream.read(limit + 1)
+        except UnicodeDecodeError:
+            raise ValueError("O arquivo não está em UTF-8") from None
     if len(text) > limit:
         raise ValueError("Limite de tamanho de string atingido")
     return text

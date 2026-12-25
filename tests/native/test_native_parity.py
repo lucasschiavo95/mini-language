@@ -13,6 +13,7 @@ from unittest import mock
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.modules import link
 from mini_runtime.native.generator import build, emit_c
+from mini_runtime.runtime.limits import Limits
 from mini_runtime.tooling.runner import prepare
 from tests.support import output
 
@@ -77,6 +78,48 @@ let n = 0; b: while true { while true { n += 1; if n > 3 { break b }; continue b
                        if not 0xd800 <= code < 0xe000)
         self.compare(f"""let t = join_text([char_from_code(c) for c in {codes}], "")
 for p in ["\\\\w", "\\\\S", "\\\\D\\\\b"] {{ print([char_code(x) for x in regex_find_all(t, p)]) }}""")
+
+    def test_letter_case(self):
+        self.compare("""let codes = [c for c in range(128, 65536) if c < 55296 or c > 57343]
+for step in [codes, [c + 65536 for c in codes]] {
+    let t = join_text(map(step, char_from_code), "a ")
+    print(upper(t)); print(lower(t))
+}
+print(lower("ΑΣ ΑΣΑ Σ 'Σ' AΣ' AΣ'B Α\u0301Σ\u0301 Σ")); print(upper("ﬃ ß ΐ ŉ"))""".replace("\\u0301", chr(0x301)))
+
+    def test_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, data in {"texto": "ação 😀\r\nb\rc\n\r".encode(), "marca": b"\xef\xbb\xbfx", "bytes": b"ab\xff", "corte": b"a\xe6\xbc",
+                               "vazio": b"", "grande": b"x" * 4095 + b"\r\n" + "é".encode() * 9000}.items():
+                (root / name).write_bytes(data)
+            (root / "pasta").mkdir()
+            names = ["texto", "marca", "bytes", "corte", "vazio", "grande", "nada", "pasta", "pasta/x", "./texto", "pasta//..//texto", "a'b", "é"]
+            self.compare(f"""for nome in {json.dumps(names, ensure_ascii=False)} {{
+    let p = {json.dumps(root.as_posix() + "/")} + nome
+    match try_read_text(p) {{ Ok(t) {{ print(len(t)); print("[" + slice(t, 0, 12) + "]") }} Err(e) {{ print(e) }} }}
+    try {{ print(len(read_text(p))) }} catch e {{ print(e) }}
+    print(file_exists(p)); print(file_is_file(p)); print(file_exists(p + "/")); print(file_is_file(p + "/."))
+}}
+for nome in ["novo", "pasta", "nada/x", "pasta/.//novo/", "çã"] {{
+    let p = {json.dumps(root.as_posix() + "/")} + nome
+    try {{ print(write_text(p, "é\\r\\n" + nome)); print(write_text(p, nome + "\\n")) }} catch e {{ print(e) }}
+}}
+print(file_exists("")); print(is_ok(try_read_text("")))
+let xs = ["a", "b"]; print(map(xs, file_exists)); print(map(xs, lower))""")
+            self.assertEqual((root / "novo").read_bytes(), b"novo\n")
+            self.assertEqual((root / "çã").read_bytes(), "çã\n".encode())
+
+    def test_a_file_with_a_null_character(self):
+        with tempfile.TemporaryDirectory() as directory:
+            executable = Path(directory) / ("program.exe" if os.name == "nt" else "program")
+            (Path(directory) / "nulo").write_bytes(b"a\0b")
+            build(emit_c(parse_source('print(try_read_text("nulo")); print(write_text("fim", "a\\nb")); print(read_text("nulo"))')), executable)
+            result = subprocess.run([str(executable)], cwd=directory, capture_output=True, encoding="utf-8")
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout.splitlines(), ["Err(O arquivo tem um caractere nulo, que o backend C não aceita)", "true"])
+            self.assertIn("Erro: Linha 1, coluna", result.stderr)
+            self.assertEqual((Path(directory) / "fim").read_bytes(), b"a\nb")
 
     def test_csv_and_paths(self):
         quote = lambda value: json.dumps(value, ensure_ascii=False)
@@ -186,7 +229,7 @@ print(texto)
 
     def compare(self, source, folder=".", entry=b""):
         with mock.patch("sys.stdin", io.TextIOWrapper(io.BytesIO(entry), encoding="utf-8", errors="surrogateescape", newline="\n")):
-            expected = output(prepare(source, folder, typed=True))
+            expected = output(prepare(source, folder, typed=True), Limits(policy=None))  # C has no policy.
         with tempfile.TemporaryDirectory() as directory:
             exe = Path(directory) / ("program.exe" if os.name == "nt" else "program")
             build(emit_c(link(parse_source(source), folder)), exe)

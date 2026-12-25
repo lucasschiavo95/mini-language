@@ -32,6 +32,16 @@ class AutomationTests(unittest.TestCase):
                       'assert(is_ok(list_dir(dir)))')
             run(source)
 
+    def test_files_that_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "a.txt"
+            source.write_bytes(b"ab\xff")
+            name = json.dumps(str(source))
+            code = Compiler().program(parse_source(f"print(try_read_text({name})); try {{\nread_text({name}) }} catch e {{ print(e) }}; "
+                                                   f"print(file_exists({json.dumps(directory + '/' + 'n' * 300)}))"))
+            message = "O arquivo não está em UTF-8"
+            self.assertEqual(output(code, Limits(policy=None)), [f"Err({message})", f"Linha 2, coluna 1: {message}", "false"])
+
     def test_process(self):
         cmd = json.dumps([sys.executable, "-c", "print(42)"])
         nodes = parse_source(f'print(trim(unwrap(run_process({cmd}))))')
