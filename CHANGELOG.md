@@ -1,5 +1,11 @@
 # Alterações do Mini
 
+## 2.49.0
+
+- `run_process` também funciona no backend C, com os resultados, os limites e as mensagens de erro da VM. Como na VM, o programa
+  não lê a entrada do Mini, e os programas que ele deixou abertos são encerrados.
+- `run_process` com um nome de programa vazio retorna `Err(Comando vazio)`. Antes, a mensagem vinha do sistema.
+
 ## 2.48.0
 
 - `now_utc`, `date_add_days`, `date_diff_seconds`, `log_info`, `log_warn`, `log_error` e `env` também funcionam no backend C, com os

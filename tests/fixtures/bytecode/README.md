@@ -94,3 +94,6 @@ da versão 2.46.0 publicada. O formato gerado é a versão 23, com uma função 
 
 `mini-2.47.0.mbc` foi gerado de `mini-2.47.0.mini` pelo comando `mini build`
 da versão 2.47.0 publicada. O formato gerado é a versão 23, com a leitura de listas de um JSON e funções de datas.
+
+`mini-2.48.0.mbc` foi gerado de `mini-2.48.0.mini` pelo comando `mini build`
+da versão 2.48.0 publicada. O formato gerado é a versão 23, com processos e datas.

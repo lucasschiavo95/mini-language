@@ -8,6 +8,7 @@ from mini_runtime.native.runtime_dates import date_runtime
 from mini_runtime.native.runtime_files import file_runtime
 from mini_runtime.native.runtime_folders import folder_runtime
 from mini_runtime.native.runtime_json import json_runtime
+from mini_runtime.native.runtime_process import process_runtime
 from mini_runtime.native.runtime_program import options_runtime, program_runtime
 from mini_runtime.native.runtime_regex import regex_runtime
 from mini_runtime.native.runtime_tables import letter_runtime
@@ -28,6 +29,7 @@ OPTIONAL = {**dict.fromkeys(PATTERNS, (letter_runtime, regex_runtime)), **dict.f
             **dict.fromkeys(FILES, (windows_runtime, file_runtime)), **dict.fromkeys(("args", "eprint", "env"), (windows_runtime, program_runtime)),
             **dict.fromkeys((*FOLDERS, "cwd"), (windows_runtime, file_runtime, folder_runtime)),
             **dict.fromkeys((*JSON, "json_stringify", "json"), (json_runtime,)),
+            "run_process": (windows_runtime, file_runtime, process_runtime),
             **dict.fromkeys(("now_utc", *DATES, *LOGS), (windows_runtime, date_runtime)),
             **dict.fromkeys(OPTIONS, (letter_runtime, options_runtime))}
 VARIANT_TAGS = {"Nothing": 0, "Some": 1, "Ok": 2, "Err": 3}
@@ -227,6 +229,7 @@ BUILTIN_CALLS = {
     "json_stringify": lambda kind, types, args: f'json_stringify("{json_code(types[0])}", {box(types[0], args[0])})',
     **{name: (lambda kind, types, args, level=name[4:].upper(): f'log_write("{level}", {args[0]})') for name in LOGS},
     "now_utc": helper("date_now"),
+    "run_process": helper("run_process"),
     "env": helper("environment_value"),
     "cwd": helper("current_folder"),
     "args": helper("program_arguments"),

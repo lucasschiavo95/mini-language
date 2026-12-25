@@ -49,6 +49,7 @@ class GenerationTests(unittest.TestCase):
                               "folder_names": ('print(list_dir("a"))', 'print(map(["a"], path_name))'),
                               "json_read": ('print(json_parse("1"))', 'let xs: list[json] = []; print(xs)', 'let xs: list[json] = []; print(xs == xs)'),
                               "date_text": ("print(now_utc())", 'log_info("a")', 'print(map(["a"], fn(d) => date_add_days(d, 1)))'),
+                              "process_run": ('print(run_process(["a"]))', 'print(map([["a"]], run_process))'),
                               "environment_value": ('print(env("A"))',),
                               "text_case": ('print(upper("a"))', 'print(map(["a"], lower))'),
                               "errno.h": ('print(file_exists("a"))', 'fn f() { print(read_text("a")) }; f()')}.items():

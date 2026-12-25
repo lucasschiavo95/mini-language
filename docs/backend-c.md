@@ -33,9 +33,11 @@ os resultados da VM com `--unsafe`. Em C, `list_dir` e `glob_files` recusam um n
 `json_parse`, `json_stringify`, `json_get`, `json_keys` e as funções `json_as_...` dão os resultados e os erros da VM. Em C, `json_parse`
 retorna `Err` para um texto com `\u0000`.
 `now_utc`, `date_add_days`, `date_diff_seconds`, `log_info`, `log_warn`, `log_error` e `env` também são suportadas.
+`run_process` dá os resultados e os erros da VM, com os limites de 30 segundos e de 1 MB para cada saída. Em C, retorna `Err`
+quando a saída tem um caractere nulo.
 Uma função genérica que compara valores é recusada quando recebe funções. Também é recusada a que chama a si mesma
 com tipos cada vez maiores, como `f([x])` dentro de `f[T](x: T)`.
-O operador `?`, `result_context` e `error_info` também são suportados. Processos (`run_process`), rede (`http_get`) e
+O operador `?`, `result_context` e `error_info` também são suportados. Rede (`http_get`) e
 tarefas (`spawn`, `join_task`, `cancel_task` e `parallel_map`) ainda exigem a VM.
 O backend C também suporta `parse_csv`, `format_csv`, `path_stem`,
 `path_suffix` e `path_is_absolute`. Caminhos seguem o sistema operacional

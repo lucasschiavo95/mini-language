@@ -121,7 +121,7 @@ def copy_file(context, source, target):
 
 
 def run_process(context, command):
-    if not command:
+    if not command or not command[0]:
         raise ValueError("Comando vazio")
     code, stdout, stderr = process(command, cancel=context.cancel, policy=context.policy)
     if code:

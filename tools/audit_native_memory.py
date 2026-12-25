@@ -72,6 +72,12 @@ for i in range(3000) {
     assert(unwrap(date_diff_seconds(data, "2024-02-29T02:59:59.5Z")) == as_float(i) * 86400.0 and is_ok(date_add_days(now_utc(), i)))
     assert(not is_ok(date_add_days(slice("2026-13-01T10:20:30,5+03", 0, i % 24), 0)) and env("NADA_") == Nothing())
 }
+for i in range(40) {
+    let found = run_process(["sort", $"nada{i}"])
+    assert(not is_ok(found) and not is_ok(run_process([$"nada{i}"])) and not is_ok(run_process([])))
+    let version = run_process(["cmake", "--version"])
+    assert(is_ok(version) == is_ok(run_process(["cmake", "--version"])))
+}
 fn stops(n: int) -> int { try { if n == 300 { exit(0) }; return n } finally { assert(n >= 0) } }
 let index: dict[string, list[int]] = {}
 for i in range(20000) { index[unwrap(to_string(i))] = [i] }

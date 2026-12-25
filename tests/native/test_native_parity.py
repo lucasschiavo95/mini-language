@@ -5,9 +5,11 @@ import json
 import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -136,6 +138,47 @@ for a in certos {{ for b in certos {{ if a == b {{ print(json_stringify([a, b]))
 print(certos[1] in [certos[0]]); print(Caixa(certos[0])); print(Some(certos[0])); print({{"a": certos[0]}} == {{"a": certos[1]}})
 let vazia: list[json] = []; print(json_stringify(vazia)); print(json_stringify([])); print(json_stringify(certos))
 print(json_stringify({{"é\\n\\"": [1.0, 1e300, -0.0]}})); print(json_stringify(true)); print(json_stringify("a\\u007f")); print(json_stringify([[1], [2, 3]]))""")
+
+    def test_processes(self):
+        def command(program, *arguments):
+            return f"run_process({json.dumps([sys.executable, '-c', program, *arguments], ensure_ascii=False)})"
+
+        lines = ["print(" + command("import sys; print(ascii(sys.argv[1:]), len(sys.stdin.read()), end='')", "", "a b", '"', "a\\", "a b\\", '\\\\"x', "é漢😀", "\t", "%PATH%", "*", "$HOME") + ")",
+                 'print(run_process(["nada_existe", "a"])); print(run_process(["nada existe\\\\"])); print(run_process([""])); print(run_process(["."]))']
+        write = "import sys; sys.stdout.buffer.write({}); sys.stderr.buffer.write({}); sys.exit({})"
+        for out, error, code in ((r"b'\xff\xe2\x82a\xf0\x9f\x98'", "b''", 0), ("b'a'", r"b' \xffb\n '", 3), ("b''", "b''", 255), ("b'a' * 1000000", "b''", 0),
+                                 ("b'a' * 1000001", "b''", 0), ("b''", "b'a' * 1000001", 1)):
+            lines.append(f"""match {command(write.format(out, error, code))} {{ Ok(t) {{ print(len(t)); print(slice(t, 0, 50)) }} Err(e) {{ print("E " + e) }} }}""")
+        self.compare("\n".join(lines), entry=b"segredo")
+
+    @unittest.skipUnless(os.name == "posix", "usa os sinais do POSIX")
+    def test_processes_leave_nothing_running(self):
+        with tempfile.TemporaryDirectory() as directory:
+            executable, mark = Path(directory) / "program", Path(directory) / "mark"
+            wait = json.dumps(["sh", "-c", f"sleep 50 & echo $$ > {mark}.new; mv {mark}.new {mark}; wait"])
+            build(emit_c(parse_source(f'if len(args()) == 0 {{ print(run_process(["sh", "-c", "(sleep 50) & echo $$"])) }} else {{ print(run_process({wait})) }}')), executable)
+            started = time.monotonic()
+            text = subprocess.run([str(executable)], capture_output=True, text=True, check=True).stdout
+            self.assertLess(time.monotonic() - started, 20)
+            groups = [int(text.strip()[3:-2])]
+            with subprocess.Popen([str(executable), "espera"], stdout=subprocess.DEVNULL) as child:
+                while not mark.exists():
+                    self.assertIsNone(child.poll())
+                    time.sleep(0.01)
+                child.terminate()
+                self.assertEqual(child.wait(timeout=20), -signal.SIGTERM)
+            groups.append(int(mark.read_text()))
+            for group in groups:
+                self.assert_group_ends(group)
+
+    def assert_group_ends(self, group):
+        for _ in range(500):  # The system may take a while to collect the programs that ended.
+            try:
+                os.killpg(group, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.02)
+        self.fail(f"o grupo {group} continua aberto")
 
     def test_dates_of_every_year(self):
         self.compare("""let antes = "0001-01-01"
