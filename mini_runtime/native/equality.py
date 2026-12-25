@@ -10,6 +10,7 @@ class EqualityHelpers:
         self.ctype = ctype
         self.unbox = unbox
         self.names = {}
+        self.uses_json = False
 
     def compare(self, kind, left, right, trail):
         base, args = split_type(kind)
@@ -19,6 +20,9 @@ class EqualityHelpers:
             return f"(strcmp({left}, {right}) == 0)"
         if kind in ("int", "float", "bool"):
             return f"({left} == {right})"
+        if kind == "json":
+            self.uses_json = True
+            return f"json_equal({left}, {right})"
         if base == "fn":
             raise ValueError("funções não podem ser comparadas")
         if kind == "?":

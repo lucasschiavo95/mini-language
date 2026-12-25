@@ -85,3 +85,6 @@ da versão 2.43.0 publicada. O formato gerado é a versão 23, com `try`, `catch
 
 `mini-2.44.0.mbc` foi gerado de `mini-2.44.0.mini` pelo comando `mini build`
 da versão 2.44.0 publicada. O formato gerado é a versão 23, com funções de caminhos e `exit` dentro de `try`.
+
+`mini-2.45.0.mbc` foi gerado de `mini-2.45.0.mini` pelo comando `mini build`
+da versão 2.45.0 publicada. O formato gerado é a versão 23, com valores `json` e funções de caminhos.

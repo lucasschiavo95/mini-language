@@ -56,6 +56,28 @@ class StandardLibraryTests(unittest.TestCase):
         self.assertEqual(run_typed(source), ["4"])
         self.assertEqual(run_typed('print(is_ok(json_parse("invalid")))'), ["false"])
 
+    def test_json_errors_name_the_place(self):
+        for text, message in {
+            "": "JSON inválido na linha 1, coluna 1: esperado um valor", "\ufeff1": "JSON inválido na linha 1, coluna 1: esperado um valor",
+            "[1,\n x]": "JSON inválido na linha 2, coluna 2: esperado um valor", "[1 ,\n ]": "JSON inválido na linha 1, coluna 4: vírgula sobrando antes do fechamento",
+            '{"é":1,}': "JSON inválido na linha 1, coluna 7: vírgula sobrando antes do fechamento", "{1}": "JSON inválido na linha 1, coluna 2: esperado um nome entre aspas duplas",
+            '{"a"}': "JSON inválido na linha 1, coluna 5: esperado ':' depois do nome", "[1 2]": "JSON inválido na linha 1, coluna 4: esperado ',' ou o fechamento",
+            "1 2": "JSON inválido na linha 1, coluna 3: texto depois do fim do valor", '["a]': "JSON inválido na linha 1, coluna 2: texto sem aspas de fechamento",
+            '"\t"': "JSON inválido na linha 1, coluna 2: caractere de controle dentro de um texto", '"\\u1"': "JSON inválido na linha 1, coluna 3: \\u exige quatro dígitos hexadecimais",
+            '"\\x"': "JSON inválido na linha 1, coluna 2: sequência de escape inválida", "NaN": "Constante JSON inválida: NaN",
+            "1e999": "Número JSON fora do intervalo: 1e999", "9" * 5000: "Número JSON com dígitos demais", "[" * 501 + "]" * 501: "JSON excede a profundidade máxima",
+            '"\\ud800"': "JSON com metade de um caractere Unicode", '"\\ude00\\ud83d"': "JSON com metade de um caractere Unicode",
+        }.items():
+            with self.subTest(text=text[:20]):
+                self.assertEqual(run_typed(f"print(unwrap_err(json_parse({json.dumps(text)})))"), [message])
+        for text in ("[" * 500 + "]" * 500, '"' + "[" * 501 + '"', '["\\\\ud800", "\\ud83d\\ude00"]'):
+            self.assertEqual(run_typed(f"print(is_ok(json_parse({json.dumps(text)})))"), ["true"])
+
+    def test_json_inside_other_values(self):
+        source = """let um = unwrap(json_parse("[1]")); let sim = unwrap(json_parse("[true]")); let real = unwrap(json_parse("[1.0]"))
+print([um]); print(json_stringify({"a": [um, sim]})); print(um == sim); print(um == real); print(um in [sim]); print([um] == [real])"""
+        self.assertEqual(run_typed(source), ["[[1]]", '{"a": [[1], [true]]}', "false", "true", "false", "true"])
+
     def test_files_and_network_errors(self):
         self.assertEqual(run_typed('print(is_ok(http_get("file:///no")))'), ["false"])
         self.assertEqual(run_typed('print(is_ok(http_get("http://127.0.0.1:1/a b")))', Limits(policy=None)), ["false"])

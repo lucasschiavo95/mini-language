@@ -11,8 +11,7 @@ SOURCE = r"""
 #include <string.h>
 
 static bool text_starts_with(const char *text, const char *prefix) {
-    size_t n = strlen(prefix);
-    return strlen(text) >= n && memcmp(text, prefix, n) == 0;
+    return strncmp(text, prefix, strlen(prefix)) == 0;
 }
 
 static bool text_ends_with(const char *text, const char *suffix) {

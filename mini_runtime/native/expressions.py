@@ -38,6 +38,9 @@ class NativeExpressions:
             self.line(f'fputs({value} ? "True" : "False", stdout);')
         elif kind == "string":
             self.line(f"print_repr_text({value});" if quoted else f"fputs({value}, stdout);")
+        elif kind == "json":
+            self.parts.update(dict.fromkeys(OPTIONAL["json"]))
+            self.line(f"fputs(json_text({value}), stdout);")
         elif base in ("list", "dict", "set"):
             self.display_collection(base, args, value)
         elif base == "Frozen" and not quoted:

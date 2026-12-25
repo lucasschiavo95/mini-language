@@ -28,7 +28,7 @@ def ctype(name):
     if name == "any":
         raise ValueError("Tipo desconhecido: any")
     # No value has an unknown type, so its code only has to compile.
-    types = {"?": "int64_t", "int": "int64_t", "float": "double", "bool": "bool", "string": "const char *"}
+    types = {"?": "int64_t", "int": "int64_t", "float": "double", "bool": "bool", "string": "const char *", "json": "MiniJson *"}
     base, args = split_type(name)
     if base == "Frozen" and len(args) == 1:
         return ctype(args[0])
@@ -69,6 +69,14 @@ def order_code(kind):
     if is_tuple(kind):
         return f"({''.join(map(order_code, split_type(kind)[1]))})"
     return "i" if kind == "?" else member_field(kind)  # No value has an unknown type.
+
+
+def json_code(kind):
+    """Return the letters that tell how to write a value of a type as JSON."""
+    base, args = split_type(kind)
+    if base in ("list", "dict"):
+        return base[0] + json_code(args[-1])
+    return "j" if kind == "json" else "i" if kind == "?" else member_field(kind)  # No value has an unknown type.
 
 
 def unbox(kind, expression):

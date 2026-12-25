@@ -59,12 +59,29 @@ class Record:
     __repr__ = __str__
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class JsonValue:
     value: object
 
     def __str__(self):
         return json.dumps(self.value, ensure_ascii=False)
+
+    __repr__ = __str__
+
+    def __eq__(self, other):
+        """Compare as Python does, but without taking true for 1 and false for 0."""
+        if not isinstance(other, JsonValue) or self.value != other.value:
+            return False
+        pending = [(self.value, other.value)]
+        while pending:
+            left, right = pending.pop()
+            if isinstance(left, bool) != isinstance(right, bool):
+                return False
+            if isinstance(left, list):
+                pending.extend(zip(left, right))
+            elif isinstance(left, dict):
+                pending.extend((value, right[key]) for key, value in left.items())
+        return True
 
 
 @dataclass(frozen=True, repr=False)

@@ -10,6 +10,7 @@ from mini_runtime.semantics.checker import Checker, Scope
 from mini_runtime.semantics.typesystem import bind_type, split_type, substitute, type_variables
 from mini_runtime.native.build import build  # noqa: F401 (part of this module's interface)
 from mini_runtime.native.clone import CloneHelpers
+from mini_runtime.native.builtins import OPTIONAL
 from mini_runtime.native.equality import EqualityHelpers
 from mini_runtime.native.expressions import NativeExpressions
 from mini_runtime.native.functions import Closure, NativeFunctions, Reference, parameters, reference_object, signature
@@ -17,6 +18,7 @@ from mini_runtime.native.runtime import PRELUDE, FFI_PRELUDE
 from mini_runtime.native.runtime_case import SOURCE as CASE_SOURCE
 from mini_runtime.native.runtime_files import SOURCE as FILE_SOURCE
 from mini_runtime.native.runtime_folders import SOURCE as FOLDER_SOURCE
+from mini_runtime.native.runtime_json import SOURCE as JSON_SOURCE
 from mini_runtime.native.runtime_program import SOURCE as PROGRAM_SOURCE
 from mini_runtime.native.runtime_regex import SOURCE as REGEX_SOURCE
 from mini_runtime.native.statements import NativeStatements
@@ -42,7 +44,7 @@ def failing_functions(source):
     return found
 
 
-FALLIBLE = failing_functions(PRELUDE + REGEX_SOURCE + CASE_SOURCE + FILE_SOURCE + FOLDER_SOURCE + PROGRAM_SOURCE)
+FALLIBLE = failing_functions(PRELUDE + REGEX_SOURCE + CASE_SOURCE + FILE_SOURCE + FOLDER_SOURCE + JSON_SOURCE + PROGRAM_SOURCE)
 
 
 def position(token):
@@ -236,6 +238,8 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             functions += self.capture(self.emit_printer, name, kind)
         prototypes += [f"static void {name}({ctype(kind)} value);" for kind, name in self.printers.items()]
         helpers = self.equality.emit() + self.clones.emit()
+        if self.equality.uses_json:
+            self.parts.update(dict.fromkeys(OPTIONAL["json"]))
         header += [part() for part in self.parts]
         return "\n".join([*header, *helpers, *storage, *prototypes, *functions, *main]) + "\n"
 

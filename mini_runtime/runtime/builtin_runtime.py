@@ -1,9 +1,9 @@
 """Runtime implementations of built-in functions."""
-import json
 import math
 from pathlib import Path
 from urllib.parse import urlparse
 
+from mini_runtime.runtime import json_text
 from mini_runtime.runtime.conversions import convert, format_value
 from mini_runtime.runtime.errors import FailedComparison, ProgramFailure, brief
 from mini_runtime.runtime.frozen import Frozen, freeze, thaw
@@ -231,37 +231,19 @@ def http_get(name, args, context):
         return Variant("Err", str(error))
 
 
-def reject_constant(value):
-    raise ValueError(f"Constante JSON inválida: {value}")
-
-
-def finite_float(text):
-    value = float(text)
-    if not math.isfinite(value):
-        raise ValueError(f"Número JSON fora do intervalo: {text}")
-    return value
-
-
 @handler("json_parse")
 def json_parse(name, args, context):
     if type(args[0]) is not str:
         raise ValueError("json_parse exige string")
     try:
-        return Variant("Ok", JsonValue(json.loads(args[0], parse_constant=reject_constant, parse_float=finite_float)))
-    except RecursionError:
-        return Variant("Err", "JSON excede a profundidade máxima")
+        return Variant("Ok", json_text.parse(args[0]))
     except ValueError as error:
         return Variant("Err", str(error))
 
 
 @handler("json_stringify")
 def json_stringify(name, args, context):
-    value = args[0]
-    try:
-        return json.dumps(value.value if isinstance(value, JsonValue) else value,
-                          ensure_ascii=False, allow_nan=False)
-    except (ValueError, TypeError) as error:
-        raise ValueError(f"JSON inválido: {error}") from None
+    return json_text.write(args[0])
 
 
 @handler("json_get")
