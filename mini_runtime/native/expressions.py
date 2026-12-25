@@ -325,8 +325,7 @@ class NativeExpressions:
             return self.functional_call(name, kind, types, args)
         if name == "find":
             return self.find(kind, types, args)
-        if name in OPTIONAL:
-            self.parts[OPTIONAL[name]] = None
+        self.parts.update(dict.fromkeys(OPTIONAL.get(name, ())))
         if name == ZIP:
             return self.zip_call(kind, *args)
         if name in ("append", "insert"):

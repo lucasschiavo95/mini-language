@@ -35,6 +35,10 @@ static const char *mini_error = NULL;
 static const char *mini_place = "", *mini_error_place = "";
 static void mini_unwind_scratch(void *mark);
 static const char *text_add(const char *a, const char *b);
+static int mini_argc = 0;
+static char **mini_argv = NULL;
+/* An exit goes through the handlers as an error without a message, whose place points to its code in this table. */
+static const char mini_codes[256] = {0};
 /* Go to the innermost handler, which receives the message without the place. */
 static void mini_raise(const char *place, const char *message) {
     mini_error_place = place; mini_error = message;
@@ -43,11 +47,16 @@ static void mini_raise(const char *place, const char *message) {
         mini_roots = mini_handler->roots;
         longjmp(mini_handler->env, 1);
     }
+    if (!message) exit((int)(place - mini_codes));
     fflush(stdout);
     fprintf(stderr, "Erro: %s%s\n", place, message); exit(1);
 }
 static void fail(const char *message) { mini_raise("", text_add(mini_place, message)); }
 static void fail_reported(const char *message) { mini_raise(mini_place, message); }
+static void program_exit(int64_t code) {
+    if (code < 0 || code > 255) fail("Código de saída deve estar entre 0 e 255");
+    mini_raise(mini_codes + code, NULL);
+}
 /* Fail for a reason that has nothing to do with the position. */
 static void stop(const char *message) { mini_raise("", message); }
 static void no_memory(void) { stop("Memória insuficiente"); }

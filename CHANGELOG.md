@@ -1,5 +1,11 @@
 # Alterações do Mini
 
+## 2.44.0
+
+- `args`, `exit`, `eprint`, `parse_options`, `has_flag` e `options_help` também funcionam no backend C: um executável recebe
+  argumentos da linha de comando, escreve na saída de erro e termina com um código. Como na VM, `exit` executa os blocos `finally`
+  e não passa por `catch`.
+
 ## 2.43.0
 
 - `upper`, `lower`, `read_text`, `try_read_text`, `write_text`, `file_exists` e `file_is_file` também funcionam no backend C, com os

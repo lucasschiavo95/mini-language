@@ -171,7 +171,7 @@ class NativeStatements:
                       f"{frame}.roots = mini_roots; mini_handler = &{frame};")
             self.line(f"volatile int {phase} = 0; const char * volatile {error} = NULL, * volatile {place} = NULL;")
             with self.braces(f"if (setjmp({frame}.env) != 0) {{"):
-                self.line(f"if ({phase} == 0) {phase} = 1; else {phase} = 3;" if node.name else f"{phase} = 3;")
+                self.line(f"if ({phase} == 0 && mini_error) {phase} = 1; else {phase} = 3;" if node.name else f"{phase} = 3;")
             self.cleanups.append((frame, node.final, scope, symbols.copy(), self.loops))
             with self.braces(f"if ({phase} == 0) {{"):
                 self.nested(node.body, scope, symbols)

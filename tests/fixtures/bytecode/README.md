@@ -79,3 +79,6 @@ da versão 2.41.0 publicada. O formato gerado é a versão 23, com `parse_int` e
 
 `mini-2.42.0.mbc` foi gerado de `mini-2.42.0.mini` pelo comando `mini build`
 da versão 2.42.0 publicada. O formato gerado é a versão 23, com expressões regulares e uma função como valor.
+
+`mini-2.43.0.mbc` foi gerado de `mini-2.43.0.mini` pelo comando `mini build`
+da versão 2.43.0 publicada. O formato gerado é a versão 23, com `try`, `catch` e `finally` e opções de linha de comando.

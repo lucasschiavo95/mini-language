@@ -46,9 +46,17 @@ for i in range(200) {
     assert(not is_ok(try_read_text("nada")) and not file_exists("nada/x"))
     try { read_text("nada") } catch e { assert("[Errno 2]" in e) }
 }
+for i in range(300) {
+    let options = unwrap(parse_options(["--nome", $"ação {i}", $"--x={i}"], ["nome", "x"]))
+    assert(options["nome"] == $"ação {i}" and options["x"] == $"{i}" and len(args()) == 0)
+    assert(not is_ok(parse_options(["--y"], ["x"])) and len(options_help("p", ["x", "y"])) == 35)
+}
+fn stops(n: int) -> int { try { if n == 300 { exit(0) }; return n } finally { assert(n >= 0) } }
 let index: dict[string, list[int]] = {}
 for i in range(20000) { index[unwrap(to_string(i))] = [i] }
 for i in range(20000) { assert(index[unwrap(to_string(i))][0] == i) }
+try { for i in range(301) { stops(i) } } catch e { assert(false) }
+assert(false)
 '''
 
 
