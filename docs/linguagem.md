@@ -878,16 +878,30 @@ Conversões numéricas rejeitam booleanos e valores não finitos.
 `round(valor, casas)` mantém de 0 a 15 casas e retorna `float`. No meio exato, `round`
 escolhe o par: `round(2.5)` é `2` e `round(3.5)` é `4`.
 `len`, `keys`, `upper`, `lower`, `trim`, `sqrt`, `abs`, `min` e `max` oferecem
-operações básicas. `json_parse` retorna `Result`, enquanto `json_get`,
-`json_as_string` e `json_as_int` retornam `Option`.
+operações básicas. `json_parse` lê um texto e retorna `Result`, e `json_stringify` faz o contrário.
+As funções abaixo leem um valor `json` e retornam `Option`, que é `Nothing` quando ele é de outro tipo:
+
+| Função | Resultado |
+| --- | --- |
+| `json_get(valor, nome)` | O campo de um objeto, como `json` |
+| `json_as_string(valor)` | Um texto |
+| `json_as_int(valor)` | Um inteiro |
+| `json_as_float(valor)` | Um número, com ou sem casas decimais |
+| `json_as_bool(valor)` | `true` ou `false` |
+| `json_as_list(valor)` | Uma nova lista `list[json]` |
+| `json_keys(valor)` | Os nomes dos campos de um objeto, como `list[string]` |
+
 O erro de `json_parse` diz a linha e a coluna, como em `JSON inválido na linha 1, coluna 4: esperado um valor`.
 Um JSON pode ter até 500 níveis. Um inteiro mantém todos os dígitos, e `json_as_int` retorna `Nothing` para um que não cabe em
 64 bits. Dois valores `json` são iguais quando têm o mesmo conteúdo, sem importar a ordem dos nomes: `1` é igual a `1.0`, mas não a `true`.
 
 ```mini
-let pedido = unwrap(json_parse("{\"cliente\": \"Ana\", \"itens\": 3}"))
-if let Some(itens) = json_get(pedido, "itens") { print(json_as_int(itens)) }
-print(json_stringify({"pedidos": [pedido]}))
+let pedido = unwrap(json_parse("{\"cliente\": \"Ana\", \"itens\": [{\"nome\": \"café\", \"preço\": 12.5}, {\"nome\": \"chá\", \"preço\": 8}]}"))
+fn preco(item: json) -> Option[float] { return json_as_float(json_get(item, "preço")?) }
+let itens = value_or(json_as_list(unwrap(json_get(pedido, "itens"))), [])
+for item in itens { print(json_stringify(item)) }
+print(sum(map(itens, fn(item) => value_or(preco(item), 0.0))))  # 20.5
+print(json_keys(pedido))
 ```
 
 `pow(base, expoente)` calcula potências de dois `int` ou de dois `float`. Com `int`, o expoente
@@ -1080,7 +1094,7 @@ Veja `examples/linguagem/testes.mini`.
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
 A exceção são as que chegaram depois da versão 2.9: `add`, `all`, `any`, `as_float`, `ceil`, `char_code`, `char_from_code`, `copy`, `count`, `difference`, `fail`, `filter`,
-`find`, `floor`, `insert`, `intersection`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
+`find`, `floor`, `insert`, `intersection`, `json_as_bool`, `json_as_float`, `json_as_list`, `json_keys`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
 `random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `repeat`, `replace`,
 `reverse`, `round`, `set`, `shuffle`, `slice`, `sort`, `sort_by`,
 `sum`, `union`, `unique`, `values` e `zip`. Se o programa declarar uma delas, vale a dele.

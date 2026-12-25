@@ -1,5 +1,13 @@
 # Alterações do Mini
 
+## 2.47.0
+
+- `json_as_list` lê uma lista de um JSON, para percorrer com `for`, e `json_keys` dá os nomes dos campos de um objeto.
+- `json_as_float` e `json_as_bool` leem os outros valores. `json_as_float` também aceita um número sem casas decimais, como `8`.
+- As quatro funções retornam `Option`, como `json_as_int`, e também funcionam no backend C. Um programa que já declara uma
+  função com um desses nomes continua usando a dele.
+- O exemplo `pedidos.mini` soma os valores de um arquivo JSON.
+
 ## 2.46.0
 
 - `json_parse`, `json_stringify`, `json_get`, `json_as_string`, `json_as_int` e o tipo `json` também funcionam no backend C, com os

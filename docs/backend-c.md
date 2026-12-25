@@ -30,7 +30,7 @@ sem o `--` que o comando `mini run` usa, como em `./relatorio vendas.csv saida.t
 `list_dir`, `make_dir`, `copy_file`, `glob_files`, `join_path`, `path_name`, `path_parent`, `write_text_atomic` e `cwd` também dão
 os resultados da VM com `--unsafe`. Em C, `list_dir` e `glob_files` recusam um nome de arquivo que não esteja em UTF-8, e
 `copy_file` copia o conteúdo, as datas e as permissões, mas não os atributos estendidos do Linux.
-`json_parse`, `json_stringify`, `json_get`, `json_as_string` e `json_as_int` dão os resultados e os erros da VM. Em C, `json_parse`
+`json_parse`, `json_stringify`, `json_get`, `json_keys` e as funções `json_as_...` dão os resultados e os erros da VM. Em C, `json_parse`
 retorna `Err` para um texto com `\u0000`.
 Uma função genérica que compara valores é recusada quando recebe funções. Também é recusada a que chama a si mesma
 com tipos cada vez maiores, como `f([x])` dentro de `f[T](x: T)`.

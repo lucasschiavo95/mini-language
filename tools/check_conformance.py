@@ -53,6 +53,9 @@ CASES = {
     "json": r'let t = "{\"a\": [1, 2.50, true, null, \"é\\n\\ud83d\\ude00\"], \"g\": 12345678901234567890, \"n\": -0, \"a\": {\"b\": 1e5}}"; let j = unwrap(json_parse(t)); '
             r'print(j); print([j]); print(json_stringify({"x": [j, j]})); for k in ["a", "g", "n", "z"] { print(json_get(j, k)) }; print(json_as_int(unwrap(json_get(j, "g")))); '
             r'print(j == unwrap(json_parse(json_stringify(j)))); for i in range(len(t)) { print(json_parse(slice(t, 0, i))) }; for e in ["[1,]", "{\"a\":1 ,}", "[1 2]", "\n nul", "NaN", "1e999", "[[]", "01", "\"\\ud800\"", "\"\\x\""] { print(json_parse(e)) }',
+    "json readers": r'for t in ["{\"a\": 1, \"é\": [2], \"a\": 3}", "{}", "[]", "[1, [true], {\"b\": null}]", "8", "-0", "2.50", "9007199254740993", "18014398509481985", "false", "null", "\"1\""] { '
+                    r'let v = unwrap(json_parse(t)); print(json_keys(v)); print(json_as_list(v)); print(json_as_float(v)); print(json_as_bool(v)); print(json_as_int(v)) }; '
+                    r'let j = unwrap(json_parse("[1, 2]")); let xs = unwrap(json_as_list(j)); append(xs, j); print(xs); print(j); print(map(xs, json_as_float)); print(json_as_float(unwrap(json_parse(repeat("9", 400)))))',
     "separators": 'let v = 1234567.5; let n = -9876543; let p = 999; print($"{v:.,2}|{v:,.2}|{v:,2}|{v:.}|{v:,}|{n:.}|{n:,}|{p:.}|{1000:,}|{0:.}"); '
                   'print($"{v:15.,2}|{v:<15.,2}|{v:^16,.2}|{n:12.}|{n:<12,}|{1.0e20:,}|{1.5e300:.}|{1.0e20:.,1}|{v:012,2}|{-1.5:08,2}|"); '
                   'print($"{-0.001:.,2}|{-1000.0:.,0}|{999999.995:.,2}|{-9223372036854775807:.}|{0.5:.}|{-123456.0:.,3}|{12345678901234567.0:,}")',

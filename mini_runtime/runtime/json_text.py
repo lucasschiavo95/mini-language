@@ -82,6 +82,23 @@ def parse(text):
     return JsonValue(value)
 
 
+def read(name, value):
+    """Return what a function such as json_as_int finds in a value, or None. An integer is also a float, but true is no number."""
+    kind = type(value)
+    if name == "json_keys":
+        return list(value) if kind is dict else None
+    if name == "json_as_list":
+        return [JsonValue(item) for item in value] if kind is list else None
+    if name == "json_as_float" and kind is int:
+        try:
+            return float(value)
+        except OverflowError:
+            return None
+    if name == "json_as_int":
+        return value if kind is int and -2**63 <= value < 2**63 else None
+    return value if kind is {"json_as_string": str, "json_as_float": float, "json_as_bool": bool}[name] else None
+
+
 def inner_value(value):
     if isinstance(value, JsonValue):
         return value.value

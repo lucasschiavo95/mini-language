@@ -25,13 +25,16 @@ AUTOMATION_SIGNATURES = {
 # It gives the text of a value with a format. No program can write its name.
 FORMAT = "(format)"
 COMPARE = "(assert)"  # An assert that tells the compared values, which only mini test creates.
+# What each function that reads a json value gives, inside an Option.
+JSON_READERS = {"json_as_string": "string", "json_as_int": "int", "json_as_float": "float", "json_as_bool": "bool",
+                "json_as_list": "list[json]", "json_keys": "list[string]"}
 # Built-ins with a type rule or a runtime check of their own.
 CORE_ARITIES = {
+    **dict.fromkeys(JSON_READERS, 1),
     **dict.fromkeys(("len", "sqrt", "abs", "Some", "Ok", "Err", "is_some", "is_ok",
                      "unwrap", "unwrap_err", "keys", "upper", "lower", "trim",
                      "read_text", "try_read_text", "parse_int", "parse_float",
-                     "assert", "json_parse", "json_stringify", "json_as_string",
-                     "json_as_int", "http_get", "to_int", "to_float", "to_string", "freeze", "thaw", "fail"), 1),
+                     "assert", "json_parse", "json_stringify", "http_get", "to_int", "to_float", "to_string", "freeze", "thaw", "fail"), 1),
     "Nothing": 0,
     FORMAT: 5,
     COMPARE: 3,
@@ -55,7 +58,8 @@ REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replac
                         "pow", "random_int", "random_float", "random_item", "random_seed", "shuffle",
                         "regex_test", "regex_find", "regex_find_all", "regex_replace",
                         "sum", "read_line", "repeat", "unique", "char_code", "char_from_code",
-                        "set", "add", "union", "intersection", "difference", ZIP, COPY, *FUNCTIONAL}
+                        "set", "add", "union", "intersection", "difference",
+                        "json_as_float", "json_as_bool", "json_as_list", "json_keys", ZIP, COPY, *FUNCTIONAL}
 RESERVED_BUILTINS = BUILTINS - REPLACEABLE_BUILTINS
 # Calls that never come back to the next statement.
 ENDING_BUILTINS = {"fail", "exit"}

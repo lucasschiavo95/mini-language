@@ -88,3 +88,6 @@ da versão 2.44.0 publicada. O formato gerado é a versão 23, com funções de 
 
 `mini-2.45.0.mbc` foi gerado de `mini-2.45.0.mini` pelo comando `mini build`
 da versão 2.45.0 publicada. O formato gerado é a versão 23, com valores `json` e funções de caminhos.
+
+`mini-2.46.0.mbc` foi gerado de `mini-2.46.0.mini` pelo comando `mini build`
+da versão 2.46.0 publicada. O formato gerado é a versão 23, com uma função do programa chamada `json_keys`.
