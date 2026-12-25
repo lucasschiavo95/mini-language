@@ -1,5 +1,14 @@
 # Alterações do Mini
 
+## 2.45.0
+
+- `list_dir`, `make_dir`, `copy_file`, `glob_files`, `join_path`, `path_name`, `path_parent`, `write_text_atomic` e `cwd` também
+  funcionam no backend C, com os resultados e as mensagens de erro da VM. Os exemplos `backup.mini`, `inventario.mini` e
+  `opcoes.mini` já viram executáveis.
+- Os erros de `write_text_atomic` mostram o caminho que o programa passou, e não o do arquivo temporário.
+- `copy_file` sem política dá as mesmas mensagens em todos os sistemas e versões do Python, em português quando a origem e o destino
+  são o mesmo arquivo ou a pasta de destino não existe.
+
 ## 2.44.0
 
 - `args`, `exit`, `eprint`, `parse_options`, `has_flag` e `options_help` também funcionam no backend C: um executável recebe

@@ -16,6 +16,7 @@ from mini_runtime.native.functions import Closure, NativeFunctions, Reference, p
 from mini_runtime.native.runtime import PRELUDE, FFI_PRELUDE
 from mini_runtime.native.runtime_case import SOURCE as CASE_SOURCE
 from mini_runtime.native.runtime_files import SOURCE as FILE_SOURCE
+from mini_runtime.native.runtime_folders import SOURCE as FOLDER_SOURCE
 from mini_runtime.native.runtime_program import SOURCE as PROGRAM_SOURCE
 from mini_runtime.native.runtime_regex import SOURCE as REGEX_SOURCE
 from mini_runtime.native.statements import NativeStatements
@@ -41,7 +42,7 @@ def failing_functions(source):
     return found
 
 
-FALLIBLE = failing_functions(PRELUDE + REGEX_SOURCE + CASE_SOURCE + FILE_SOURCE + PROGRAM_SOURCE)
+FALLIBLE = failing_functions(PRELUDE + REGEX_SOURCE + CASE_SOURCE + FILE_SOURCE + FOLDER_SOURCE + PROGRAM_SOURCE)
 
 
 def position(token):

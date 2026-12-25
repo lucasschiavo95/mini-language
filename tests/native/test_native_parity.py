@@ -122,6 +122,64 @@ let xs = ["a", "b"]; print(map(xs, file_exists)); print(map(xs, lower))""")
             self.assertIn("Erro: Linha 1, coluna", result.stderr)
             self.assertEqual((Path(directory) / "fim").read_bytes(), b"a\nb")
 
+    def test_folders(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "raiz"
+
+            def create():
+                if root.exists():
+                    shutil.rmtree(root)
+                (root / "sub/fundo").mkdir(parents=True)
+                for name in ("a.txt", "b.TXT", ".oculto", "ação.csv", "sub/c.txt", "sub/fundo/d.txt", "[x].txt"):
+                    (root / name).write_bytes(name.encode())
+            patterns = ["*", "*.txt", "*.csv", "**", "**/*.txt", "*/", "[ab]*", "[!a]*", "?.txt", "[[]x[]]*", ".*", "sub/**/", "s*/*", "a.txt", "nada*", "s*/c.txt"]
+            self.compare(f"""let raiz = {json.dumps(root.as_posix())}
+fn texto(r: Result[bool, string]) -> string {{ return match r {{ Ok(v) {{ $"{{v}}" }} Err(e) {{ e }} }} }}
+for p in {json.dumps(patterns)} {{ print(glob_files(join_path(raiz, "") + "/" + p)); print(glob_files(raiz + "/" + p)) }}
+for p in ["", "/", "/sub", "/nada", "/a.txt"] {{ print(list_dir(raiz + p)) }}
+for p in ["/novo/um/dois", "/novo/", "/sub", "/a.txt", "/a.txt/x"] {{ print(texto(make_dir(raiz + p))) }}
+for [a, b] in [["a.txt", "novo"], ["a.txt", "novo/a.txt"], ["a.txt", "a.txt"], ["a.txt", "./"], ["nada", "x"], ["sub", "x"], ["a.txt", "nada/x"],
+               ["a.txt", "nada/"], ["ação.csv", "novo/copia"], ["sub/c.txt", "a.txt"]] {{ print(texto(copy_file(raiz + "/" + a, raiz + "/" + b))) }}
+for p in ["a.txt", "novo/é", "sub", "nada/x", "", "novo/../z"] {{ print(texto(write_text_atomic(raiz + "/" + p, "é\\r\\n" + p))) }}
+print(read_text(raiz + "/novo/a.txt")); print(read_text(raiz + "/a.txt")); print(unwrap(list_dir(raiz))); print(cwd())""", before=create)
+            self.assertEqual((root / "a.txt").read_bytes(), "é\r\na.txt".encode())
+            self.assertEqual((root / "novo/copia").read_bytes(), "ação.csv".encode())
+            self.assertEqual(int((root / "novo/copia").stat().st_mtime), int((root / "ação.csv").stat().st_mtime))
+            self.assertFalse(list(root.rglob(".mini-*")))
+
+    @unittest.skipUnless(os.name == "posix", "requer links e permissões POSIX")
+    def test_links_and_permissions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "real").write_bytes(b"1")
+            (root / "real").chmod(0o640)
+            (root / "elo").symlink_to("real")
+            (root / "volta").symlink_to("volta")
+            source = """print(write_text_atomic("elo", "novo")); print(copy_file("elo", "copia")); print(copy_file("elo", "real"))
+print(write_text_atomic("volta", "fim")); print(glob_files("*")); print(list_dir("quebrado")); print(join_text(unwrap(list_dir("")), ","))"""
+            build(emit_c(parse_source(source)), root / "program")
+            result = subprocess.run([str(root / "program")], cwd=root, capture_output=True, encoding="utf-8")
+            self.assertEqual(result.stdout.splitlines(), [
+                "Ok(True)", "Ok(True)", "Err(Origem e destino são o mesmo arquivo)", "Ok(True)", "['copia', 'elo', 'program', 'real', 'volta']",
+                "Err([Errno 2] No such file or directory: 'quebrado')", "copia,elo,program,real,volta"])
+            self.assertTrue((root / "elo").is_symlink())
+            self.assertEqual([(root / name).read_bytes() for name in ("real", "copia", "volta")], [b"novo", b"novo", b"fim"])
+            self.assertEqual([(root / name).stat().st_mode & 0o777 for name in ("real", "copia")], [0o640, 0o640])
+
+    def test_backup_example(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            executable = root / "backup.exe"
+            (root / "origem").mkdir()
+            for name in ("ação.txt", "b.txt", "c.csv"):
+                (root / "origem" / name).write_bytes(name.encode())
+            build(emit_c(parse_source(Path("examples/automacao/backup.mini").read_text(encoding="utf-8"))), executable)
+            for copied in (2, 0):
+                result = subprocess.run([str(executable), "origem", "destino"], cwd=root, capture_output=True, encoding="utf-8")
+                self.assertEqual((result.returncode, len(result.stdout.splitlines()), result.stderr), (0, copied, ""))
+            self.assertEqual(sorted(path.name for path in (root / "destino").iterdir()), ["ação.txt", "b.txt"])
+            self.assertEqual(subprocess.run([str(executable)], capture_output=True).returncode, 2)
+
     def test_arguments_and_exit(self):
         sources = {
             'print(args()); append(args(), "x"); print(len(args())); eprint(join_text(args(), "|")); exit(len(args()))': None,
@@ -265,12 +323,14 @@ for i in range(0, 3) { texto += base.nomes[0] }
 print(texto)
 """, directory)
 
-    def compare(self, source, folder=".", entry=b""):
+    def compare(self, source, folder=".", entry=b"", before=lambda: None):
+        before()
         with mock.patch("sys.stdin", io.TextIOWrapper(io.BytesIO(entry), encoding="utf-8", errors="surrogateescape", newline="\n")):
             expected = output(prepare(source, folder, typed=True), Limits(policy=None))  # C has no policy.
         with tempfile.TemporaryDirectory() as directory:
             exe = Path(directory) / ("program.exe" if os.name == "nt" else "program")
             build(emit_c(link(parse_source(source), folder)), exe)
+            before()
             result = subprocess.run([str(exe)], input=entry, capture_output=True, check=True)
             self.assertEqual(result.stdout.decode("utf-8").splitlines(), expected)
 

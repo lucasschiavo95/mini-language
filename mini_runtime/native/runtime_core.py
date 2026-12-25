@@ -1,5 +1,6 @@
 """C runtime source fragment."""
 SOURCE = r"""
+#define _DEFAULT_SOURCE 1 /* The functions of POSIX that some parts of the runtime use. */
 #include <stdint.h>
 #include <inttypes.h>
 #include <stdbool.h>

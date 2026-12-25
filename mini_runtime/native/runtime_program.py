@@ -1,14 +1,6 @@
 """C runtime of the command line: arguments, options and the error output. Only programs that use it receive each part."""
 
 SOURCE = r"""
-#ifdef _WIN32
-#include <windows.h>
-#include <shellapi.h>
-#ifdef _MSC_VER
-#pragma comment(lib, "shell32.lib")
-#endif
-#endif
-
 static bool error_print(const char *text) { fprintf(stderr, "%s\n", text); return true; }
 static MiniList *program_arguments(void) {
     MiniList *list = list_new(0);
@@ -19,11 +11,8 @@ static MiniList *program_arguments(void) {
     wchar_t **wide = CommandLineToArgvW(GetCommandLineW(), &count);
     if (!wide) fail("Falha ao ler os argumentos do programa");
     for (int i = 1; i < count; ++i) {
-        int size = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide[i], -1, NULL, 0, NULL, NULL);
-        if (size <= 0) fail("args exige texto UTF-8");
-        char *text = mini_alloc((size_t)size);
-        WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, text, size, NULL, NULL);
-        value.s = text; list_append(list, value);
+        if (!(value.s = wide_text(wide[i]))) fail("args exige texto UTF-8");
+        list_append(list, value);
     }
     LocalFree(wide);
 #else

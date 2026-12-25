@@ -39,7 +39,8 @@ class CompatibilityTests(unittest.TestCase):
                  "mini-2.40.0": (23, ["f5 111101010001 003E"]),
                  "mini-2.41.0": (23, ["[Ok(16746496), Ok(255), Err(inteiro inválido na base 16)]", "[Err(inteiro inválido na base 16), Ok(30), Ok(144)]"]),
                  "mini-2.42.0": (23, ["['10:ação', 'b']", "['SS', 'É', '1']"]),
-                 "mini-2.43.0": (23, ["n=0", "n=1", "n=2", "[0, 1, 6]", "Ok({'nome': 'ação', 'v': '1'})", "true"])}
+                 "mini-2.43.0": (23, ["n=0", "n=1", "n=2", "[0, 1, 6]", "Ok({'nome': 'ação', 'v': '1'})", "true"]),
+                 "mini-2.44.0": (23, ["['b|.txt', 'ç|']", "b", "0", "antes", "fim"])}
         for name, (version, expected) in cases.items():
             with self.subTest(name=name):
                 fixture = FIXTURES / f"{name}.mbc"

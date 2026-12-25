@@ -1,0 +1,4 @@
+fn nome(p: string) -> string { return path_stem(p) + "|" + path_suffix(p) }
+print(map(["a/b.txt", "ç"], nome))
+print(path_name("a/b/")); print(len(args()))
+try { print("antes"); if len(args()) > 9 { exit(3) } } finally { print("fim") }
