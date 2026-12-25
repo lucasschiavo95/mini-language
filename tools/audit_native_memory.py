@@ -33,6 +33,12 @@ values[0][0] = 9
 let copy = thaw(snapshot)
 assert(copy[0][0] == 1)
 assert(snapshot[1][0] == 3)
+for i in range(300) {
+    let found = unwrap(regex_find("ação 123", $"(\\\\w+) (\\\\d{{{i % 40 % 4}}})(z{i})?"))
+    assert(found[1] == "ação" and found[3] == "")
+    assert(regex_replace("a-b", "(\\\\w)", "$1$1") == "aa-bb" and len(regex_find_all("a1b2", "[a-z]")) == 2)
+    try { regex_test("a", $"({i}") } catch e { assert(ends_with(e, "sem ')'")) }
+}
 let index: dict[string, list[int]] = {}
 for i in range(20000) { index[unwrap(to_string(i))] = [i] }
 for i in range(20000) { assert(index[unwrap(to_string(i))][0] == i) }

@@ -25,6 +25,7 @@ typedef struct MiniRoots { struct MiniRoots *prev; void * volatile *slots; size_
 static MiniRoots *mini_roots = NULL;
 static void **mini_globals = NULL;
 static size_t mini_global_count = 0;
+static void *mini_kept = NULL; /* What the runtime keeps between calls. */
 typedef struct MiniHandler {
     jmp_buf env; struct MiniHandler *prev; void *scratch_mark; MiniRoots *roots;
 } MiniHandler;
@@ -142,6 +143,7 @@ static void mini_collect(void) {
     extern void *mini_scratch_root(void);
     mini_mark((uintptr_t)mini_scratch_root(), &work);
     mini_mark((uintptr_t)mini_error, &work);
+    mini_mark((uintptr_t)mini_kept, &work);
     while (work) {
         MiniAllocation *a = work; work = a->info.work_next;
         if (!a->info.scan) continue;

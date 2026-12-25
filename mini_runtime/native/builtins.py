@@ -4,6 +4,7 @@ Each entry receives the result type, the argument types and the C names of the
 arguments.
 """
 from mini_runtime.native.types import box, c_string, key_field, member_field, order_text, unbox
+from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
 from mini_runtime.semantics.builtin_catalog import FORMAT
 from mini_runtime.semantics.typesystem import is_tuple, split_type
 
@@ -198,6 +199,7 @@ BUILTIN_CALLS = {
     "unique": lambda kind, types, args: f"list_unique({args[0]}, {order_text(split_type(kind)[1][0])})",
     "char_code": helper("char_code"),
     "char_from_code": helper("char_from_code"),
+    **{name: helper(name) for name in PATTERNS},
     "fail": lambda kind, types, args: f"(fail_reported({args[0]}), false)",
     "sqrt": helper("root"),
     "abs": absolute,

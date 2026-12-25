@@ -20,6 +20,11 @@ static const char *integer_text(int64_t value) {
     if (count < 0 || (size_t)count >= sizeof(buffer)) stop("Valor inválido");
     return text_piece(buffer, (size_t)count);
 }
+static bool space_code(uint32_t c) {
+    return (c >= 0x09 && c <= 0x0d) || (c >= 0x1c && c <= 0x20) ||
+        c == 0x85 || c == 0xa0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200a) ||
+        c == 0x2028 || c == 0x2029 || c == 0x202f || c == 0x205f || c == 0x3000;
+}
 static size_t text_space_width(const char *s) {
     const unsigned char *p = (const unsigned char *)s;
     uint32_t c = p[0];
@@ -32,11 +37,7 @@ static size_t text_space_width(const char *s) {
         if ((p[i] & 0xc0) != 0x80) return 0;
         c = (c << 6) | (p[i] & 0x3f);
     }
-    if ((c >= 0x09 && c <= 0x0d) || (c >= 0x1c && c <= 0x20) ||
-        c == 0x85 || c == 0xa0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200a) ||
-        c == 0x2028 || c == 0x2029 || c == 0x202f || c == 0x205f || c == 0x3000)
-        return n;
-    return 0;
+    return space_code(c) ? n : 0;
 }
 static const char *text_trim(const char *s) {
     size_t width;
@@ -95,12 +96,17 @@ static const char *text_repeat(const char *s, int64_t times) {
     for (size_t i = 0; i < size * count; i += size) memcpy(result + i, s, size);
     return result;
 }
-static int64_t char_code(const char *s) {
-    if (text_len(s) != 1) fail("char_code exige um texto com um só caractere");
-    size_t width = utf8_width((unsigned char)*s);
-    int64_t code = (unsigned char)*s & (width == 1 ? 0x7f : 0xff >> (width + 1));
-    for (size_t i = 1; i < width; ++i) code = code << 6 | ((unsigned char)s[i] & 0x3f);
+/* Return the code of the first character and how many bytes it has. */
+static uint32_t text_code(const char *s, size_t *width) {
+    *width = utf8_width((unsigned char)*s);
+    uint32_t code = (unsigned char)*s & (*width == 1 ? 0x7f : 0xff >> (*width + 1));
+    for (size_t i = 1; i < *width; ++i) code = code << 6 | ((unsigned char)s[i] & 0x3f);
     return code;
+}
+static int64_t char_code(const char *s) {
+    size_t width;
+    if (text_len(s) != 1) fail("char_code exige um texto com um só caractere");
+    return text_code(s, &width);
 }
 static const char *char_from_code(int64_t code) {
     if (code < 1 || code > 0x10ffff || (code >= 0xd800 && code < 0xe000))

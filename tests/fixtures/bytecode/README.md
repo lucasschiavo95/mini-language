@@ -73,3 +73,6 @@ da versão 2.39.0 publicada. O formato gerado é a versão 22, com separadores d
 
 `mini-2.40.0.mbc` foi gerado de `mini-2.40.0.mini` pelo comando `mini build`
 da versão 2.40.0 publicada. O formato gerado é a versão 23, com operadores de bits.
+
+`mini-2.41.0.mbc` foi gerado de `mini-2.41.0.mini` pelo comando `mini build`
+da versão 2.41.0 publicada. O formato gerado é a versão 23, com `parse_int` em outra base e uma expressão regular.

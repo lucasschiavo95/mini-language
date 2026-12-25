@@ -38,6 +38,11 @@ CASES = {
     "number_bases": 'for [t, b] in [["ff8800", "16"], ["0xFF", "16"], ["-0XfF", "16"], ["0x", "16"], ["", "16"], [" +7F ", "16"], ["0x0x1", "16"], ["0b1", "16"], ["0b101", "2"], ["102", "2"], ["0o755", "8"], '
                     '["zZ", "36"], ["0x1", "10"], ["1_0", "16"], ["7fffffffffffffff", "16"], ["8000000000000000", "16"], ["-8000000000000000", "16"], ["000", "3"], ["é", "36"], ["1", "37"]] '
                     '{ try { print(match parse_int(t, unwrap(parse_int(b))) { Ok(n) { $"{n}" } Err(e) { e } }) } catch e { print("base") } }',
+    "regular_expressions": r'let t = "Ana: (21) 99999-1234, João: (11) 98888-4321"; print(regex_test(t, "\\d{5}-\\d{4}")); print(regex_test(t, "^\\d")); print(regex_find(t, "(\\w+): \\((\\d+)\\)")); '
+                           r'print(regex_find("ab", "(a)|(b)")); print(regex_find("a", "x")); print(regex_find_all(t, "\\d+-\\d+")); print(regex_find_all("ação, café 漢字 😀", "\\w+|[^\\s\\w]")); print(regex_replace("2026-12-23", "(\\d+)-(\\d+)-(\\d+)", "$3/$2/$1 $$ $0")); '
+                           r'print(regex_replace("abxd", "x*", "-")); print(regex_replace("éa", "", "$0-")); print(regex_find_all("foo_bar a-b", "\\b\\w|\\Bo+?")); print(regex_find_all("aaaa", "(?:a|b){2,3}?")); print(map(["a1", "b"], fn(s) => regex_test(s, "\\d"))); '
+                           r'fn f(p: string) { try { print(regex_test("a", p)) } catch e { print(e) } }; for p in ["(a", "a)", "[a", "a**", "*a", "^+", "(?=a)", "\\1", "\\é", "a{3,1}", "[z-a]", "[\\d-z]", "{", "a{", "a{1", "a{2000}", "a\\", "(?:a{100}){100}", repeat("a", 1001), repeat("(a)", 51), repeat("(?:", 60)] { f(p) }; '
+                           r'for n in ["$1", "$x", "$"] { try { print(regex_replace("a", "a", n)) } catch e { print(e) } }; for i in range(80) { if regex_test($"{i}", $"^{i % 40}$") { print(i) } }; print(regex_test(repeat("a", 2000), "(a+)+b"))',
     "separators": 'let v = 1234567.5; let n = -9876543; let p = 999; print($"{v:.,2}|{v:,.2}|{v:,2}|{v:.}|{v:,}|{n:.}|{n:,}|{p:.}|{1000:,}|{0:.}"); '
                   'print($"{v:15.,2}|{v:<15.,2}|{v:^16,.2}|{n:12.}|{n:<12,}|{1.0e20:,}|{1.5e300:.}|{1.0e20:.,1}|{v:012,2}|{-1.5:08,2}|"); '
                   'print($"{-0.001:.,2}|{-1000.0:.,0}|{999999.995:.,2}|{-9223372036854775807:.}|{0.5:.}|{-123456.0:.,3}|{12345678901234567.0:,}")',

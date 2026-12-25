@@ -41,3 +41,9 @@ class GenerationTests(unittest.TestCase):
                                    "for n in range(3) { if n == 1 { continue }; print(f(b: n, a: 1)) }"))
         self.assertIn("for (volatile int64_t", code)
         self.assertIn("continue;", code)
+
+    def test_regular_expressions_are_optional(self):
+        self.assertNotIn("regex_", emit_c(parse_source("print(1)")))
+        for source in ('print(regex_test("a", "a"))', 'print(map(["a"], fn(s) => regex_find_all(s, "a")))'):
+            with self.subTest(source=source):
+                self.assertIn("regex_letters", emit_c(parse_source(source)))
