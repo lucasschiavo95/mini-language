@@ -82,3 +82,6 @@ da versão 2.42.0 publicada. O formato gerado é a versão 23, com expressões r
 
 `mini-2.43.0.mbc` foi gerado de `mini-2.43.0.mini` pelo comando `mini build`
 da versão 2.43.0 publicada. O formato gerado é a versão 23, com `try`, `catch` e `finally` e opções de linha de comando.
+
+`mini-2.44.0.mbc` foi gerado de `mini-2.44.0.mini` pelo comando `mini build`
+da versão 2.44.0 publicada. O formato gerado é a versão 23, com funções de caminhos e `exit` dentro de `try`.

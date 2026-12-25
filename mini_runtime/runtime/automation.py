@@ -1,7 +1,9 @@
 """Operating-system helpers for Mini automation scripts."""
+import errno
 import glob
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import threading
@@ -62,7 +64,15 @@ def glob_files(context, pattern):
 
 
 def write_text_atomic(context, path, text):
-    write_atomic(context.path if context.policy else path, text, restricted=bool(context.policy))
+    if not context.policy and os.path.isdir(path or "."):
+        raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), path)
+    try:
+        write_atomic(context.path if context.policy else path, text, restricted=bool(context.policy))
+    except OSError as error:
+        if error.errno is None:
+            raise
+        # The error names the temporary file, which the program does not know.
+        raise OSError(error.errno, error.strerror, path, getattr(error, "winerror", None)) from None
     return True
 
 
@@ -79,11 +89,27 @@ def make_dir(context, path):
     return True
 
 
+def copy_unrestricted(source, target):
+    """Copy a file with its times and permissions, and the same errors in every system and version of Python."""
+    if os.path.isdir(target):
+        target = os.path.join(target, os.path.basename(source))
+    if any(os.path.exists(path) and stat.S_ISFIFO(os.stat(path).st_mode) for path in (source, target)):
+        raise ValueError("copy_file não copia pipes")
+    with open(source, "rb"):
+        if target.endswith(("/", os.sep)):
+            raise ValueError(f"A pasta de destino não existe: {target}")
+        if os.path.exists(target) and os.path.samefile(source, target):
+            raise ValueError("Origem e destino são o mesmo arquivo")
+    with open(target, "ab"):
+        pass
+    shutil.copy2(source, target)
+
+
 def copy_file(context, source, target):
     if context.policy:
         copy_file_scoped(*context.path, context.policy, resolved=True)
     else:
-        shutil.copy2(source, target)
+        copy_unrestricted(source, target)
     return True
 
 
@@ -102,7 +128,7 @@ DIRECT = {
     "args": lambda context: list(context.argv),
     "cwd": lambda context: str(Path.cwd()),
     "path_name": lambda context, path: lexical_path(path).name,
-    "path_parent": lambda context, path: str(Path(path).parent),
+    "path_parent": lambda context, path: str(lexical_path(path).parent),
     "join_path": lambda context, left, right: str(Path(left) / right),
     "env": env,
     "read_line": read_line,

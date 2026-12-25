@@ -51,6 +51,14 @@ for i in range(300) {
     assert(options["nome"] == $"ação {i}" and options["x"] == $"{i}" and len(args()) == 0)
     assert(not is_ok(parse_options(["--y"], ["x"])) and len(options_help("p", ["x", "y"])) == 35)
 }
+assert(is_ok(make_dir("pasta/a/b")) and is_ok(make_dir("pasta/a")) and not is_ok(make_dir("audit.txt")))
+for i in range(200) {
+    assert(is_ok(write_text_atomic("pasta/é.txt", $"{i}")) and is_ok(copy_file("pasta/é.txt", "pasta/a/b")))
+    assert(read_text("pasta/a/b/é.txt") == $"{i}" and len(unwrap(list_dir("pasta"))) == 2 and len(cwd()) > 0)
+    assert(not is_ok(copy_file("nada", "x")) and not is_ok(list_dir("nada")) and not is_ok(write_text_atomic("pasta", "x")))
+    assert(len(glob_files("pasta/**/*.t[x]t")) == 2 and len(glob_files("pasta/**")) == 5 and len(glob_files("[")) == 0)
+    assert(path_parent("a/b/") == "a" and path_name(join_path("a", "ç")) == "ç")
+}
 fn stops(n: int) -> int { try { if n == 300 { exit(0) }; return n } finally { assert(n >= 0) } }
 let index: dict[string, list[int]] = {}
 for i in range(20000) { index[unwrap(to_string(i))] = [i] }

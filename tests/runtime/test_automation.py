@@ -42,6 +42,19 @@ class AutomationTests(unittest.TestCase):
             message = "O arquivo não está em UTF-8"
             self.assertEqual(output(code, Limits(policy=None)), [f"Err({message})", f"Linha 2, coluna 1: {message}", "false"])
 
+    def test_messages_of_copies_and_atomic_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).as_posix()
+            Path(directory, "a").write_text("1", encoding="utf-8")
+            code = Compiler().program(parse_source(f"""let r = {json.dumps(root)}
+print(copy_file(r + "/a", r + "/a")); print(copy_file(r + "/a", r)); print(copy_file(r + "/a", r + "/nada/"))
+print(write_text_atomic(r + "/nada/x", "2")); print(write_text_atomic(r, "2"))"""))
+            same = "Err(Origem e destino são o mesmo arquivo)"
+            self.assertEqual(output(code, Limits(policy=None)), [
+                same, same, f"Err(A pasta de destino não existe: {root}/nada/)",
+                f"Err([Errno 2] No such file or directory: '{root}/nada/x')", f"Err([Errno 21] Is a directory: '{root}')"])
+            self.assertEqual([path.name for path in Path(directory).iterdir()], ["a"])
+
     def test_process(self):
         cmd = json.dumps([sys.executable, "-c", "print(42)"])
         nodes = parse_source(f'print(trim(unwrap(run_process({cmd}))))')

@@ -4,9 +4,6 @@ SOURCE = r"""
 #include <errno.h>
 #include <sys/types.h>
 #include <sys/stat.h>
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 /* The path as the VM writes it: without repeated separators, "." or a separator at the end. */
 static const char *path_clean(const char *path) {
@@ -44,30 +41,21 @@ static const char *file_error(int number, const char *path) {
     return path ? text_add(text_add(text, ": "), text_repr(path)) : text;
 }
 static void file_fail(int number, const char *path) { fail(text_add("Falha de arquivo: ", file_error(number, path))); }
-#ifdef _WIN32
-static wchar_t *path_wide(const char *path) {
-    int size = MultiByteToWideChar(CP_UTF8, 0, path, -1, NULL, 0);
-    if (size <= 0) stop("Falha ao converter um caminho");
-    wchar_t *wide = mini_alloc((size_t)size * sizeof(wchar_t));
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, size);
-    return wide;
-}
-#endif
 static FILE *file_open(const char *path, bool writes) {
 #ifdef _WIN32
-    return _wfopen(path_wide(path), writes ? L"wb" : L"rb");
+    return _wfopen(text_wide(path), writes ? L"wb" : L"rb");
 #else
     return fopen(path, writes ? "wb" : "rb");
 #endif
 }
-/* Tell whether something exists: anything, a regular file or a directory. */
+/* Tell whether something exists: anything, a regular file, a directory or a pipe. */
 static bool path_is(const char *path, int kind) {
 #ifdef _WIN32
     struct _stat64 info;
-    return !_wstat64(path_wide(path), &info) && (kind == 0 || (info.st_mode & _S_IFMT) == (kind == 'f' ? _S_IFREG : _S_IFDIR));
+    return !_wstat64(text_wide(path), &info) && (kind == 0 || (info.st_mode & _S_IFMT) == (kind == 'f' ? _S_IFREG : kind == 'd' ? _S_IFDIR : _S_IFIFO));
 #else
     struct stat info;
-    return !stat(path, &info) && (kind == 0 || (kind == 'f' ? S_ISREG(info.st_mode) : S_ISDIR(info.st_mode)));
+    return !stat(path, &info) && (kind == 0 || (kind == 'f' ? S_ISREG(info.st_mode) : kind == 'd' ? S_ISDIR(info.st_mode) : S_ISFIFO(info.st_mode)));
 #endif
 }
 static bool file_exists(const char *path) { return path_is(path_clean(path), 0); }

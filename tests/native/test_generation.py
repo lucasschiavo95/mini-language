@@ -46,6 +46,7 @@ class GenerationTests(unittest.TestCase):
         plain = emit_c(parse_source("print(1)"))
         for part, sources in {"regex_search": ('print(regex_test("a", "a"))', 'print(map(["a"], fn(s) => regex_find_all(s, "a")))'),
                               "program_arguments": ("print(args())", 'eprint("a")'), "option_valid": ('print(has_flag(["a"], "a"))',),
+                              "folder_names": ('print(list_dir("a"))', 'print(map(["a"], path_name))'),
                               "text_case": ('print(upper("a"))', 'print(map(["a"], lower))'),
                               "errno.h": ('print(file_exists("a"))', 'fn f() { print(read_text("a")) }; f()')}.items():
             self.assertNotIn(part, plain)
