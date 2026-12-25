@@ -880,6 +880,16 @@ escolhe o par: `round(2.5)` é `2` e `round(3.5)` é `4`.
 `len`, `keys`, `upper`, `lower`, `trim`, `sqrt`, `abs`, `min` e `max` oferecem
 operações básicas. `json_parse` retorna `Result`, enquanto `json_get`,
 `json_as_string` e `json_as_int` retornam `Option`.
+O erro de `json_parse` diz a linha e a coluna, como em `JSON inválido na linha 1, coluna 4: esperado um valor`.
+Um JSON pode ter até 500 níveis. Um inteiro mantém todos os dígitos, e `json_as_int` retorna `Nothing` para um que não cabe em
+64 bits. Dois valores `json` são iguais quando têm o mesmo conteúdo, sem importar a ordem dos nomes: `1` é igual a `1.0`, mas não a `true`.
+
+```mini
+let pedido = unwrap(json_parse("{\"cliente\": \"Ana\", \"itens\": 3}"))
+if let Some(itens) = json_get(pedido, "itens") { print(json_as_int(itens)) }
+print(json_stringify({"pedidos": [pedido]}))
+```
+
 `pow(base, expoente)` calcula potências de dois `int` ou de dois `float`. Com `int`, o expoente
 começa em 0, e um resultado fora de 64 bits gera erro.
 Veja [automação](automacao.md) para arquivos, processos e integração C.

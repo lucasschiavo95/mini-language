@@ -59,6 +59,13 @@ for i in range(200) {
     assert(len(glob_files("pasta/**/*.t[x]t")) == 2 and len(glob_files("pasta/**")) == 5 and len(glob_files("[")) == 0)
     assert(path_parent("a/b/") == "a" and path_name(join_path("a", "ç")) == "ç")
 }
+let texto = "{\\"a\\": [1, 2.5, \\"é\\\\n\\", {\\"b\\": null}], \\"n\\": 12345678901234567890, \\"i\\": 7}"
+for i in range(2000) {
+    let dados = unwrap(json_parse(texto))
+    assert(dados == unwrap(json_parse(json_stringify(dados))) and value_or(json_as_int(unwrap(json_get(dados, "i"))), 0) == 7)
+    assert(json_as_int(unwrap(json_get(dados, "n"))) == Nothing() and len(json_stringify([dados, dados])) > 100)
+    assert(not is_ok(json_parse(slice(texto, 0, i % 50))) and not is_ok(json_parse("\\"\\\\ud800\\"")))
+}
 fn stops(n: int) -> int { try { if n == 300 { exit(0) }; return n } finally { assert(n >= 0) } }
 let index: dict[string, list[int]] = {}
 for i in range(20000) { index[unwrap(to_string(i))] = [i] }

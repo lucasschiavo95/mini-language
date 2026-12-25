@@ -1,0 +1,4 @@
+let dados = unwrap(json_parse("{\"nome\": \"Ana\", \"idade\": 30, \"notas\": [1, 2.5, null]}"))
+print(json_stringify(dados)); print(value_or(json_as_string(unwrap(json_get(dados, "nome"))), "?"))
+if let Some(idade) = json_get(dados, "idade") { print(json_as_int(idade)) }
+print(path_parent("a/b/")); print(join_path("a", "b") == join_path("a/", "b"))

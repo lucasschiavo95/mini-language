@@ -50,6 +50,9 @@ CASES = {
                'for o in [["n", "n"], ["help"], [""], ["a b"], ["a-b_1", "漢"], ["😀"]] { print(parse_options([], o)) }; print(options_help("", []))',
     "paths": r'let ps = ["", ".", "..", "a", "a/b/", "a//b/./c.txt", "./x", "a/..", "/", "/a", "/a/b", "C:a", "C:\\a\\b", "a\\b", "C:/", "é/ç", ".x"]; '
              r'for p in ps { print($"{path_name(p)}|{path_parent(p)}"); for q in ps { print(join_path(p, q)) } }; print(map(ps, path_name)); print(len(cwd()) > 0)',
+    "json": r'let t = "{\"a\": [1, 2.50, true, null, \"é\\n\\ud83d\\ude00\"], \"g\": 12345678901234567890, \"n\": -0, \"a\": {\"b\": 1e5}}"; let j = unwrap(json_parse(t)); '
+            r'print(j); print([j]); print(json_stringify({"x": [j, j]})); for k in ["a", "g", "n", "z"] { print(json_get(j, k)) }; print(json_as_int(unwrap(json_get(j, "g")))); '
+            r'print(j == unwrap(json_parse(json_stringify(j)))); for i in range(len(t)) { print(json_parse(slice(t, 0, i))) }; for e in ["[1,]", "{\"a\":1 ,}", "[1 2]", "\n nul", "NaN", "1e999", "[[]", "01", "\"\\ud800\"", "\"\\x\""] { print(json_parse(e)) }',
     "separators": 'let v = 1234567.5; let n = -9876543; let p = 999; print($"{v:.,2}|{v:,.2}|{v:,2}|{v:.}|{v:,}|{n:.}|{n:,}|{p:.}|{1000:,}|{0:.}"); '
                   'print($"{v:15.,2}|{v:<15.,2}|{v:^16,.2}|{n:12.}|{n:<12,}|{1.0e20:,}|{1.5e300:.}|{1.0e20:.,1}|{v:012,2}|{-1.5:08,2}|"); '
                   'print($"{-0.001:.,2}|{-1000.0:.,0}|{999999.995:.,2}|{-9223372036854775807:.}|{0.5:.}|{-123456.0:.,3}|{12345678901234567.0:,}")',

@@ -1,5 +1,17 @@
 # Alterações do Mini
 
+## 2.46.0
+
+- `json_parse`, `json_stringify`, `json_get`, `json_as_string`, `json_as_int` e o tipo `json` também funcionam no backend C, com os
+  resultados e as mensagens de erro da VM. Os inteiros de um JSON mantêm todos os dígitos, mesmo fora de 64 bits.
+- As mensagens de erro de `json_parse` estão em português, com a linha e a coluna, e são as mesmas em todas as versões do Python.
+- `json_stringify` aceita `json` dentro de listas e dicionários, que antes davam erro ao executar.
+- Uma lista ou estrutura com `json` é impressa com o texto do JSON, e não mais com `JsonValue(value=...)`.
+- `json_parse` retorna `Err` para um texto com metade de um caractere Unicode, como `"\ud800"`, que antes interrompia o programa ao
+  ser impresso, e para um JSON com mais de 500 níveis. O limite antes dependia da versão do Python.
+- Em um JSON, `true` não é mais igual a `1`, nem `false` a `0`.
+- `starts_with` em C não percorre mais o texto inteiro.
+
 ## 2.45.0
 
 - `list_dir`, `make_dir`, `copy_file`, `glob_files`, `join_path`, `path_name`, `path_parent`, `write_text_atomic` e `cwd` também
