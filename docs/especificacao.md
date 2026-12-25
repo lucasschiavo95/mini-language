@@ -1,4 +1,4 @@
-# Especificação do Mini 2.32
+# Especificação do Mini 2.33
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -10,6 +10,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Um `int` pode ser escrito em hexadecimal, binário ou octal, com `0x`, `0b` ou `0o` em minúsculas. `_` separa dígitos.
 - `&`, `|`, `^`, `~`, `<<` e `>>` exigem `int` e usam sua representação em complemento de dois. O deslocamento fica entre 0 e 63;
   fora disso há erro em execução. `a << n` vale `a` vezes 2 elevado a `n`, com erro de overflow, e `a >> n` arredonda para baixo.
+- `parse_int(texto, base)` aceita um sinal e dígitos da base, de 2 a 36, com letras maiúsculas ou minúsculas. O prefixo `0x`, `0o`
+  ou `0b` é aceito só na base 16, 8 ou 2. Um texto inválido ou fora de 64 bits dá `Err`; uma base inválida é um erro em execução.
 - `float` é binário de 64 bits e deve ser finito. Divisão por zero gera erro.
 - Operações numéricas exigem operandos do mesmo tipo. A divisão retorna float.
 - `%` retorna o resto da divisão, com o tipo dos operandos e o sinal do divisor:

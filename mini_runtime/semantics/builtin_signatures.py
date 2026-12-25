@@ -164,9 +164,11 @@ def assert_type(name, value):
 
 
 @rule(*TEXT_RESULTS)
-def text_type(name, value):
+def text_type(name, value, base="int"):
     if value != "string":
         raise ValueError(f"{name} exige string")
+    if base != "int":
+        raise ValueError(f"a base de {name} exige int, recebido {base}")
     return TEXT_RESULTS[name]
 
 

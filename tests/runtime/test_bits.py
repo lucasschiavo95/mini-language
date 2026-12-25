@@ -42,6 +42,24 @@ class BitTests(MiniTestCase):
         with self.assertRaises(ValueError):
             format_value(True, "", 0, -1, "x")
 
+    def test_texts(self):
+        cases = {("ff8800", 16): 0xFF8800, ("0xFF", 16): 255, ("-0Xff", 16): -255, (" +7F ", 16): 127, ("0b1", 16): 0xB1, ("0b101", 2): 5,
+                 ("0o17", 8): 15, ("zZ", 36): 1295, ("12", 10): 12, ("7fffffffffffffff", 16): INT_MAX, ("-8000000000000000", 16): INT_MIN,
+                 ("0" * 5000 + "7", 10): 7, ("0" * 5000 + "7", 16): 7, ("000", 3): 0}
+        for (text, base), expected in cases.items():
+            self.assert_output(f'print(parse_int("{text}", {base}))', [f"Ok({expected})"])
+        for text, base in (("", 16), ("0x", 16), ("0x0x1", 16), ("x", 16), ("1_0", 16), ("g", 16), ("2", 2), ("8", 8), ("\u017f", 36), ("\u212a", 36)):
+            self.assert_output(f'print(parse_int("{text}", {base}))', [f"Err(inteiro inválido na base {base})"])
+        self.assert_output('print(parse_int("0xFF")); print(parse_int("8000000000000000", 16)); print(map(["1"], parse_int))',
+                           ["Err(inteiro inválido)", "Err(inteiro fora do intervalo de 64 bits)", "[Ok(1)]"])
+        for typed in (True, False):
+            self.assert_refused({f'print(parse_int("1", {base}))': "a base de parse_int deve ser um int de 2 a 36" for base in (1, 37, -1)}, typed)
+        self.assert_refused({
+            'print(parse_int("1", "2"))': "a base de parse_int exige int, recebido string", "print(parse_int(1, 2))": "parse_int exige string",
+            'print(parse_int("1", 2, 3))': "Quantidade incorreta", 'print(parse_float("1", 2))': "Quantidade incorreta",
+            "print(hex(3))": r'use \$"\{numero:x\}"',
+        })
+
     def test_limits(self):
         for text, message in {"1 << 63": "fora do intervalo", "-3 << 62": "fora do intervalo", "1 << 64": "entre 0 e 63",
                               "1 >> 64": "entre 0 e 63", "1 << -1": "entre 0 e 63", "1 >> -1": "entre 0 e 63"}.items():

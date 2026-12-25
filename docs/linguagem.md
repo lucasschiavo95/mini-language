@@ -871,6 +871,8 @@ for aluno in sort_by(alunos, fn(a) => (-a.nota, a.nome)) {
 
 `to_int`, `to_float` e `to_string` retornam `Result`.
 Conversões numéricas rejeitam booleanos e valores não finitos.
+`parse_int(texto)` e `parse_float(texto)` leem números de um texto e também retornam `Result`.
+`parse_int(texto, base)` lê um inteiro em uma base de 2 a 36, como em `parse_int("ff", 16)`.
 `as_float(inteiro)` converte `int` para `float` sem `Result`. No sentido contrário,
 `floor` arredonda para baixo, `ceil` para cima e `round` para o inteiro mais próximo.
 `round(valor, casas)` mantém de 0 a 15 casas e retorna `float`. No meio exato, `round`
@@ -907,7 +909,10 @@ print($"{acesso:04b}") # 0001
 let cor = 0xFF8800
 print(cor >> 8 & 0xFF) # 136
 print($"#{cor:06x}") # #ff8800
+print(unwrap(parse_int("ff8800", 16)) == cor) # true
 ```
+
+`parse_int` com a base 16 lê um texto em hexadecimal, com ou sem `0x`, em maiúsculas ou minúsculas.
 
 Eles vêm depois da soma e antes das comparações. Entre eles, a ordem é `<<` e `>>`, `&`, `^` e `|`. O deslocamento vai de 0 a 63,
 e um `<<` cujo resultado não cabe em 64 bits gera erro, como na soma. Para `bool`, use `and`, `or` e `not`; para potências, `pow`.

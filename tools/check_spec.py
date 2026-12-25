@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.32 specification."""
+"""Executable examples for the Mini 2.33 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.32"
+SPEC_VERSION = "2.33"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -77,6 +77,9 @@ CASES = [
     ("print(6 & 3 | 8 ^ 1); print(1 << 2 + 1); print(~5 >> 1); print(5 & 1 == 1)", ["11", "8", "-3", "true"], None),
     ("let m = 0xFF; m &= 0b1010; m |= 0o1; m ^= 1; m <<= 2; m >>= 1; print(m)", ["20"], None),
     ('print($"{255:x}|{255:X}|{-5:b}|{8:o}|{10:04x}|{5:>4b}")', ["ff|FF|-101|10|000a| 101"], None),
+    ('print(parse_int("ff", 16)); print(parse_int("-0B11", 2)); print(parse_int("0x1")); print(parse_int("g", 16))',
+     ["Ok(255)", "Ok(-3)", "Err(inteiro inválido)", "Err(inteiro inválido na base 16)"], None),
+    ('print(parse_int("1", 37))', None, "de 2 a 36"),
     ("print(1 << 63)", None, "fora do intervalo de 64 bits"),
     ("print(1 >> 64)", None, "entre 0 e 63"),
     ("print(true & false)", None, "& exige int"),

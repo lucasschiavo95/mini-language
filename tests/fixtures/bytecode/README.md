@@ -70,3 +70,6 @@ da versão 2.38.0 publicada. O formato gerado é a versão 21, com dicionários 
 
 `mini-2.39.0.mbc` foi gerado de `mini-2.39.0.mini` pelo comando `mini build`
 da versão 2.39.0 publicada. O formato gerado é a versão 22, com separadores de milhar.
+
+`mini-2.40.0.mbc` foi gerado de `mini-2.40.0.mini` pelo comando `mini build`
+da versão 2.40.0 publicada. O formato gerado é a versão 23, com operadores de bits.

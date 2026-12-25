@@ -1,11 +1,12 @@
 """Explicit, fallible conversions of primitive values."""
 import math
 import re
+from functools import lru_cache
 
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.semantics.type_algebra import PRIMITIVE_NAMES, Variant
 
-INTEGER = re.compile(r"[+-]?[0-9]+")
+PREFIXES = {2: "0b", 8: "0o", 16: "0x"}
 BASES = "xXob"  # The letters of the formats in another base, as in {value:x}.
 MAX_WIDTH, MAX_PLACES = 1000, 15  # The largest format of a value in a $"..." string.
 NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
@@ -15,16 +16,26 @@ def to_string(value):
     return str(value).lower() if type(value) is bool else str(value)
 
 
-def to_int(value):
+@lru_cache
+def integer(base):
+    """Return the pattern of a text with an integer, whose groups are the sign and the digits after the leading zeros."""
+    prefix = f"(?:{PREFIXES[base]})?" if base in PREFIXES else ""
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"[:base]
+    return re.compile(f"([+-]?){prefix}(?=.)0*([{digits}]*)", re.IGNORECASE | re.ASCII)
+
+
+def to_int(value, base=10):
     if type(value) is bool:
         raise ValueError("bool não é inteiro")
     if type(value) is str:
-        value = value.strip()
-        if not INTEGER.fullmatch(value):
-            raise ValueError("inteiro inválido")
-        if len(value.lstrip("+-0")) > 19:
+        match = integer(base).fullmatch(value.strip())
+        if not match:
+            raise ValueError("inteiro inválido" + (f" na base {base}" if base != 10 else ""))
+        sign, digits = match.groups()
+        if len(digits) > 64:
             # Python limits the digits it converts and reports it in English.
             raise ValueError("inteiro fora do intervalo de 64 bits")
+        return int(sign + (digits or "0"), base)
     if type(value) is float and (not math.isfinite(value) or not value.is_integer()):
         raise ValueError("float não é inteiro exato")
     return int(value)
@@ -93,11 +104,11 @@ def format_value(value, align, width, places, marks=""):
 CONVERSIONS = {"to_string": to_string, "to_int": to_int, "to_float": to_float}
 
 
-def convert(name, value, budget=None):
+def convert(name, value, budget=None, *options):
     try:
         if type(value) not in (int, float, bool, str):
             raise ValueError("valor não primitivo")
-        result = check_number(CONVERSIONS[name](value))
+        result = check_number(CONVERSIONS[name](value, *options))
         if budget:
             budget.check_value(result)
         return Variant("Ok", result)

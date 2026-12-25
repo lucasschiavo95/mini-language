@@ -46,7 +46,7 @@ def to_int(kind, types, args):
         return f"variant_new(3, {box('string', c_string('bool não é inteiro'))})"
     if types[0] == "int":
         return ok("int", args[0])
-    return f"{'text_to_int' if types[0] == 'string' else 'float_to_int'}({args[0]})"
+    return f"text_to_int({args[0]}, 10)" if types[0] == "string" else f"float_to_int({args[0]})"
 
 
 def to_float(kind, types, args):
@@ -162,7 +162,7 @@ BUILTIN_CALLS = {
     FORMAT: format_text,
     "to_int": to_int,
     "to_float": to_float,
-    "parse_int": helper("text_to_int"),
+    "parse_int": lambda kind, types, args: f"text_to_int({args[0]}, {args[1] if len(args) == 2 else 10})",
     "parse_float": helper("text_to_float"),
     "get": get,
     "keys": helper("dict_key_list"),
