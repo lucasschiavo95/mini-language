@@ -1046,6 +1046,19 @@ como erro estruturado em `Result[T, dict[string, string]]`.
 `date_diff_seconds` retornam `Result`. Datas sem fuso são interpretadas
 como UTC. `log_info`, `log_warn` e `log_error` escrevem na saída de erro.
 
+Uma data pode ter estas partes, com os separadores ou sem nenhum deles, de `0001-01-01` a `9999-12-31`:
+
+- o dia, como `2026-01-31` ou `20260131`, ou a semana, como `2026-W05-6` ou `2026-W05`, que é a segunda-feira dela;
+- depois de `T` ou de um espaço, a hora, como `10`, `10:20`, `10:20:30` ou `10:20:30.5`. O que passa de microssegundos é ignorado;
+- o fuso, como `Z`, `-03:00` ou `-03`.
+
+```mini
+print(date_add_days("2026-01-31", 1))  # Ok(2026-02-01T00:00:00+00:00)
+print(date_add_days("2026-01-31T22:00-03:00", 0))  # Ok(2026-02-01T01:00:00+00:00)
+print(date_diff_seconds("2026-01-02", "2026-01-01"))  # Ok(86400.0)
+print(date_add_days("2026-02-30", 1))  # Err(A data não existe: "2026-02-30")
+```
+
 ## Testes
 
 Um bloco `test`, com um nome entre aspas, confere uma parte do programa. Ele fica no mesmo arquivo, fora de funções e

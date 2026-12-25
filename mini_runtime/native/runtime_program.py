@@ -1,4 +1,4 @@
-"""C runtime of the command line: arguments, options and the error output. Only programs that use it receive each part."""
+"""C runtime of the command line: arguments, options, the environment and the error output. Only programs that use it receive each part."""
 
 SOURCE = r"""
 static bool error_print(const char *text) { fprintf(stderr, "%s\n", text); return true; }
@@ -23,6 +23,24 @@ static MiniList *program_arguments(void) {
     }
 #endif
     return list;
+}
+static MiniVariant *environment_value(const char *name) {
+    MiniValue value = {0};
+    if (!*name || strchr(name, '=')) return variant_new(0, value);
+#ifdef _WIN32
+    wchar_t *wide = text_wide(name);
+    DWORD size = GetEnvironmentVariableW(wide, NULL, 0);
+    if (!size) return variant_new(0, value);
+    wchar_t *found = mini_alloc((size_t)size * sizeof(wchar_t));
+    GetEnvironmentVariableW(wide, found, size);
+    value.s = wide_text(found);
+#else
+    const char *found = getenv(name);
+    if (!found) return variant_new(0, value);
+    if (text_valid((const unsigned char *)found, strlen(found))) value.s = text_piece(found, strlen(found));
+#endif
+    if (!value.s) fail("env exige texto UTF-8");
+    return variant_new(1, value);
 }
 """
 

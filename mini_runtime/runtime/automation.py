@@ -48,7 +48,13 @@ def read_line(context):
 
 def env(context, name):
     value = os.environ.get(name)
-    return Variant("Nothing", None) if value is None else Variant("Some", value)
+    if value is None:
+        return Variant("Nothing", None)
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        raise ValueError("env exige texto UTF-8") from None
+    return Variant("Some", value)
 
 
 def file_is_file(context, path):

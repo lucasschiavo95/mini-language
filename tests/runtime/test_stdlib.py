@@ -1,8 +1,10 @@
 """Standard library functions and their errors."""
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.runtime.limits import Limits
@@ -121,6 +123,30 @@ print([um]); print(json_stringify({"a": [um, sim]})); print(um == sim); print(um
             output(compile_typed(source))
         source = 'print(unwrap(date_add_days("2026-01-01", 1)))'
         self.assertEqual(output(compile_typed(source)), ["2026-01-02T00:00:00+00:00"])
+
+    def test_dates(self):
+        invalid = 'Data inválida: "{}"; use uma como 2026-12-31 ou 2026-12-31T23:59:59Z'
+        missing = 'A data não existe: "{}"'
+        outside = "A data sai do intervalo de 0001-01-01 a 9999-12-31"
+        for text, expected in {
+            "20260131": "2026-01-31T00:00:00+00:00", "2026-W05-6": "2026-01-31T00:00:00+00:00", "2026W05": "2026-01-26T00:00:00+00:00",
+            "2026-01-31 10": "2026-01-31T10:00:00+00:00", "2026-01-31T102030.5": "2026-01-31T10:20:30.500000+00:00",
+            "2026-01-31T10:20:30,1234569z": "2026-01-31T10:20:30.123456+00:00", "2026-01-31T22:00-03:00": "2026-02-01T01:00:00+00:00",
+            "2026-01-31T00:00 +0530": "2026-01-30T18:30:00+00:00", "0001-01-01T00:00-01": "0001-01-01T01:00:00+00:00",
+            "": invalid, "2026-1-1": invalid, "2026-01-31x10:20": invalid, "2026-0131": invalid, "2026-01-31T1020:30": invalid, "2026-01-31Z": invalid,
+            "2026-01-31T10:20:30.": invalid, "２０２６-01-31": invalid, "2026-02-30": missing, "2026-13-01": missing, "0000-01-01": missing, "2026-W54": missing,
+            "2026-01-31T24:00": missing, "2026-01-31T10:00+24:00": missing, "9999-W52-6": missing, "0001-01-01T00:00+00:01": outside, "9999-12-31T23:59-00:01": outside,
+        }.items():
+            with self.subTest(text=text):
+                self.assertEqual(call("date_add_days", [text, 0]).value, expected.format(text))
+        for days in (2**63 - 1, -2**63, 3652059):
+            self.assertEqual(call("date_add_days", ["2026-01-31", days]).value, outside)
+        self.assertEqual(call("date_diff_seconds", ["0001-01-01T00:00:00.1", "9999-12-31"]).value, -315537811199.9)
+
+    @unittest.skipUnless(os.name == "posix", "requer variáveis com bytes")
+    def test_environment_outside_utf8(self):
+        with mock.patch.dict(os.environ, {"MINI_RUIM": "a\udcff"}), self.assertRaisesRegex(ValueError, "env exige texto UTF-8"):
+            output(compile_typed('print(env("MINI_RUIM"))'), Limits(policy=None))
 
     def test_frozen_snapshot_and_thaw(self):
         source = """
