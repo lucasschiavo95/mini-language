@@ -37,6 +37,8 @@ CORE_ARITIES = {
     COMPARE: 3,
     **dict.fromkeys(("value_or", "write_text", "get", "json_get"), 2),
 }
+# Other numbers of arguments that built-ins accept: the base of an integer, and the format of older files, without marks.
+OTHER_COUNTS = {("parse_int", 2), (FORMAT, 4)}
 
 AUTOMATION = set(AUTOMATION_SIGNATURES)
 TASK_ACTIONS = {"join_task", "cancel_task"}
@@ -77,7 +79,7 @@ def value_arity(name):
 def check_arity(name, count):
     if name not in CORE_ARITIES:
         raise ValueError(f"Função embutida desconhecida: {name}")
-    if count != CORE_ARITIES[name] and (name, count) != (FORMAT, 4):  # Older files leave out the marks.
+    if count != CORE_ARITIES[name] and (name, count) not in OTHER_COUNTS:
         raise ValueError(f"Quantidade incorreta de argumentos em {name}")
 
 

@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## 2.41.0
+
+- `parse_int(texto, base)` lê um inteiro em outra base, de 2 a 36: `parse_int("ff8800", 16)`. Na base 16, o texto pode começar com
+  `0x`; na 8, com `0o`; e na 2, com `0b`. Sem a base, nada muda.
+- `hex(n)`, `bin(n)` e `oct(n)`, que não existem, agora sugerem o formato equivalente, como `$"{numero:x}"`.
+- `parse_int` e `to_int` aceitam um número com mais de 4.300 zeros à esquerda, que dava uma mensagem em inglês.
+
 ## 2.40.0
 
 - Operadores de bits para `int`: `&`, `|`, `^`, `~`, `<<` e `>>`, e as atribuições `&=`, `|=`, `^=`, `<<=` e `>>=`. Eles vêm

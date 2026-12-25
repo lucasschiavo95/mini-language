@@ -20,4 +20,9 @@ fn partes(cor: int) -> (int, int, int) {
 let (vermelho, verde, azul) = partes(0xFF8800)
 print($"vermelho {vermelho}, verde {verde}, azul {azul}")
 print($"#{vermelho:02X}{verde:02X}{azul:02X}")
+
+# E o caminho de volta, a partir de um texto.
+if let Ok(cor) = parse_int("#1e90ff"[1:], 16) {
+    print(partes(cor))
+}
 print($"{0b1010 ^ 0b0110:04b}")

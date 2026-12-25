@@ -111,10 +111,12 @@ def format_text(name, args, context):
 
 @handler("parse_int", "parse_float")
 def parse_number(name, args, context):
-    value = args[0]
+    value, *base = args
     if type(value) is not str:
         raise ValueError(f"{name} exige string")
-    return convert(name.replace("parse", "to"), value)
+    if base and (type(base[0]) is not int or not 2 <= base[0] <= 36):
+        raise ValueError("a base de parse_int deve ser um int de 2 a 36")
+    return convert(name.replace("parse", "to"), value, None, *base)
 
 
 @handler("sqrt", "abs")

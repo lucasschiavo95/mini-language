@@ -19,6 +19,7 @@ FUNCTIONS = {
     **dict.fromkeys(("join", "implode"), "use join_text(textos, separador)"),
     **dict.fromkeys(("contains", "includes", "has"), "use valor in lista, que também aceita dicionário e conjunto"),
     "ord": "use char_code(texto)", "chr": "use char_from_code(codigo)",
+    "hex": 'use $"{numero:x}"', "bin": 'use $"{numero:b}"', "oct": 'use $"{numero:o}"',
     "distinct": "use unique(lista) para tirar os repetidos", "Set": "use set(lista)",
     **dict.fromkeys(("discard", "delete"), "use remove(colecao, valor)"), "intersect": "use intersection(a, b)",
     "enumerate": "use for posicao, valor in lista", "strip": "use trim(texto)", "sorted": "use sort(lista)",
