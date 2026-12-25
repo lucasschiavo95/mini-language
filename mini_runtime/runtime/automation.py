@@ -72,7 +72,8 @@ def write_text_atomic(context, path, text):
         if error.errno is None:
             raise
         # The error names the temporary file, which the program does not know.
-        raise OSError(error.errno, error.strerror, path, getattr(error, "winerror", None)) from None
+        code = getattr(error, "winerror", None)
+        raise OSError(error.errno, error.strerror, path, *([] if code is None else [code])) from None
     return True
 
 
