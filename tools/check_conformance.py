@@ -43,6 +43,8 @@ CASES = {
                            r'print(regex_replace("abxd", "x*", "-")); print(regex_replace("éa", "", "$0-")); print(regex_find_all("foo_bar a-b", "\\b\\w|\\Bo+?")); print(regex_find_all("aaaa", "(?:a|b){2,3}?")); print(map(["a1", "b"], fn(s) => regex_test(s, "\\d"))); '
                            r'fn f(p: string) { try { print(regex_test("a", p)) } catch e { print(e) } }; for p in ["(a", "a)", "[a", "a**", "*a", "^+", "(?=a)", "\\1", "\\é", "a{3,1}", "[z-a]", "[\\d-z]", "{", "a{", "a{1", "a{2000}", "a\\", "(?:a{100}){100}", repeat("a", 1001), repeat("(a)", 51), repeat("(?:", 60)] { f(p) }; '
                            r'for n in ["$1", "$x", "$"] { try { print(regex_replace("a", "a", n)) } catch e { print(e) } }; for i in range(80) { if regex_test($"{i}", $"^{i % 40}$") { print(i) } }; print(regex_test(repeat("a", 2000), "(a+)+b"))',
+    "letter_case": 'let t = "Ação ß ŉ ﬃ ǆ İ ı ſ ΑΣ ΑΣΑ Σ Σ. A-Σ A:Σ ΐ 𐐀 漢 😀 Ⅷ ⓐ"; print(upper(t)); print(lower(t)); print(upper(lower(t))); print(map(["é", "Ü1"], upper)); print(upper("")); '
+                   'print(sort_by(["b", "A", "é"], fn(a) => lower(a))); print(lower(repeat("ÁÇ", 3000)) == repeat("áç", 3000))',
     "separators": 'let v = 1234567.5; let n = -9876543; let p = 999; print($"{v:.,2}|{v:,.2}|{v:,2}|{v:.}|{v:,}|{n:.}|{n:,}|{p:.}|{1000:,}|{0:.}"); '
                   'print($"{v:15.,2}|{v:<15.,2}|{v:^16,.2}|{n:12.}|{n:<12,}|{1.0e20:,}|{1.5e300:.}|{1.0e20:.,1}|{v:012,2}|{-1.5:08,2}|"); '
                   'print($"{-0.001:.,2}|{-1000.0:.,0}|{999999.995:.,2}|{-9223372036854775807:.}|{0.5:.}|{-123456.0:.,3}|{12345678901234567.0:,}")',

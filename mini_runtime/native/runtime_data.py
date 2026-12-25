@@ -127,20 +127,26 @@ static bool path_separator(char c) {
 static bool path_drive_letter(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
-static const char *path_basename(const char *s, size_t *length) {
-    size_t start = 0, n = strlen(s);
+/* Return the size of the drive or the network share at the start of a path. */
+static size_t path_drive(const char *s) {
 #ifdef _WIN32
-    if (n >= 2 && path_drive_letter(s[0]) && s[1] == ':') start = 2;
-    else if (n >= 2 && path_separator(s[0]) && path_separator(s[1])) {
+    size_t n = strlen(s);
+    if (n >= 2 && path_drive_letter(s[0]) && s[1] == ':') return 2;
+    if (n >= 2 && path_separator(s[0]) && path_separator(s[1])) {
         size_t i = 2;
         while (i < n && !path_separator(s[i])) ++i;
         if (i < n && i > 2) {
             ++i; size_t share = i;
             while (i < n && !path_separator(s[i])) ++i;
-            if (i > share) start = i;
+            if (i > share) return i;
         }
     }
 #endif
+    (void)s;
+    return 0;
+}
+static const char *path_basename(const char *s, size_t *length) {
+    size_t start = path_drive(s), n = strlen(s);
     while (n > start) {
         while (n > start && path_separator(s[n - 1])) --n;
         size_t begin = n;

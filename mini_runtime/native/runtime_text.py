@@ -103,6 +103,23 @@ static uint32_t text_code(const char *s, size_t *width) {
     for (size_t i = 1; i < *width; ++i) code = code << 6 | ((unsigned char)s[i] & 0x3f);
     return code;
 }
+/* Write a character and return its width. */
+static size_t put_code(char *out, uint32_t code) {
+    size_t width = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    for (size_t i = width; --i; code >>= 6) out[i] = (char)(0x80 | (code & 0x3f));
+    out[0] = (char)(width == 1 ? code : (0xff00 >> width & 0xff) | code);
+    return width;
+}
+static bool code_in_table(uint32_t code, const uint32_t (*table)[2], size_t count) {
+    size_t low = 0;
+    while (low < count) {
+        size_t middle = low + (count - low) / 2;
+        if (code < table[middle][0]) count = middle;
+        else if (code > table[middle][1]) low = middle + 1;
+        else return true;
+    }
+    return false;
+}
 static int64_t char_code(const char *s) {
     size_t width;
     if (text_len(s) != 1) fail("char_code exige um texto com um só caractere");
@@ -112,10 +129,7 @@ static const char *char_from_code(int64_t code) {
     if (code < 1 || code > 0x10ffff || (code >= 0xd800 && code < 0xe000))
         fail("char_from_code exige um código Unicode, de 1 a 1114111, que seja de um caractere");
     char buffer[4];
-    size_t width = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-    for (size_t i = width; --i; code >>= 6) buffer[i] = (char)(0x80 | (code & 0x3f));
-    buffer[0] = (char)(width == 1 ? code : (0xff00 >> width & 0xff) | code);
-    return text_piece(buffer, width);
+    return text_piece(buffer, put_code(buffer, (uint32_t)code));
 }
 static int64_t text_find(const char *s, const char *piece) {
     const char *found = strstr(s, piece);
@@ -246,17 +260,25 @@ static void print_float_inline(double value) {
     char buffer[64]; format_float(value, buffer); fputs(buffer, stdout);
 }
 static void print_float(double value) { print_float_inline(value); putchar('\n'); }
-static void print_repr_text(const char *s) {
+/* The text between quotes, as in a list. */
+static const char *text_repr(const char *s) {
     char quote = strchr(s, '\'') && !strchr(s, '"') ? '"' : '\'';
-    putchar(quote);
+    size_t size = strlen(s);
+    if (size > (SIZE_MAX - 3) / 4) too_long();
+    char *text = mini_alloc(size * 4 + 3), *out = text;
+    (((MiniAllocation *)text) - 1)->info.scan = false;
+    *out++ = quote;
     for (const unsigned char *p = (const unsigned char *)s; *p; ++p) {
-        if (*p == (unsigned char)quote || *p == '\\') { putchar('\\'); putchar(*p); }
-        else if (*p == '\n') fputs("\\n", stdout);
-        else if (*p == '\r') fputs("\\r", stdout);
-        else if (*p == '\t') fputs("\\t", stdout);
-        else if (*p < 32 || *p == 127) printf("\\x%02x", (unsigned)*p);
-        else putchar(*p);
+        char escaped = *p == '\n' ? 'n' : *p == '\r' ? 'r' : *p == '\t' ? 't' : *p == (unsigned char)quote || *p == '\\' ? (char)*p : 0;
+        if (escaped) { *out++ = '\\'; *out++ = escaped; }
+        else if (*p < 32 || *p == 127) out += sprintf(out, "\\x%02x", (unsigned)*p);
+        else *out++ = (char)*p;
     }
-    putchar(quote);
+    *out++ = quote; *out = 0;
+    return text;
+}
+static void print_repr_text(const char *s) {
+    char *text = (char *)text_repr(s);
+    fputs(text, stdout); mini_free(text);
 }
 """

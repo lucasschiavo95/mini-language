@@ -42,8 +42,12 @@ class GenerationTests(unittest.TestCase):
         self.assertIn("for (volatile int64_t", code)
         self.assertIn("continue;", code)
 
-    def test_regular_expressions_are_optional(self):
-        self.assertNotIn("regex_", emit_c(parse_source("print(1)")))
-        for source in ('print(regex_test("a", "a"))', 'print(map(["a"], fn(s) => regex_find_all(s, "a")))'):
-            with self.subTest(source=source):
-                self.assertIn("regex_letters", emit_c(parse_source(source)))
+    def test_optional_parts_of_the_runtime(self):
+        plain = emit_c(parse_source("print(1)"))
+        for part, sources in {"regex_letters": ('print(regex_test("a", "a"))', 'print(map(["a"], fn(s) => regex_find_all(s, "a")))'),
+                              "text_case": ('print(upper("a"))', 'print(map(["a"], lower))'),
+                              "errno.h": ('print(file_exists("a"))', 'fn f() { print(read_text("a")) }; f()')}.items():
+            self.assertNotIn(part, plain)
+            for source in sources:
+                with self.subTest(source=source):
+                    self.assertIn(part, emit_c(parse_source(source)))

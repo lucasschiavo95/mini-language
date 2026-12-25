@@ -5,11 +5,10 @@ from mini_runtime.frontend.ast_nodes import Binary, Literal, Variable
 from mini_runtime.frontend.callargs import argument_order
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.lowering import BLOCK_VALUE, COLLECTED, ITEM, joined
-from mini_runtime.native.builtins import BUILTIN_CALLS, VARIANT_TAGS
+from mini_runtime.native.builtins import BUILTIN_CALLS, OPTIONAL, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, key_field, member_field, order_text, unbox
 from mini_runtime.runtime.errors import hide_module_prefix
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
-from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
 from mini_runtime.semantics.builtin_catalog import COPY, ZIP
 from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, is_tuple, merge_types, split_type, tuple_name
 
@@ -326,8 +325,8 @@ class NativeExpressions:
             return self.functional_call(name, kind, types, args)
         if name == "find":
             return self.find(kind, types, args)
-        if name in PATTERNS:
-            self.uses_patterns = True
+        if name in OPTIONAL:
+            self.parts[OPTIONAL[name]] = None
         if name == ZIP:
             return self.zip_call(kind, *args)
         if name in ("append", "insert"):

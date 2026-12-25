@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## 2.43.0
+
+- `upper`, `lower`, `read_text`, `try_read_text`, `write_text`, `file_exists` e `file_is_file` também funcionam no backend C, com os
+  resultados e as mensagens de erro da VM. O executável acessa os arquivos sem a política da VM.
+- Ler um arquivo que não está em UTF-8 dá a mensagem "O arquivo não está em UTF-8", no lugar da mensagem em inglês do Python.
+- `file_exists` e `file_is_file` retornam `false` quando o sistema não deixa consultar o caminho, em todas as versões do Python.
+
 ## 2.42.0
 
 - `regex_test`, `regex_find`, `regex_find_all` e `regex_replace` também funcionam no backend C, com os resultados e as mensagens de

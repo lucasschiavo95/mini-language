@@ -4,6 +4,8 @@ Only programs that use them receive it, with the tables of the characters that P
 """
 from functools import lru_cache
 
+from mini_runtime.native.runtime_tables import ranges, table
+
 SOURCE = r"""
 /* What a step accepts: ranges of characters and classes. The answers for ASCII are ready. */
 typedef struct { uint32_t low, high; } RegexRange;
@@ -29,20 +31,10 @@ struct Regex {
 typedef struct { uint32_t *text; size_t size, index, groups, depth; } RegexParser;
 enum { REGEX_MAX = 1000, REGEX_MAX_STEPS = 2000, REGEX_MAX_GROUPS = 50, REGEX_KEPT = 32 };
 
-static bool regex_in_table(uint32_t code, const uint32_t (*table)[2], size_t count) {
-    size_t low = 0;
-    while (low < count) {
-        size_t middle = low + (count - low) / 2;
-        if (code < table[middle][0]) count = middle;
-        else if (code > table[middle][1]) low = middle + 1;
-        else return true;
-    }
-    return false;
-}
 static bool regex_digit(uint32_t code) { return code >= '0' && code <= '9'; }
 static bool regex_letter(uint32_t code) {
     if (code < 128) return regex_digit(code) || (code >= 'a' && code <= 'z') || (code >= 'A' && code <= 'Z');
-    return regex_in_table(code, regex_letters, sizeof(regex_letters) / sizeof(*regex_letters));
+    return code_in_table(code, regex_letters, sizeof(regex_letters) / sizeof(*regex_letters));
 }
 static bool regex_word(uint32_t code) { return code == '_' || regex_letter(code); }
 static bool regex_test_set(const RegexSet *set, uint32_t code) {
@@ -103,7 +95,7 @@ static uint32_t regex_escape(RegexParser *p, size_t start, unsigned *classes) {
         case 'r': return '\r';
         default: break;
     }
-    if (regex_digit(code) || regex_in_table(code, regex_digits, sizeof(regex_digits) / sizeof(*regex_digits)))
+    if (regex_digit(code) || code_in_table(code, regex_digits, sizeof(regex_digits) / sizeof(*regex_digits)))
         regex_error("referência a um grupo não é aceita", start);
     if (regex_letter(code)) regex_error(text_add("escape desconhecido: \\", char_from_code(code)), start);
     return code;
@@ -477,20 +469,6 @@ static const char *regex_replace(const char *text, const char *source, const cha
 """
 
 
-def table(name, test):
-    """Return a C table with the ranges of the characters after ASCII that pass a test."""
-    ranges, start = [], None
-    for code in range(128, 0x110001):
-        found = code < 0x110000 and test(chr(code))
-        if found and start is None:
-            start = code
-        elif not found and start is not None:
-            ranges.append(f"{{{start},{code - 1}}}")
-            start = None
-    lines = [",".join(ranges[at:at + 8]) for at in range(0, len(ranges), 8)]
-    return f"static const uint32_t {name}[][2] = {{\n" + ",\n".join(lines) + "\n};\n"
-
-
 @lru_cache
 def regex_runtime():
-    return table("regex_letters", str.isalnum) + table("regex_digits", str.isdigit) + SOURCE
+    return table("regex_letters", ranges(str.isalnum)) + table("regex_digits", ranges(str.isdigit)) + SOURCE

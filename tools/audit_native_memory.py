@@ -39,6 +39,13 @@ for i in range(300) {
     assert(regex_replace("a-b", "(\\\\w)", "$1$1") == "aa-bb" and len(regex_find_all("a1b2", "[a-z]")) == 2)
     try { regex_test("a", $"({i}") } catch e { assert(ends_with(e, "sem ')'")) }
 }
+for i in range(200) {
+    assert(upper("ação ß") == "AÇÃO SS" and lower("ΑΣ É") == "ας é")
+    assert(write_text("audit.txt", repeat("é\\r\\n", i * 20)))
+    assert(len(read_text("audit.txt")) == i * 40 and file_is_file("./audit.txt"))
+    assert(not is_ok(try_read_text("nada")) and not file_exists("nada/x"))
+    try { read_text("nada") } catch e { assert("[Errno 2]" in e) }
+}
 let index: dict[string, list[int]] = {}
 for i in range(20000) { index[unwrap(to_string(i))] = [i] }
 for i in range(20000) { assert(index[unwrap(to_string(i))][0] == i) }

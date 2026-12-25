@@ -50,11 +50,11 @@ def env(context, name):
 
 
 def file_is_file(context, path):
-    return exists_scoped(context.path, regular=True) if context.policy else Path(path).is_file()
+    return exists_scoped(context.path, regular=True) if context.policy else os.path.isfile(Path(path))
 
 
 def file_exists(context, path):
-    return exists_scoped(context.path) if context.policy else Path(path).exists()
+    return exists_scoped(context.path) if context.policy else os.path.exists(Path(path))
 
 
 def glob_files(context, pattern):
