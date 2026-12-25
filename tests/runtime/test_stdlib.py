@@ -74,6 +74,22 @@ class StandardLibraryTests(unittest.TestCase):
         for text in ("[" * 500 + "]" * 500, '"' + "[" * 501 + '"', '["\\\\ud800", "\\ud83d\\ude00"]'):
             self.assertEqual(run_typed(f"print(is_ok(json_parse({json.dumps(text)})))"), ["true"])
 
+    def test_json_readers(self):
+        source = """fn le(texto: string) -> json { return unwrap(json_parse(texto)) }
+for texto in ["[1, null]", "8", "2.5", "true", "null", "\\"8\\"", "{\\"b\\": 1, \\"a\\": 2}", "1e300"] {
+    let v = le(texto); print((json_as_list(v), json_as_float(v), json_as_bool(v), json_keys(v)))
+}
+let lista = le("[1]"); let itens = unwrap(json_as_list(lista)); append(itens, lista); print(itens); print(lista)
+print(json_as_float(le(repeat("9", 400)))); print(json_as_int(le("9223372036854775808"))); print(json_as_int(le("-9223372036854775808")))"""
+        self.assertEqual(run_typed(source), [
+            "(Some([1, null]), Nothing, Nothing, Nothing)", "(Nothing, Some(8.0), Nothing, Nothing)", "(Nothing, Some(2.5), Nothing, Nothing)",
+            "(Nothing, Nothing, Some(True), Nothing)", "(Nothing, Nothing, Nothing, Nothing)", "(Nothing, Nothing, Nothing, Nothing)",
+            "(Nothing, Nothing, Nothing, Some(['b', 'a']))", "(Nothing, Some(1e+300), Nothing, Nothing)",
+            "[1, [1]]", "[1]", "Nothing", "Nothing", "Some(-9223372036854775808)"])
+        self.assertEqual(run_typed("fn json_keys(x: int) -> int { return x + 1 }; print(json_keys(1))"), ["2"])
+        with self.assertRaisesRegex(ValueError, "json_as_list exige json"):
+            run_typed("print(json_as_list([1]))")
+
     def test_json_inside_other_values(self):
         source = """let um = unwrap(json_parse("[1]")); let sim = unwrap(json_parse("[true]")); let real = unwrap(json_parse("[1.0]"))
 print([um]); print(json_stringify({"a": [um, sim]})); print(um == sim); print(um == real); print(um in [sim]); print([um] == [real])"""

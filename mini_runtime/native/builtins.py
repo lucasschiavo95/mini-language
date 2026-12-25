@@ -13,12 +13,12 @@ from mini_runtime.native.runtime_tables import letter_runtime
 from mini_runtime.native.runtime_windows import windows_runtime
 from mini_runtime.native.types import box, c_string, json_code, key_field, member_field, order_text, unbox
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
-from mini_runtime.semantics.builtin_catalog import FORMAT
+from mini_runtime.semantics.builtin_catalog import FORMAT, JSON_READERS
 from mini_runtime.semantics.typesystem import is_tuple, split_type
 
 FILES = ("read_text", "try_read_text", "write_text", "file_exists", "file_is_file")
 FOLDERS = ("list_dir", "make_dir", "copy_file", "glob_files", "join_path", "path_name", "path_parent", "write_text_atomic")
-JSON = ("json_parse", "json_get", "json_as_string", "json_as_int")
+JSON = ("json_parse", "json_get", *JSON_READERS)
 OPTIONS = ("parse_options", "options_help", "has_flag")
 # The parts of the runtime that enter the program only with these functions.
 OPTIONAL = {**dict.fromkeys(PATTERNS, (letter_runtime, regex_runtime)), **dict.fromkeys(("upper", "lower"), (case_runtime,)),

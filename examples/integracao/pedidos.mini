@@ -1,0 +1,45 @@
+# Soma os pedidos de um arquivo JSON: {"pedidos": [{"cliente": "Ana", "total": 12.5, "pago": true}]}.
+# Um pedido sem cliente ou sem total é apenas avisado. Um pedido sem "pago" ainda não foi pago.
+struct Pedido {
+    cliente: string
+    total: float
+    pago: bool
+}
+
+fn le_pedido(dados: json) -> Option[Pedido] {
+    let cliente = json_as_string(json_get(dados, "cliente")?)?
+    let total = json_as_float(json_get(dados, "total")?)?
+    let pago = match json_get(dados, "pago") { Some(valor) { value_or(json_as_bool(valor), false) } Nothing { false } }
+    return Some(Pedido(cliente, total, pago))
+}
+
+fn lista_de_pedidos(dados: json) -> Option[list[json]] {
+    return json_as_list(json_get(dados, "pedidos")?)
+}
+
+if len(args()) != 1 {
+    eprint("Uso: pedidos.mini ARQUIVO")
+    exit(2)
+}
+let lido = json_parse(read_text(args()[0]))
+if not is_ok(lido) {
+    eprint(unwrap_err(lido))
+    exit(1)
+}
+if let Some(pedidos) = lista_de_pedidos(unwrap(lido)) {
+    let totais: dict[string, float] = {}
+    let aberto = 0.0
+    for dados in pedidos {
+        if let Some(pedido) = le_pedido(dados) {
+            totais[pedido.cliente] = value_or(get(totais, pedido.cliente), 0.0) + pedido.total
+            if not pedido.pago { aberto = aberto + pedido.total }
+        } else {
+            eprint("Pedido incompleto: " + json_stringify(dados))
+        }
+    }
+    for cliente, total in totais { print($"{cliente}: {total:.2}") }
+    print($"A receber: {aberto:.2}")
+} else {
+    eprint("O arquivo não tem uma lista de pedidos")
+    exit(1)
+}

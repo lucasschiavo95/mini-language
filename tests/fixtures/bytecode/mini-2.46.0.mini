@@ -1,0 +1,4 @@
+let dados = unwrap(json_parse("{\"a\": [1, 2.0], \"b\": true}"))
+print([dados]); print(json_stringify({"x": [dados]})); print(json_parse("[1,]")); print(unwrap(json_get(dados, "b")) == unwrap(json_parse("1")))
+fn json_keys(x: int) -> int { return x * 2 }
+print(json_keys(21))

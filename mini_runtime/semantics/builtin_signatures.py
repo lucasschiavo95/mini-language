@@ -1,6 +1,6 @@
 """Static type checking for built-in functions."""
 from mini_runtime.runtime.stdlib import typecheck as script_type
-from mini_runtime.semantics.builtin_catalog import AUTOMATION, FORMAT, SCRIPT_NAMES, TASK_ACTIONS, automation_type, check_arity
+from mini_runtime.semantics.builtin_catalog import AUTOMATION, FORMAT, JSON_READERS, SCRIPT_NAMES, TASK_ACTIONS, automation_type, check_arity
 from mini_runtime.semantics.type_algebra import PRIMITIVES, compatible, freezable, generic, json_type, list_type, split_type
 
 RULES = {}
@@ -142,11 +142,11 @@ def json_get_type(name, value, key):
     return "Option[json]"
 
 
-@rule("json_as_string", "json_as_int")
+@rule(*JSON_READERS)
 def json_as_type(name, value):
     if value != "json":
         raise ValueError(f"{name} exige json")
-    return "Option[string]" if name == "json_as_string" else "Option[int]"
+    return generic("Option", JSON_READERS[name])
 
 
 @rule("json_stringify")

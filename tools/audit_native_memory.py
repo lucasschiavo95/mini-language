@@ -63,6 +63,7 @@ let texto = "{\\"a\\": [1, 2.5, \\"é\\\\n\\", {\\"b\\": null}], \\"n\\": 123456
 for i in range(2000) {
     let dados = unwrap(json_parse(texto))
     assert(dados == unwrap(json_parse(json_stringify(dados))) and value_or(json_as_int(unwrap(json_get(dados, "i"))), 0) == 7)
+    assert(len(unwrap(json_as_list(unwrap(json_get(dados, "a"))))) == 4 and len(unwrap(json_keys(dados))) == 3 and json_as_float(dados) == Nothing())
     assert(json_as_int(unwrap(json_get(dados, "n"))) == Nothing() and len(json_stringify([dados, dados])) > 100)
     assert(not is_ok(json_parse(slice(texto, 0, i % 50))) and not is_ok(json_parse("\\"\\\\ud800\\"")))
 }

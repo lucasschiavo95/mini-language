@@ -16,7 +16,7 @@ Novas instruções exigem incremento da versão do formato.
 
 Os testes de compatibilidade incluem arquivos gerados pelas versões 1.2.0, 2.7.1,
 2.9.0, 2.10.0, 2.11.0, 2.14.0, 2.15.0, 2.17.1, 2.19.0, 2.22.0, 2.23.0, 2.26.0, 2.27.1, 2.31.0, 2.33.0, 2.34.0,
-2.35.0, 2.36.0, 2.37.0, 2.38.0, 2.39.0, 2.40.0, 2.41.0, 2.42.0, 2.43.0, 2.44.0 e 2.45.0, além de exemplos sintéticos do subconjunto comum.
+2.35.0, 2.36.0, 2.37.0, 2.38.0, 2.39.0, 2.40.0, 2.41.0, 2.42.0, 2.43.0, 2.44.0, 2.45.0 e 2.46.0, além de exemplos sintéticos do subconjunto comum.
 Antes de cada release, acrescente casos reais de versões anteriores quando
 houver mudanças no formato ou na semântica.
 

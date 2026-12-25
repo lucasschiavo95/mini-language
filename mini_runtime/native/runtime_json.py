@@ -265,6 +265,28 @@ static MiniVariant *json_as_int(MiniJson *json) {
     value.i = strtoll(json->value.s, NULL, 10);
     return errno == ERANGE ? variant_new(0, (MiniValue){0}) : variant_new(1, value);
 }
+static MiniVariant *json_as_float(MiniJson *json) {
+    MiniValue value = json->value;
+    if (json->type == 'i') value.f = strtod(json->value.s, NULL);
+    else if (json->type != 'f') return variant_new(0, (MiniValue){0});
+    return isfinite(value.f) ? variant_new(1, value) : variant_new(0, (MiniValue){0});
+}
+static MiniVariant *json_as_bool(MiniJson *json) {
+    return json->type == 'b' ? variant_new(1, json->value) : variant_new(0, (MiniValue){0});
+}
+/* The program can change the list that it receives, so it is a new one. */
+static MiniVariant *json_as_list(MiniJson *json) {
+    MiniValue value = {0};
+    if (json->type != 'l') return variant_new(0, value);
+    value.p = list_slice(json->value.p, 0, INT64_MAX);
+    return variant_new(1, value);
+}
+static MiniVariant *json_keys(MiniJson *json) {
+    MiniValue value = {0};
+    if (json->type != 'd') return variant_new(0, value);
+    value.p = dict_key_list(json->value.p);
+    return variant_new(1, value);
+}
 /* An integer of any size and a float are equal when they are exactly the same number. */
 static bool json_same_number(const char *integer, double real) {
     char text[400];

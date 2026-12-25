@@ -9,12 +9,11 @@ from mini_runtime.runtime.errors import FailedComparison, ProgramFailure, brief
 from mini_runtime.runtime.frozen import Frozen, freeze, thaw
 from mini_runtime.runtime.keys import KEY_TYPES, holds
 from mini_runtime.runtime.io_runtime import fetch, read_text_limited, write_text_scoped
-from mini_runtime.runtime.numeric import check_number
 from mini_runtime.runtime.operations import OPERATIONS, execute_binary
 from mini_runtime.runtime.policy.capabilities import check_builtin
 from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.stdlib import call as call_script
-from mini_runtime.semantics.builtin_catalog import AUTOMATION, COMPARE, FORMAT, SCRIPT_NAMES, check_arity
+from mini_runtime.semantics.builtin_catalog import AUTOMATION, COMPARE, FORMAT, JSON_READERS, SCRIPT_NAMES, check_arity
 from mini_runtime.semantics.type_algebra import JsonValue, Variant
 
 HANDLERS = {}
@@ -256,14 +255,9 @@ def json_get(name, args, context):
     return Variant("Nothing", None)
 
 
-@handler("json_as_string", "json_as_int")
+@handler(*JSON_READERS)
 def json_as(name, args, context):
     if not isinstance(args[0], JsonValue):
         raise ValueError(f"{name} exige json")
-    value = args[0].value
-    if type(value) is not (str if name == "json_as_string" else int):
-        return Variant("Nothing", None)
-    try:
-        return Variant("Some", check_number(value))
-    except ValueError:
-        return Variant("Nothing", None)
+    value = json_text.read(name, args[0].value)
+    return Variant("Nothing", None) if value is None else Variant("Some", value)

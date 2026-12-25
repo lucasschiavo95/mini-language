@@ -123,13 +123,14 @@ let xs = ["a", "b"]; print(map(xs, file_exists)); print(map(xs, lower))""")
             self.assertEqual((Path(directory) / "fim").read_bytes(), b"a\nb")
 
     def test_json(self):
-        texts = ["", " ", "{", "[1,", "[1 , ]", '{"a" 1}', '{"a":1,\n }', "{a:1}", '"ab', '"a\\x"', '"\\u12"', '"a\nb"', "[NaN]", "-Infinity", "-", "1.", "1 2", "é",
+        texts = ["9" * 400, "18014398509481985", "", " ", "{", "[1,", "[1 , ]", '{"a" 1}', '{"a":1,\n }', "{a:1}", '"ab', '"a\\x"', '"\\u12"', '"a\nb"', "[NaN]", "-Infinity", "-", "1.", "1 2", "é",
                  '["é",\n\n é]', "1e999", '"\\ud800"', '"\\ud83d\\u0041"', '"\\ud83d\\ude00"', "9" * 5000, "[" * 501, "[" * 500 + "]" * 500, "true", "-0", "1e2",
                  "9223372036854775807", "9223372036854775808", '{"a": 1, "b": 2, "a": 3}', '{"b": 2.0, "a": 3}', "[true]", "[1]", "[1.0]", "null", '"\\u001f\\/\\t"']
         self.compare(f"""struct Caixa {{ dados: json }}
 let certos: list[json] = []
 for texto in {json.dumps(texts, ensure_ascii=False)} {{ match json_parse(texto) {{ Ok(v) {{ append(certos, v) }} Err(e) {{ print(e) }} }} }}
-for v in certos {{ print(v); print(json_stringify(v)); print(json_as_int(v)); print(json_as_string(v)); print(json_get(v, "a")) }}
+for v in certos {{ print(v); print(json_stringify(v)); print(json_as_int(v)); print(json_as_string(v)); print(json_get(v, "a"))
+    print(json_as_float(v)); print(json_as_bool(v)); print(json_as_list(v)); print(json_keys(v)) }}
 for a in certos {{ for b in certos {{ if a == b {{ print(json_stringify([a, b])) }} }} }}
 print(certos[1] in [certos[0]]); print(Caixa(certos[0])); print(Some(certos[0])); print({{"a": certos[0]}} == {{"a": certos[1]}})
 let vazia: list[json] = []; print(json_stringify(vazia)); print(json_stringify([])); print(json_stringify(certos))
