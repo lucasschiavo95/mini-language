@@ -20,7 +20,7 @@ class GenerationTests(unittest.TestCase):
 
     def test_native_rejects_unsupported_types(self):
         with self.assertRaises(ValueError):
-            emit_c(parse_source('print(now_utc())'))
+            emit_c(parse_source('print(http_get("a"))'))
 
     def test_task_and_endless_types_are_refused(self):
         for source, message in {
@@ -48,6 +48,8 @@ class GenerationTests(unittest.TestCase):
                               "program_arguments": ("print(args())", 'eprint("a")'), "option_valid": ('print(has_flag(["a"], "a"))',),
                               "folder_names": ('print(list_dir("a"))', 'print(map(["a"], path_name))'),
                               "json_read": ('print(json_parse("1"))', 'let xs: list[json] = []; print(xs)', 'let xs: list[json] = []; print(xs == xs)'),
+                              "date_text": ("print(now_utc())", 'log_info("a")', 'print(map(["a"], fn(d) => date_add_days(d, 1)))'),
+                              "environment_value": ('print(env("A"))',),
                               "text_case": ('print(upper("a"))', 'print(map(["a"], lower))'),
                               "errno.h": ('print(file_exists("a"))', 'fn f() { print(read_text("a")) }; f()')}.items():
             self.assertNotIn(part, plain)

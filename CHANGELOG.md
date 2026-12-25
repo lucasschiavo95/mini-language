@@ -1,5 +1,15 @@
 # Alterações do Mini
 
+## 2.48.0
+
+- `now_utc`, `date_add_days`, `date_diff_seconds`, `log_info`, `log_warn`, `log_error` e `env` também funcionam no backend C, com os
+  resultados e as mensagens de erro da VM.
+- As funções de datas leem os mesmos formatos em todas as versões do Python, e a documentação diz quais são. Antes, por exemplo,
+  o Python 3.10 recusava `20260131` e `2026-01-31T10:20:30.5`.
+- Os erros de datas estão em português e mostram o texto recebido.
+- As funções de datas recusam textos malformados que algumas versões do Python aceitavam, como `2026-01-31x10:20`.
+- `env` dá um erro claro para uma variável que não está em UTF-8, que antes interrompia o programa ao ser impressa.
+
 ## 2.47.0
 
 - `json_as_list` lê uma lista de um JSON, para percorrer com `for`, e `json_keys` dá os nomes dos campos de um objeto.

@@ -67,6 +67,11 @@ for i in range(2000) {
     assert(json_as_int(unwrap(json_get(dados, "n"))) == Nothing() and len(json_stringify([dados, dados])) > 100)
     assert(not is_ok(json_parse(slice(texto, 0, i % 50))) and not is_ok(json_parse("\\"\\\\ud800\\"")))
 }
+for i in range(3000) {
+    let data = unwrap(date_add_days("2024-02-28T23:59:59.5-03:00", i))
+    assert(unwrap(date_diff_seconds(data, "2024-02-29T02:59:59.5Z")) == as_float(i) * 86400.0 and is_ok(date_add_days(now_utc(), i)))
+    assert(not is_ok(date_add_days(slice("2026-13-01T10:20:30,5+03", 0, i % 24), 0)) and env("NADA_") == Nothing())
+}
 fn stops(n: int) -> int { try { if n == 300 { exit(0) }; return n } finally { assert(n >= 0) } }
 let index: dict[string, list[int]] = {}
 for i in range(20000) { index[unwrap(to_string(i))] = [i] }

@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import io
 import os
 import json
@@ -135,6 +136,33 @@ for a in certos {{ for b in certos {{ if a == b {{ print(json_stringify([a, b]))
 print(certos[1] in [certos[0]]); print(Caixa(certos[0])); print(Some(certos[0])); print({{"a": certos[0]}} == {{"a": certos[1]}})
 let vazia: list[json] = []; print(json_stringify(vazia)); print(json_stringify([])); print(json_stringify(certos))
 print(json_stringify({{"é\\n\\"": [1.0, 1e300, -0.0]}})); print(json_stringify(true)); print(json_stringify("a\\u007f")); print(json_stringify([[1], [2, 3]]))""")
+
+    def test_dates_of_every_year(self):
+        self.compare("""let antes = "0001-01-01"
+for ano in range(1, 9999, 3) {
+    let texto = repeat("0", 4 - len($"{ano}")) + $"{ano}"
+    for resto in ["-02-28T12:30:15.000001Z", "-12-31", "-W01", "-W53-7"] {
+        match date_add_days(texto + resto, 1) { Ok(data) { print(data); print(date_diff_seconds(data, antes)); antes = data } Err(erro) { print(erro) } }
+    }
+}""")
+
+    def test_logs_and_environment(self):
+        source = """print(log_info("olá")); log_warn("a\\nb"); log_error(""); print(env("MINI_TESTE")); print(env("MINI_VAZIA")); print(env("MINI_NADA")); print(env("MINI=TESTE"))
+let agora = now_utc(); print(unwrap(date_diff_seconds(now_utc(), agora)) >= 0.0); print(agora)"""
+        with tempfile.TemporaryDirectory() as directory:
+            executable = Path(directory) / "program.exe"
+            build(emit_c(parse_source(source)), executable)
+            variables = {**os.environ, "MINI_TESTE": "ação=漢", "MINI_VAZIA": ""}
+            start = datetime.now(timezone.utc)
+            result = subprocess.run([str(executable)], capture_output=True, encoding="utf-8", env=variables)
+            end = datetime.now(timezone.utc)
+        *lines, now = result.stdout.splitlines()
+        # Windows does not keep apart a variable without text and one that does not exist.
+        self.assertIn(lines, [["true", "Some(ação=漢)", empty, "Nothing", "Nothing", "true"] for empty in ("Some()", "Nothing")[:2 if os.name == "nt" else 1]])
+        times = [line.split(" ")[0] for line in result.stderr.splitlines() if " " in line] + [now]
+        self.assertEqual([line.partition(" ")[2] for line in result.stderr.splitlines()], ["INFO olá", "WARN a", "", "ERROR "])
+        for text in times:
+            self.assertTrue(start - timedelta(seconds=1) <= datetime.fromisoformat(text) <= end + timedelta(seconds=1), text)
 
     def test_folders(self):
         with tempfile.TemporaryDirectory() as directory:
