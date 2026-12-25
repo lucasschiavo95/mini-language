@@ -60,6 +60,24 @@ let n = 0; b: while true { while true { n += 1; if n > 3 { break b }; continue b
             with self.subTest(body=body), self.assertRaisesRegex(ValueError, "devem ser string, int ou bool"):
                 emit_c(link(parse_source(f"fn f[T](x: T) -> int {{ {body} }}; print(f([1]))"), "."))
 
+    def test_regular_expressions(self):
+        rng = random.Random(5)
+        pieces = ["a", "b", "é", "1", "_", ".", r"\d", r"\w", r"\S", "[^a]", "[a-c1]", "(a|b)", "(?:a|)", "(", ")", "|", "*", "+?", "{1,2}", "^", "$", r"\b", r"\B", "\\"]
+        cases = [["".join(rng.choice("ab1é_ \n漢😀") for _ in range(rng.randint(0, 9))), "".join(rng.choice(pieces) for _ in range(rng.randint(0, 6))),
+                  rng.choice(("$0$0", "<$1>", "$$", "é", "$"))] for _ in range(400)]
+        self.compare(f"""for [t, p, n] in {json.dumps(cases, ensure_ascii=False)} {{
+    try {{ print(regex_test(t, p)); print(regex_find(t, p)); print(regex_find_all(t, p)) }} catch e {{ print(e) }}
+    try {{ print(regex_replace(t, p, n)) }} catch e {{ print(e) }}
+}}""")
+
+    def test_letters_of_regular_expressions(self):
+        def changes(test):
+            return {code for code in range(129, 0x110000) if test(chr(code)) != test(chr(code - 1))}
+        codes = sorted(code for edge in changes(str.isalnum) | changes(str.isspace) | changes(str.isdigit) for code in (edge - 1, edge)
+                       if not 0xd800 <= code < 0xe000)
+        self.compare(f"""let t = join_text([char_from_code(c) for c in {codes}], "")
+for p in ["\\\\w", "\\\\S", "\\\\D\\\\b"] {{ print([char_code(x) for x in regex_find_all(t, p)]) }}""")
+
     def test_csv_and_paths(self):
         quote = lambda value: json.dumps(value, ensure_ascii=False)
         inputs = ["", "\n", ",", '""', 'a,b\r\nc,d\n', '"a""b",c',

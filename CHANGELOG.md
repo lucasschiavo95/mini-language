@@ -1,5 +1,10 @@
 # Alterações do Mini
 
+## 2.42.0
+
+- `regex_test`, `regex_find`, `regex_find_all` e `regex_replace` também funcionam no backend C, com os resultados e as mensagens de
+  erro da VM. O motor só entra no executável de um programa que usa uma delas.
+
 ## 2.41.0
 
 - `parse_int(texto, base)` lê um inteiro em outra base, de 2 a 36: `parse_int("ff8800", 16)`. Na base 16, o texto pode começar com

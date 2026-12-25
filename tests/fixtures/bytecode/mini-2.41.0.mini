@@ -1,0 +1,2 @@
+print([parse_int(t, 16) for t in ["ff8800", "0xFF", "x"]])
+if let Some(partes) = regex_find("cor: #1e90ff", "#(\\w{2})(\\w{2})") { print(map(partes, fn(t) => parse_int(t, 16))) }

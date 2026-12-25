@@ -14,6 +14,7 @@ from mini_runtime.native.equality import EqualityHelpers
 from mini_runtime.native.expressions import NativeExpressions
 from mini_runtime.native.functions import Closure, NativeFunctions, Reference, parameters, reference_object, signature
 from mini_runtime.native.runtime import PRELUDE, FFI_PRELUDE
+from mini_runtime.native.runtime_regex import SOURCE as REGEX_SOURCE, regex_runtime
 from mini_runtime.native.statements import NativeStatements
 from mini_runtime.native.types import box, c_name, c_string, ctype, each_pending, unbox
 
@@ -37,7 +38,7 @@ def failing_functions(source):
     return found
 
 
-FALLIBLE = failing_functions(PRELUDE)
+FALLIBLE = failing_functions(PRELUDE + REGEX_SOURCE)
 
 
 def position(token):
@@ -77,6 +78,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         self.globals = {name: (f"g_{i}", f"init_{i}")
                         for i, name in enumerate(self.checker.global_scope.types)}
         self.token = None
+        self.uses_patterns = False
         # The functions of C that fail for some values.
         self.fallible = FALLIBLE | {self.functions[name] for name, fn in self.checker.functions.items() if isinstance(fn, Extern)}
         self.lines = []
@@ -230,6 +232,8 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             functions += self.capture(self.emit_printer, name, kind)
         prototypes += [f"static void {name}({ctype(kind)} value);" for kind, name in self.printers.items()]
         helpers = self.equality.emit() + self.clones.emit()
+        if self.uses_patterns:
+            header.append(regex_runtime())
         return "\n".join([*header, *helpers, *storage, *prototypes, *functions, *main]) + "\n"
 
     def emit_header(self):

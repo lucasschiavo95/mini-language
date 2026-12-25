@@ -19,7 +19,9 @@ assim como `sort`, `slice`, `insert`, `remove`, `reverse`, `find`, `values`, `mi
 `round`, `floor`, `ceil`, `as_float`, `pow`, `map`, `filter`, `sort_by`, `any`, `all`,
 `reduce`, `sum`, `parse_int`, `parse_float`, `read_line` e `fail`. Em C, `read_line` recusa uma linha com o caractere nulo.
 `random_int`, `random_float`, `random_item`, `shuffle` e `random_seed` dão os mesmos valores que a VM para a
-mesma semente. As funções `regex_...` exigem a VM.
+mesma semente. As funções `regex_...` dão os mesmos resultados e erros da VM,
+em um tempo que cresce com o tamanho do texto e nunca de forma exponencial. As letras e os dígitos que `\w` aceita são os
+da versão do Python que gerou o código C.
 Uma função genérica que compara valores é recusada quando recebe funções. Também é recusada a que chama a si mesma
 com tipos cada vez maiores, como `f([x])` dentro de `f[T](x: T)`.
 O operador `?`, `result_context` e `error_info` também são suportados. Parte da
