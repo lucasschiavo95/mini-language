@@ -6,7 +6,7 @@ STACK = {
     **dict.fromkeys(("PUSH", "LOAD", "FUNCTION", "ITER_NEXT", "ITER_VALUE"), (0, 1)),
     **dict.fromkeys(("DECLARE", "CONST", "STORE", "POP", "PRINT", "ITER_INIT", "ITER_PAIRS", "JUMP_IF_FALSE"), (1, -1)),
     **dict.fromkeys(("NEG", "NOT", "CHECK_BOOL", "FIELD", "METHOD", "PROPAGATE", "IS_VARIANT", "VARIANT_FIELD"), (1, 0)),
-    **dict.fromkeys(("ADD", "SUB", "MUL", "DIV", "MOD", "IDIV", "EQ", "NE", "LT", "LE", "GT", "GE", "IN",
+    **dict.fromkeys(("ADD", "SUB", "MUL", "DIV", "MOD", "IDIV", "BAND", "BOR", "BXOR", "SHL", "SHR", "EQ", "NE", "LT", "LE", "GT", "GE", "IN",
                      "INDEX", "APPEND"), (2, -1)),
     **dict.fromkeys(("ENTER", "LEAVE", "UNWIND", "ITER_END", "JUMP", "LOOP_DISPATCH", "ESCAPE", "RETURN",
                      "RETURN_NOTHING", "DEF", "EXTERN", "STRUCT", "ENUM", "TRY"), (0, 0)),

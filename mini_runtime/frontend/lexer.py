@@ -21,8 +21,8 @@ BLOCK = r"""\"{3}(?:[^"\\]|\\[\s\S]|"(?!""))*"{3}"""
 PATTERN = re.compile(
     rf"(?P<STRING>{BLOCK}|"
     r'"(?!"")(?:\\.|[^"\\\n])*")|(?P<OPEN>\$"(?:"")?)'
-    r"|(?P<NUMBER>\d+(?:_\d+)*(?:\.\d+(?:_\d+)*)?(?:[eE][+-]?\d+)?)|(?P<NAME>[A-Za-z_][A-Za-z_0-9]*)"
-    r"|(?P<OP>=>|==|!=|<=|>=|//=?|\.\.|[+\-*/%]=|[+\-*/%<>=():{};,\.\[\]?])"
+    r"|(?P<NUMBER>0[xXoObB][A-Za-z_0-9]*|\d+(?:_\d+)*(?:\.\d+(?:_\d+)*)?(?:[eE][+-]?\d+)?)|(?P<NAME>[A-Za-z_][A-Za-z_0-9]*)"
+    r"|(?P<OP>=>|==|!=|<<=?|>>=?|<=|>=|//=?|\.\.|&(?!&)=?|\|(?!\|)=?|[+\-*/%^]=|[+\-*/%<>=():{};,\.\[\]?^~])"
     r"|(?P<NEWLINE>\n)|(?P<SPACE>[ \t\r]+)|(?P<COMMENT>\#[^\n]*)"
 )
 # Inside $"...": text up to a brace, the start of an expression and the end of the string.

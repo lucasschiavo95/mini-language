@@ -1,7 +1,7 @@
 """Shared bytecode operators."""
 import math
 import operator
-from mini_runtime.runtime.numeric import arithmetic, check_number
+from mini_runtime.runtime.numeric import arithmetic, check_number, shift
 from mini_runtime.runtime.environment import boolean
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.keys import holds
@@ -12,15 +12,19 @@ from mini_runtime.semantics.type_algebra import Record
 BINARY = {
     "ADD": operator.add, "SUB": operator.sub, "MUL": operator.mul, "DIV": operator.truediv, "MOD": operator.mod,
     "IDIV": operator.floordiv,
+    "BAND": operator.and_, "BOR": operator.or_, "BXOR": operator.xor,
+    "SHL": lambda value, count: shift("SHL", value, count), "SHR": lambda value, count: shift("SHR", value, count),
     "EQ": operator.eq, "NE": operator.ne, "LT": operator.lt, "LE": operator.le,
     "GT": operator.gt, "GE": operator.ge, "IN": lambda item, container: contains(container, item),
 }
 OPERATIONS = {
     "+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "%": "MOD", "//": "IDIV",
+    "&": "BAND", "|": "BOR", "^": "BXOR", "<<": "SHL", ">>": "SHR",
     "==": "EQ", "!=": "NE", "<": "LT", "<=": "LE", ">": "GT", ">=": "GE",
     "in": "IN",
 }
 ARITHMETIC = {"ADD", "SUB", "MUL", "DIV", "MOD", "IDIV"}
+BITS = {"BAND", "BOR", "BXOR", "SHL", "SHR"}
 ORDER = {"LT", "LE", "GT", "GE"}
 TEXT = {"ADD", *ORDER}
 NUMERIC = (int, float)
@@ -47,6 +51,8 @@ def direct(op, stack, safe_int, max_text):
             result = DIRECT[op](left, right)
             if -safe_int <= result <= safe_int if kind is int else math.isfinite(result):
                 return result
+        elif kind is int and op in BITS and op != "SHL" and 0 <= right <= 63:
+            return BINARY[op](left, right)
     elif kind is str and op == "ADD" and len(left) + len(right) <= max_text:
         return left + right
     return None
@@ -73,6 +79,8 @@ def execute_binary(op, left, right):
         return contains(right, left)
     kind = type(left)
     same = kind is type(right)
+    if op in BITS and not (same and kind is int):
+        raise ValueError("operadores de bits exigem dois valores int")
     if same and (kind is int or kind is float):
         if op in ARITHMETIC:
             return arithmetic(op, left, right)

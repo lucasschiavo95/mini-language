@@ -5,7 +5,7 @@ from mini_runtime.frontend.ast_nodes import (
 )
 from mini_runtime.frontend.block_values import give_value
 from mini_runtime.frontend.diagnostics import SourceError
-from mini_runtime.frontend.strings import unescape, unindent, value_format
+from mini_runtime.frontend.strings import number, unescape, unindent, value_format
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.builtin_catalog import ZIP
 
@@ -25,16 +25,16 @@ class ExpressionParser:
 
     def comparison(self):
         token = self.current
-        node = self.sum()
+        node = self.bits()
         if self.current.value in ("==", "!=", "<", "<=", ">", ">="):
             op = self.advance().value
-            return self.mark(Binary(node, op, self.sum()), token)
+            return self.mark(Binary(node, op, self.bits()), token)
         if self.accept("in"):
-            return self.mark(Binary(node, "in", self.sum()), token)
+            return self.mark(Binary(node, "in", self.bits()), token)
         if self.current.value == "not" and self.following().value == "in":
             self.advance()
             self.advance()
-            return self.mark(Unary("not", self.mark(Binary(node, "in", self.sum()), token)), token)
+            return self.mark(Unary("not", self.mark(Binary(node, "in", self.bits()), token)), token)
         return node
 
     def binary(self, operand, operators):
@@ -45,6 +45,18 @@ class ExpressionParser:
             node = self.mark(Binary(node, op, operand()), token)
         return node
 
+    def bits(self):
+        return self.binary(self.exclusive_bits, ("|",))
+
+    def exclusive_bits(self):
+        return self.binary(self.common_bits, ("^",))
+
+    def common_bits(self):
+        return self.binary(self.shift, ("&",))
+
+    def shift(self):
+        return self.binary(self.sum, ("<<", ">>"))
+
     def sum(self):
         return self.binary(self.product, ("+", "-"))
 
@@ -53,8 +65,10 @@ class ExpressionParser:
 
     def factor(self):
         token = self.current
+        if self.accept("~"):
+            return self.mark(Unary("~", self.factor()), token)
         if self.accept("-"):
-            if self.current.kind == "NUMBER" and self.current.value.replace("_", "") == "9223372036854775808":
+            if self.current.kind == "NUMBER" and number(self.current) == -INT_MIN:
                 self.advance()
                 return self.mark(Literal(INT_MIN), token)
             return self.mark(Unary("-", self.factor()), token)
@@ -129,11 +143,7 @@ class ExpressionParser:
         token = self.current
         if token.kind == "NUMBER":
             self.advance()
-            try:
-                value = int(token.value) if token.value.replace("_", "").isdigit() else float(token.value)
-            except ValueError:
-                raise SourceError("literal numérico inválido", token) from None
-            return self.mark(Literal(value), token)
+            return self.mark(Literal(number(token)), token)
         if token.kind == "STRING":
             return self.mark(Literal(self.string_value()), token)
         if token.kind == "OPEN":

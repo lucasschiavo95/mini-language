@@ -14,6 +14,12 @@ from mini_runtime.semantics.typesystem import (
 NUMBERS = ("int", "float")
 ORDER = ("<", "<=", ">", ">=")
 
+# The operators of bits and what to use in their place with other types.
+BIT_HINTS = {
+    "&": {"bool": "and", "set": "intersection(a, b)"}, "|": {"bool": "or", "set": "union(a, b)"},
+    "^": {"bool": "!=", "float": "pow(base, expoente) para potências"}, "<<": {"list": "append(lista, valor)"}, ">>": {},
+}
+
 
 class ExpressionChecks:
     def expression(self, node, scope):
@@ -157,6 +163,9 @@ class ExpressionChecks:
             return args[0]
         if node.op == "not":
             self.require(node, value, "bool")
+        elif node.op == "~":
+            if value != "int":
+                self.error(node, f"~ exige int, recebido {value}" + ("; use not" if value == "bool" else ""))
         elif value not in NUMBERS:
             self.error(node, "negação aritmética exige número")
         return value
@@ -171,11 +180,20 @@ class ExpressionChecks:
             self.membership(node, left, right)
         elif node.op in ("==", "!="):
             self.equality(node, left, right)
+        elif node.op in BIT_HINTS:
+            return self.bits(node, left, right)
         elif node.op in ORDER:
             self.arithmetic(node, left, right)
         else:
             return self.arithmetic(node, left, right)
         return "bool"
+
+    def bits(self, node, left, right):
+        wrong = left if left != "int" else right
+        if wrong != "int":
+            hint = BIT_HINTS[node.op].get(split_type(wrong)[0], "")
+            self.error(node, f"{node.op} exige int, recebido {wrong}{hint and f'; use {hint}' or unwrapping(wrong)}")
+        return "int"
 
     def numbers(self, node, left, right):
         """Tell whether both sides are numbers, which must have the same type."""

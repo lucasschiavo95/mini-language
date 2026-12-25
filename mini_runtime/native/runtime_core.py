@@ -224,6 +224,15 @@ static int64_t idiv_i(int64_t a, int64_t b) {
     if (b == -1) return sub_i(0, a);
     return a / b - (a % b != 0 && (a < 0) != (b < 0));
 }
+static int64_t shr_i(int64_t a, int64_t b) {
+    if (b < 0 || b > 63) fail("o deslocamento deve ficar entre 0 e 63");
+    return a < 0 ? ~(~a >> b) : a >> b;
+}
+static int64_t shl_i(int64_t a, int64_t b) {
+    int64_t limit = shr_i(INT64_MAX, b);
+    if (a > limit || a < -limit - 1) fail("inteiro fora do intervalo de 64 bits");
+    return a < 0 ? ~(int64_t)((((uint64_t)~a + 1) << b) - 1) : a << b;
+}
 static int64_t whole(double value) {
     if (value < -9223372036854775808.0 || value >= 9223372036854775808.0) fail("inteiro fora do intervalo de 64 bits");
     return (int64_t)value;

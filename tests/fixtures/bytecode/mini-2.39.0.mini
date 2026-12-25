@@ -1,0 +1,3 @@
+let total = 1234567.5
+print($"{total:.,2}|{total:>14,.2}|{1234567:.}")
+print([$"{n:,}" for n in [1000, 25]])

@@ -13,7 +13,8 @@ from mini_runtime.semantics.builtin_catalog import COPY, ZIP
 from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, is_tuple, merge_types, split_type, tuple_name
 
 SCALARS = ("int", "float", "bool")
-INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i", "//": "idiv_i"}
+INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i", "//": "idiv_i", "<<": "shl_i", ">>": "shr_i"}
+BITS = ("&", "|", "^")
 
 
 class NativeExpressions:
@@ -229,6 +230,8 @@ class NativeExpressions:
             return self.temp(kind, unbox(kind, f"{value}->value"))
         if node.op == "not":
             return self.temp(kind, f"!{value}")
+        if node.op == "~":
+            return self.temp(kind, f"~{value}")
         return self.temp(kind, f"sub_i(0, {value})" if kind == "int" else f"-{value}")
 
     def expr_Interpolation(self, node, kind, scope, symbols):
@@ -295,6 +298,8 @@ class NativeExpressions:
             return f"(tuple_order({order_text(operands[0])}, {left}, {right}) {op} 0)"
         if op == "/":
             return f"divide({left}, {right})"
+        if op in BITS:
+            return f"({left} {op} {right})"
         if kind == "int":
             return f"{INTEGER_HELPERS[op]}({left}, {right})"
         if kind == "float":

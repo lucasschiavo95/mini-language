@@ -1,4 +1,4 @@
-# Especificação do Mini 2.31
+# Especificação do Mini 2.32
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -7,6 +7,9 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 ## Regras verificáveis
 
 - `int` é assinado de 64 bits. Overflow gera erro em execução.
+- Um `int` pode ser escrito em hexadecimal, binário ou octal, com `0x`, `0b` ou `0o` em minúsculas. `_` separa dígitos.
+- `&`, `|`, `^`, `~`, `<<` e `>>` exigem `int` e usam sua representação em complemento de dois. O deslocamento fica entre 0 e 63;
+  fora disso há erro em execução. `a << n` vale `a` vezes 2 elevado a `n`, com erro de overflow, e `a >> n` arredonda para baixo.
 - `float` é binário de 64 bits e deve ser finito. Divisão por zero gera erro.
 - Operações numéricas exigem operandos do mesmo tipo. A divisão retorna float.
 - `%` retorna o resto da divisão, com o tipo dos operandos e o sinal do divisor:
@@ -105,7 +108,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   zeros depois do sinal; largura mínima em caracteres, até 1000; separador de milhar `.` ou `,`; e
   `.` ou `,` com 0 a 15 casas decimais, só para `float`, arredondadas como em `round`. O separador de milhar é diferente do
   sinal decimal, exige um número e não se combina com o zero do alinhamento. Sem casas decimais, o sinal decimal de um `float`
-  é o que não separa os milhares. Em notação científica, só a parte inteira antes do expoente é separada. Sem alinhamento, números ficam à direita e o resto à
+  é o que não separa os milhares. Em notação científica, só a parte inteira antes do expoente é separada.
+  `x`, `X`, `o` e `b` escrevem um `int` em outra base, com o sinal antes, e não se combinam com separadores nem casas. Sem alinhamento, números ficam à direita e o resto à
   esquerda. Um valor que as casas pedidas reduzem a zero não tem sinal.
 - Um texto entre `"""` começa na linha seguinte à da abertura e termina antes da linha do fechamento, sem a
   última quebra de linha. A indentação do fechamento é retirada de cada linha, que deve começar com ela;
@@ -190,12 +194,14 @@ Uma string ocupa uma só linha, a não ser entre `"""`. Cada expressão de uma s
                  | ( "break" | "continue" ) [ nome ] | "return" [ expressao ] | expressao ;
     nomes        = "[" nome { "," nome } "]" | "(" nome "," nome { "," nome } ")" ;
     campos       = nome [ "." nome ] "(" nome { "," nome } ")" ;
-    atribuicao   = "=" | "+=" | "-=" | "*=" | "/=" | "//=" | "%=" ;
+    atribuicao   = "=" | "+=" | "-=" | "*=" | "/=" | "//=" | "%="
+                 | "&=" | "|=" | "^=" | "<<=" | ">>=" ;
     destino      = nome | expressao "[" expressao "]" | expressao "." nome ;
     interpolada  = "$" aspas { texto | "{" expressao [ ":" formato ] "}" } aspas ;
     aspas        = '"' | '"""' ;
-    formato      = [ "<" | ">" | "^" | "0" ] largura [ sinais ] | sinais ;
+    formato      = [ "<" | ">" | "^" | "0" ] largura [ sinais | base ] | sinais | base ;
     sinais       = [ "." | "," ] ( "." | "," ) casas | "." | "," ;
+    base         = "x" | "X" | "o" | "b" ;
     teste        = "let" opcao { "," opcao } "=" expressao ;
     condicional  = "if" ( expressao | teste ) bloco [ "else" ( bloco | condicional ) ] ;
     selecao      = "match" expressao "{" caso { caso } "}" ;
@@ -230,7 +236,7 @@ Toda sequência separada por vírgulas entre parênteses, colchetes ou chaves ac
 último item, assim como `print`. Ela não é aceita em uma sequência vazia, em uma expressão sozinha entre parênteses
 nem em um índice.
 
-Expressões incluem literais, nomes, chamadas, funções anônimas, `if` e `match` como valores, listas, dicionários, listas e dicionários com `for`, tuplas, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação e acesso por índice ou campo.
+Expressões incluem literais, nomes, chamadas, funções anônimas, `if` e `match` como valores, listas, dicionários, listas e dicionários com `for`, tuplas, acesso por índice e acesso a campos. A precedência, da menor para a maior, é or, and, not, comparação e pertinência (`in` e `not in`), `|`, `^`, `&`, deslocamentos (`<<` e `>>`), soma e subtração, multiplicação, divisão, divisão inteira e resto, negação (`-` e `~`) e acesso por índice ou campo.
 
 O operador postfixo `?` tem a mesma precedência de acesso por índice e
 campo. Ele extrai um `Ok` ou `Some`, ou retorna um `Err` ou `Nothing` da função atual.
@@ -271,7 +277,7 @@ das variáveis. Só há um teste quando um texto vem depois de `test`, que conti
 
 ## Compatibilidade
 
-O runtime lê bytecode nas versões 1 a 22 e grava na versão 22.
+O runtime lê bytecode nas versões 1 a 23 e grava na versão 23.
 Arquivos antigos podem violar as regras numéricas atuais. Instruções novas
 exigem uma nova versão do formato. Consulte [instalação](instalacao.md) para
 plataformas e [segurança](seguranca.md) para limites de execução.

@@ -54,7 +54,7 @@ def fuzz(cases, seed):
             "fn divide(x: int, y: int) -> float { return x / y }", encoding="utf-8")
         for index in range(cases):
             a, b = rng.choice(values), rng.choice(values)
-            op = rng.choice(("+", "-", "*", "/", "//", "%"))
+            op = rng.choice(("+", "-", "*", "/", "//", "%", "&", "|", "^", "<<", ">>"))
             source = f"try {{ print(({a}) {op} ({b})) }} catch e {{ print(\"error\") }}"
             plain, optimized = run(source, False), run(source, True)
             if plain != optimized or not plain[1]:

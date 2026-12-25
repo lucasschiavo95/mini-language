@@ -6,7 +6,8 @@ from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.lexer import Token
 from mini_runtime.runtime.conversions import MAX_PLACES, MAX_WIDTH
 
-FORMAT = re.compile(r"([<>^]?)(0?)([1-9][0-9]*)?([.,](?![0-9]))?(?:([.,])([0-9]+))?")
+FORMAT = re.compile(r"([<>^]?)(0?)([1-9][0-9]*)?([.,](?![0-9]))?(?:([.,])([0-9]+))?([xXob])?")
+BASES = {"0x": 16, "0o": 8, "0b": 2}
 ESCAPE = re.compile(r'(\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))|\\(?:u|.)?', re.DOTALL)
 QUOTE = re.compile(r'(\\.)|"', re.DOTALL)
 
@@ -59,12 +60,28 @@ def unindent(token, pieces):
     return [None if piece is None else "\n".join(piece) for piece in lines]
 
 
+def number(token):
+    """Return the value of a number written in the source."""
+    text = token.value
+    try:
+        if text[1:2].isalpha() and text[1] not in "eE":
+            return int(text[2:], BASES[text[:2]]) if text[2] != "_" else int("")
+        return int(text) if text.replace("_", "").isdigit() else float(text)
+    except (ValueError, KeyError, IndexError):
+        raise SourceError("número inválido; use, por exemplo, 0xFF, 0b1010 ou 0o17", token) from None
+
+
 def value_format(token):
-    """Read a format like :>8.2 or :.,2 and return the alignment, the width, the decimal places, or None, and the marks."""
+    """Read a format like :>8.2 or :.,2 and return the alignment, the width, the decimal places, or None, and the marks.
+
+    The letter of a base, as in :02x, takes the place of the marks.
+    """
     match = FORMAT.fullmatch(token.value[1:].strip())
     if not match or not any(match.groups()) or not match[3] and (match[1] or match[2]) or match[1] and match[2]:
-        raise SourceError("formato inválido; use, por exemplo, {valor:.2}, {valor:.,2}, {valor:10}, {valor:>10} ou {valor:05}", token)
+        raise SourceError("formato inválido; use, por exemplo, {valor:.2}, {valor:.,2}, {valor:10}, {valor:>10}, {valor:05} ou {valor:02x}", token)
     group, point = match[4] or "", match[5]
+    if match[7] and (group or point):
+        raise SourceError("um formato em outra base, como {valor:02x}, não tem separadores nem casas decimais", token)
     if group and group == point:
         raise SourceError("o separador de milhar e o decimal são diferentes; use {valor:.,2} ou {valor:,.2}", token)
     if group and match[2]:
@@ -74,4 +91,4 @@ def value_format(token):
         raise SourceError(f"o formato aceita largura até {MAX_WIDTH} e até {MAX_PLACES} casas decimais", token)
     # A point alone is what numbers already have.
     marks = group + (point or {",": ".", ".": ","}.get(group, "."))
-    return match[1] or match[2], width, places, "" if marks == "." else marks
+    return match[1] or match[2], width, places, match[7] or ("" if marks == "." else marks)

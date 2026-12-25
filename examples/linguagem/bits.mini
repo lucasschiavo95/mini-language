@@ -1,0 +1,23 @@
+# Números em hexadecimal e binário, e operadores de bits.
+const LER = 1 << 0
+const GRAVAR = 1 << 1
+const APAGAR = 1 << 2
+
+fn permissoes(valor: int) -> string {
+    let nomes = {LER: "ler", GRAVAR: "gravar", APAGAR: "apagar"}
+    return join_text([nome for bit, nome in nomes if valor & bit != 0], ", ")
+}
+
+let editor = LER | GRAVAR | APAGAR
+print(permissoes(editor))
+print(permissoes(editor & ~APAGAR))
+
+# Uma cor guarda vermelho, verde e azul, com 8 bits cada.
+fn partes(cor: int) -> (int, int, int) {
+    return (cor >> 16 & 0xFF, cor >> 8 & 0xFF, cor & 0xFF)
+}
+
+let (vermelho, verde, azul) = partes(0xFF8800)
+print($"vermelho {vermelho}, verde {verde}, azul {azul}")
+print($"#{vermelho:02X}{verde:02X}{azul:02X}")
+print($"{0b1010 ^ 0b0110:04b}")
