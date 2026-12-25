@@ -3,6 +3,8 @@
 SOURCE = r"""
 #include <errno.h>
 enum { JSON_DEPTH = 500, JSON_DIGITS = 4300 };
+/* The characters that have a short escape, and the letter of each one. */
+static const char json_special[] = "\"\\/\b\f\n\r\t", json_letters[] = "\"\\/bfnrt";
 /* A text that grows while something writes to it. */
 typedef struct { char *text; size_t used, room; } JsonOut;
 static void json_put(JsonOut *out, const char *text, size_t size) {
@@ -30,9 +32,9 @@ static void json_quote(JsonOut *out, const char *text) {
         json_put(out, text, plain);
         text += plain;
         if (!*text) break;
-        const char *place = strchr("\"\\\n\r\t\f\b", *text);
+        const char *place = strchr(json_special, *text);
         char code[8] = {'\\', 0};
-        if (place) code[1] = "\"\\nrtfb"[place - "\"\\\n\r\t\f\b"];
+        if (place) code[1] = json_letters[place - json_special];
         else snprintf(code, sizeof(code), "\\u%04x", (unsigned)(unsigned char)*text);
         json_put_text(out, code);
         ++text;
@@ -120,9 +122,9 @@ static bool json_read_text(JsonReader *in, const char **text) {
         if (*at != '\\') return json_wrong(in, at, "caractere de controle dentro de um texto");
         in->at = at + 2;
         if (at[1] != 'u') {
-            const char *place = strchr("\"\\/bfnrt", at[1]);
+            const char *place = strchr(json_letters, at[1]);
             if (!place) return json_wrong(in, at, "sequência de escape inválida");
-            json_put(&out, &"\"\\/\b\f\n\r\t"[place - "\"\\/bfnrt"], 1);
+            json_put(&out, &json_special[place - json_letters], 1);
             continue;
         }
         uint32_t code, low;
