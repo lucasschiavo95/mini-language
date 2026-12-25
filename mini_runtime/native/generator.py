@@ -16,6 +16,7 @@ from mini_runtime.native.functions import Closure, NativeFunctions, Reference, p
 from mini_runtime.native.runtime import PRELUDE, FFI_PRELUDE
 from mini_runtime.native.runtime_case import SOURCE as CASE_SOURCE
 from mini_runtime.native.runtime_files import SOURCE as FILE_SOURCE
+from mini_runtime.native.runtime_program import SOURCE as PROGRAM_SOURCE
 from mini_runtime.native.runtime_regex import SOURCE as REGEX_SOURCE
 from mini_runtime.native.statements import NativeStatements
 from mini_runtime.native.types import box, c_name, c_string, ctype, each_pending, unbox
@@ -40,7 +41,7 @@ def failing_functions(source):
     return found
 
 
-FALLIBLE = failing_functions(PRELUDE + REGEX_SOURCE + CASE_SOURCE + FILE_SOURCE)
+FALLIBLE = failing_functions(PRELUDE + REGEX_SOURCE + CASE_SOURCE + FILE_SOURCE + PROGRAM_SOURCE)
 
 
 def position(token):
@@ -299,8 +300,9 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             self.line(f"static bool {flag} = false;")
 
     def emit_main(self):
-        with self.braces("int main(void) {"):
+        with self.braces("int main(int argc, char **argv) {"):
             self.begin_roots()
+            self.line("mini_argc = argc; mini_argv = argv;")
             self.line(f"mini_globals = global_roots; mini_global_count = {len(self.global_slots)};")
             self.main_scope = Scope()
             self.statements([node for node in self.nodes if not isinstance(node, DECLARATIONS)],

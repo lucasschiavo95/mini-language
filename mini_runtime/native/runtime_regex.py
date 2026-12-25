@@ -32,11 +32,7 @@ typedef struct { uint32_t *text; size_t size, index, groups, depth; } RegexParse
 enum { REGEX_MAX = 1000, REGEX_MAX_STEPS = 2000, REGEX_MAX_GROUPS = 50, REGEX_KEPT = 32 };
 
 static bool regex_digit(uint32_t code) { return code >= '0' && code <= '9'; }
-static bool regex_letter(uint32_t code) {
-    if (code < 128) return regex_digit(code) || (code >= 'a' && code <= 'z') || (code >= 'A' && code <= 'Z');
-    return code_in_table(code, regex_letters, sizeof(regex_letters) / sizeof(*regex_letters));
-}
-static bool regex_word(uint32_t code) { return code == '_' || regex_letter(code); }
+static bool regex_word(uint32_t code) { return code == '_' || code_letter(code); }
 static bool regex_test_set(const RegexSet *set, uint32_t code) {
     bool found = false;
     for (size_t i = 0; i < set->count && !found; ++i) found = set->ranges[i].low <= code && code <= set->ranges[i].high;
@@ -97,7 +93,7 @@ static uint32_t regex_escape(RegexParser *p, size_t start, unsigned *classes) {
     }
     if (regex_digit(code) || code_in_table(code, regex_digits, sizeof(regex_digits) / sizeof(*regex_digits)))
         regex_error("referência a um grupo não é aceita", start);
-    if (regex_letter(code)) regex_error(text_add("escape desconhecido: \\", char_from_code(code)), start);
+    if (code_letter(code)) regex_error(text_add("escape desconhecido: \\", char_from_code(code)), start);
     return code;
 }
 static uint32_t regex_set_item(RegexParser *p, size_t start, unsigned *classes) {
@@ -471,4 +467,4 @@ static const char *regex_replace(const char *text, const char *source, const cha
 
 @lru_cache
 def regex_runtime():
-    return table("regex_letters", ranges(str.isalnum)) + table("regex_digits", ranges(str.isdigit)) + SOURCE
+    return table("regex_digits", ranges(str.isdigit)) + SOURCE

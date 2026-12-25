@@ -1,0 +1,4 @@
+fn sai(n: int) -> int { try { if n > 1 { fail("grande") }; return n } catch e { return len(upper(e)) } finally { print($"n={n}") } }
+print([sai(n) for n in range(3)])
+print(parse_options(["--nome", "ação", "--v=1"], ["nome", "v"]))
+print(has_flag(["-v"], "-v"))

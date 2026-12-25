@@ -25,6 +25,8 @@ da versão do Python que gerou o código C, como as letras que `upper` e `lower`
 `read_text`, `try_read_text`, `write_text`, `file_exists` e `file_is_file` dão os mesmos resultados e erros da VM com `--unsafe`:
 o executável lê e grava qualquer arquivo que o usuário que o executa puder acessar. Em C, um arquivo com o caractere nulo dá erro
 ao ser lido, e o tamanho do arquivo só é limitado pela memória.
+`args`, `exit`, `eprint`, `parse_options`, `has_flag` e `options_help` também são suportadas. O executável recebe os argumentos
+sem o `--` que o comando `mini run` usa, como em `./relatorio vendas.csv saida.txt`, e recusa um argumento que não esteja em UTF-8.
 Uma função genérica que compara valores é recusada quando recebe funções. Também é recusada a que chama a si mesma
 com tipos cada vez maiores, como `f([x])` dentro de `f[T](x: T)`.
 O operador `?`, `result_context` e `error_info` também são suportados. Parte da

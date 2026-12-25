@@ -45,6 +45,9 @@ CASES = {
                            r'for n in ["$1", "$x", "$"] { try { print(regex_replace("a", "a", n)) } catch e { print(e) } }; for i in range(80) { if regex_test($"{i}", $"^{i % 40}$") { print(i) } }; print(regex_test(repeat("a", 2000), "(a+)+b"))',
     "letter_case": 'let t = "Ação ß ŉ ﬃ ǆ İ ı ſ ΑΣ ΑΣΑ Σ Σ. A-Σ A:Σ ΐ 𐐀 漢 😀 Ⅷ ⓐ"; print(upper(t)); print(lower(t)); print(upper(lower(t))); print(map(["é", "Ü1"], upper)); print(upper("")); '
                    'print(sort_by(["b", "A", "é"], fn(a) => lower(a))); print(lower(repeat("ÁÇ", 3000)) == repeat("áç", 3000))',
+    "options": 'for a in [["--n", "1", "--é=a=b"], ["--n"], ["--n", "--é"], ["--n="], ["--n=1", "--n", "2"], ["--x"], ["x"], [""], ["--"], ["--=1"]] { '
+               'print(parse_options(a, ["n", "é"])); print(has_flag(a, "--n")) }; print(is_ok(parse_options([], []))); print(options_help("p", ["n", "é"])); '
+               'for o in [["n", "n"], ["help"], [""], ["a b"], ["a-b_1", "漢"], ["😀"]] { print(parse_options([], o)) }; print(options_help("", []))',
     "separators": 'let v = 1234567.5; let n = -9876543; let p = 999; print($"{v:.,2}|{v:,.2}|{v:,2}|{v:.}|{v:,}|{n:.}|{n:,}|{p:.}|{1000:,}|{0:.}"); '
                   'print($"{v:15.,2}|{v:<15.,2}|{v:^16,.2}|{n:12.}|{n:<12,}|{1.0e20:,}|{1.5e300:.}|{1.0e20:.,1}|{v:012,2}|{-1.5:08,2}|"); '
                   'print($"{-0.001:.,2}|{-1000.0:.,0}|{999999.995:.,2}|{-9223372036854775807:.}|{0.5:.}|{-123456.0:.,3}|{12345678901234567.0:,}")',

@@ -10,7 +10,7 @@ class GenerationTests(unittest.TestCase):
         source = "fn dobro(x: int) -> int { return x * 2 }; let n = 3; print(dobro(n))"
         c = emit_c(parse_source(source))
         self.assertIn("mul_i(", c)
-        self.assertIn("int main(void)", c)
+        self.assertIn("int main(", c)
         self.assertIn("fn_0(", c)
 
     def test_native_strings(self):
@@ -44,7 +44,8 @@ class GenerationTests(unittest.TestCase):
 
     def test_optional_parts_of_the_runtime(self):
         plain = emit_c(parse_source("print(1)"))
-        for part, sources in {"regex_letters": ('print(regex_test("a", "a"))', 'print(map(["a"], fn(s) => regex_find_all(s, "a")))'),
+        for part, sources in {"regex_search": ('print(regex_test("a", "a"))', 'print(map(["a"], fn(s) => regex_find_all(s, "a")))'),
+                              "program_arguments": ("print(args())", 'eprint("a")'), "option_valid": ('print(has_flag(["a"], "a"))',),
                               "text_case": ('print(upper("a"))', 'print(map(["a"], lower))'),
                               "errno.h": ('print(file_exists("a"))', 'fn f() { print(read_text("a")) }; f()')}.items():
             self.assertNotIn(part, plain)

@@ -5,6 +5,7 @@ import random
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -120,6 +121,43 @@ let xs = ["a", "b"]; print(map(xs, file_exists)); print(map(xs, lower))""")
             self.assertEqual(result.stdout.splitlines(), ["Err(O arquivo tem um caractere nulo, que o backend C não aceita)", "true"])
             self.assertIn("Erro: Linha 1, coluna", result.stderr)
             self.assertEqual((Path(directory) / "fim").read_bytes(), b"a\nb")
+
+    def test_arguments_and_exit(self):
+        sources = {
+            'print(args()); append(args(), "x"); print(len(args())); eprint(join_text(args(), "|")); exit(len(args()))': None,
+            'fn f(n: int) -> int { if n > 0 { return n }; exit(4) }; print(f(1)); try { f(0) } catch e { print(e) } finally { print("fim") }': 4,
+            "try { exit(256) } catch e { print(e) }; try { exit(-1) } catch e { print(e); exit(255) }": 255,
+            "fn f() -> int { try { exit(7) } finally { return 5 } }; print(f()); for i in range(2) { try { exit(8) } finally { print(i); continue } }": 0,
+            "try { try { exit(9) } finally { print(1 // 0) } } catch e { print(e) }": 0,
+            'fn f() -> int { try { exit(5) } finally { return 1 } }; try { exit(6) } finally { print(f()); try { fail("x") } catch e { print(e) } }': 6,
+            'let n = if len(args()) == 0 { 1 } else { exit(3) }; print(n); print(map(["1", "2"], eprint))': None,
+            'print(parse_options(args(), ["nome"])); if has_flag(args(), "--ajuda") { print(options_help("p", ["nome"])); exit(2) }': None,
+        }
+        arguments = [], ["a", "é 漢 😀", "", "'\"\\\\", "*"], ["--nome", "ação"], ["--ajuda"]
+        program = ("import sys; from mini_runtime.runtime.vm import execute; from mini_runtime.tooling.runner import prepare; "
+                   "execute(prepare(sys.argv[1], '.', typed=True), state={'argv': sys.argv[2:]})")
+        environment = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+        with tempfile.TemporaryDirectory() as directory:
+            for number, (source, code) in enumerate(sources.items()):
+                executable = Path(directory) / f"program{number}.exe"
+                build(emit_c(parse_source(source)), executable)
+                for values in arguments:
+                    with self.subTest(source=source, values=values):
+                        expected = subprocess.run([sys.executable, "-c", program, source, *values], capture_output=True, env=environment)
+                        result = subprocess.run([str(executable), *values], capture_output=True)
+                        self.assertEqual((result.returncode, result.stdout.splitlines(), result.stderr.splitlines()),
+                                         (expected.returncode, expected.stdout.splitlines(), expected.stderr.splitlines()))
+                        if code is not None:
+                            self.assertEqual(result.returncode, code)
+
+    @unittest.skipIf(os.name == "nt", "o Windows entrega os argumentos em Unicode")
+    def test_arguments_must_be_text(self):
+        with tempfile.TemporaryDirectory() as directory:
+            executable = Path(directory) / "program"
+            build(emit_c(parse_source("print(1); print(args())")), executable)
+            result = subprocess.run([os.fsencode(executable), b"\xff"], capture_output=True)
+            self.assertEqual((result.returncode, result.stdout), (1, b"1\n"))
+            self.assertEqual(result.stderr.decode(), "Erro: Linha 1, coluna 17: args exige texto UTF-8\n")
 
     def test_csv_and_paths(self):
         quote = lambda value: json.dumps(value, ensure_ascii=False)

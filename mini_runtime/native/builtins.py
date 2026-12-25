@@ -5,16 +5,20 @@ arguments.
 """
 from mini_runtime.native.runtime_case import case_runtime
 from mini_runtime.native.runtime_files import file_runtime
+from mini_runtime.native.runtime_program import options_runtime, program_runtime
 from mini_runtime.native.runtime_regex import regex_runtime
+from mini_runtime.native.runtime_tables import letter_runtime
 from mini_runtime.native.types import box, c_string, key_field, member_field, order_text, unbox
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
 from mini_runtime.semantics.builtin_catalog import FORMAT
 from mini_runtime.semantics.typesystem import is_tuple, split_type
 
 FILES = ("read_text", "try_read_text", "write_text", "file_exists", "file_is_file")
+OPTIONS = ("parse_options", "options_help", "has_flag")
 # The parts of the runtime that enter the program only with these functions.
-OPTIONAL = {**dict.fromkeys(PATTERNS, regex_runtime), **dict.fromkeys(("upper", "lower"), case_runtime),
-            **dict.fromkeys(FILES, file_runtime)}
+OPTIONAL = {**dict.fromkeys(PATTERNS, (letter_runtime, regex_runtime)), **dict.fromkeys(("upper", "lower"), (case_runtime,)),
+            **dict.fromkeys(FILES, (file_runtime,)), **dict.fromkeys(("args", "eprint"), (program_runtime,)),
+            **dict.fromkeys(OPTIONS, (letter_runtime, options_runtime))}
 VARIANT_TAGS = {"Nothing": 0, "Some": 1, "Ok": 2, "Err": 3}
 
 
@@ -206,9 +210,12 @@ BUILTIN_CALLS = {
     "unique": lambda kind, types, args: f"list_unique({args[0]}, {order_text(split_type(kind)[1][0])})",
     "char_code": helper("char_code"),
     "char_from_code": helper("char_from_code"),
-    **{name: helper(name) for name in (*PATTERNS, *FILES)},
+    **{name: helper(name) for name in (*PATTERNS, *FILES, *OPTIONS)},
     "upper": helper("text_case", "true"),
     "lower": helper("text_case", "false"),
+    "args": helper("program_arguments"),
+    "eprint": helper("error_print"),
+    "exit": lambda kind, types, args: f"(program_exit({args[0]}), false)",
     "fail": lambda kind, types, args: f"(fail_reported({args[0]}), false)",
     "sqrt": helper("root"),
     "abs": absolute,
