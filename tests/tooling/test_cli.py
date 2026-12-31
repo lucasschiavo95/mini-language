@@ -35,6 +35,20 @@ class CommandLineTests(unittest.TestCase):
         result = self.mini("run", program, encoding="cp1252", env={**os.environ, "PYTHONIOENCODING": "cp1252"})
         self.assertEqual((result.returncode, result.stdout.splitlines()), (0, ["ação \\U0001f600", "fim"]))
 
+    def test_warnings_do_not_stop_the_program(self):
+        self.write("util.mini", 'fn f() -> Result[int, string] { return Err("x") }\nfn g() { f() }')
+        program = self.write("a.mini", 'import util\nutil.f()\nutil.g()\nlet _ = util.f()\nprint("fim")')
+        for command in ("run", "check"):
+            result = self.mini(command, program, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            self.assertEqual((result.returncode, result.stdout), (0, "fim\n" if command == "run" else "Tipos verificados.\n"))
+            self.assertEqual(result.stderr.count("Aviso: "), 2)
+            self.assertIn("Linha 2, coluna 1: o resultado de util.f é ignorado", result.stderr)
+            self.assertIn("util.mini: Linha 2, coluna 10: o resultado de f é ignorado", result.stderr)
+        # A cached program would lose its warnings.
+        for _ in range(2):
+            result = self.mini("build", program, "-o", self.root / "a.mbc", "--incremental", encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            self.assertEqual((result.returncode, result.stderr.count("Aviso: ")), (0, 2))
+
     def test_exit_in_a_test_file_does_not_hide_later_failures(self):
         self.write("test_a.mini", "exit(0)")
         self.write("test_b.mini", "assert(false)")

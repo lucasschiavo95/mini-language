@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.37 specification."""
+"""Executable examples for the Mini 2.38 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.37"
+SPEC_VERSION = "2.38"
 CASES = [
     (r'struct P { x: float, o: Option[int], ys: list[int] = [7] }; let r: Result[list[P], string] = from_json("[{\"x\": 1, \"z\": 0}, {\"x\": 2.5, \"o\": 3, \"ys\": []}]"); print(r)',
      ["Ok([P(x=1.0, o=Nothing, ys=[7]), P(x=2.5, o=Some(3), ys=[])])"], None),
@@ -171,6 +171,8 @@ CASES = [
     ("let s = set([1]); print(s[0])", None, "índice exige"),
     ("let t = (\"a\", (1, true)); print(t); print(t[1][0]); print(t == (\"a\", (1, true))); let (a, _) = t; print(a)",
      ["('a', (1, true))", "1", "true", "a"], None),
+    ('fn f() -> Result[int, string] { return Err("x") }; f(); let _ = f(); let _ = 2; _ = "a"; print("fim")', ["fim"], None),
+    ("let _ = 1; print(_)", None, "não guarda o valor"),
     ('struct P { a: bool, s: string }; print([true, false]); print({"a": true}); print(Some([true])); print(P(false, "x")); print(["a", "b"])',
      ["[true, false]", "{'a': true}", "Some([true])", "P(a=false, s=x)", "['a', 'b']"], None),
     ("let a = 1; let b = 2; (a, b) = (b, a); print((a, b)); for (x, y) in [(1, \"u\")] { print(x); print(y) }", ["(2, 1)", "1", "u"], None),

@@ -128,6 +128,8 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         name = self.identifier()
         annotation = self.type_name() if declared and self.accept(":") else None
         self.expect("=")
+        if name.value == "_" and not constant and not annotation:
+            return ExpressionStatement(self.expression(), True)
         node = Assign(name.value, self.expression(), declared, annotation, constant)
         node.name_token = name
         return node
@@ -189,7 +191,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         for position, name in enumerate(names):
             item = self.mark(Item(position), name)
             # The name _ stands for an element that the program does not use.
-            node = ExpressionStatement(item) if name.value == "_" else Assign(name.value, item, True, annotation, constant)
+            node = ExpressionStatement(item, True) if name.value == "_" else Assign(name.value, item, True, annotation, constant)
             node.name_token = name
             targets.append(self.mark(node, name))
         return targets
@@ -197,7 +199,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
     def unpack_target(self, position, target):
         item = self.mark(Item(position), target.token)
         if isinstance(target, Variable):
-            node = ExpressionStatement(item) if target.name == "_" else Assign(target.name, item)
+            node = ExpressionStatement(item, True) if target.name == "_" else Assign(target.name, item)
         elif isinstance(target, (Index, Member)):
             node = (SetIndex if isinstance(target, Index) else SetField)(target, item)
         else:

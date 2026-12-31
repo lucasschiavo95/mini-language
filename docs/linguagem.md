@@ -735,6 +735,21 @@ As funções da biblioteca seguem uma regra para dizer que algo deu errado:
 `read_text` e `write_text` são a exceção: param o programa, para os casos em que não há o que fazer sem o arquivo. Use
 `try_read_text` e `write_text_atomic` para receber `Result`.
 
+Uma função que retorna `Result` não para o programa quando falha. Se ninguém usa o que ela retorna, a falha passaria em
+silêncio, e a Mini avisa ao verificar, rodar ou compilar o programa. O aviso não impede nada. Diga o que fazer com a falha:
+
+```mini
+unwrap(make_dir("saida"))                 # para o programa se falhar
+match delete_file("saida/antigo.txt") {   # trata a falha
+    Ok(_) { print("apagado") }
+    Err(erro) { print(erro) }
+}
+let _ = delete_file("saida/antigo.txt")   # ignora de propósito
+```
+
+O `try` não substitui isso: `catch` recebe erros que param o programa, e não um `Err`. O nome `_` não guarda o valor, então
+`let _ = ...` pode se repetir.
+
 ### Listas e dicionários criados com `for`
 
 Um `for` entre colchetes cria uma lista a partir de outra coleção. O `if` escolhe os elementos que entram.

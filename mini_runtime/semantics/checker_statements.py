@@ -135,13 +135,26 @@ class StatementChecks:
 
     def check_ExpressionStatement(self, node, scope, result_type):
         call = node.value
+        if node.discarded:
+            self.expression(call, scope)
+            return False
         if isinstance(call, Lambda):
             self.error(call, "função sem nome: guarde-a em uma variável ou passe-a a outra função")
         if not isinstance(call, (Call, CallValue)):
-            self.expression(call, scope)
+            self.refuse_silence(call, self.expression(call, scope))
             return False
-        node.gives_value = self.call_type(call, scope) is not None
+        kind = self.call_type(call, scope)
+        node.gives_value = kind is not None
+        self.refuse_silence(call, kind)
         return self.ends_program(call, scope)
+
+    def refuse_silence(self, node, kind):
+        """Warn about a failure that nobody would notice."""
+        if kind and kind.startswith(("Result[", "list[Result[")):
+            name = getattr(getattr(node, "callee", node), "name", None)
+            advice = "use unwrap(...) para parar, match para tratar" if kind.startswith("Result[") else "confira cada um com for"
+            self.warn(node, f"o resultado{f' de {name}' if name and isinstance(node, (Call, CallValue)) else ''} é ignorado, e uma "
+                            f"falha passaria em silêncio; {advice} ou let _ = ... para ignorar")
 
     def ends_program(self, call, scope):
         return (isinstance(call, Call) and call.name in ENDING_BUILTINS and call.name not in self.functions
