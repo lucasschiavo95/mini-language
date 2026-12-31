@@ -1,5 +1,10 @@
 # Alterações do Mini
 
+## 2.49.1
+
+- A mensagem de um `int` no lugar de um `float` ensina a correção mais simples: `escreva 1.0` para um número escrito no programa
+  e `use as_float(...)` para os outros valores. Antes, ela sugeria `to_float`, que exige tratar um `Result`.
+
 ## 2.49.0
 
 - `run_process` também funciona no backend C, com os resultados, os limites e as mensagens de erro da VM. Como na VM, o programa

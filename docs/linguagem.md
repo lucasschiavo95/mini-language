@@ -23,6 +23,9 @@ print(max(
 ))
 ```
 
+`1` é sempre `int` e `1.0` é sempre `float`. Os dois não se misturam: com um `float`, escreva `preco * 2.0` ou converta o `int` com
+`as_float(quantidade)`.
+
 Operadores lógicos usam curto-circuito. `/` divide e sempre retorna `float`; `//` divide inteiros e
 arredonda para baixo; `%` retorna o resto, com o sinal do divisor, o que serve para testar múltiplos e percorrer listas
 em círculo. Consulte a [especificação](especificacao.md) para as

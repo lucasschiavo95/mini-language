@@ -47,7 +47,14 @@ class HintTests(unittest.TestCase):
             "fn f() -> int { }": "todos os caminhos$",
             'print(parse_int("1") + 1)': "use match ou unwrap",
             'let x = if true { 1 } else { parse_int("1") }': "use match ou unwrap",
-            "print(1 == 1.5)": "use as_float",
+            "print(1 == 1.5)": r"escreva 1\.0$",
+            "print(1.5 - 0x10)": r"escreva 16\.0$",
+            "print(len([1]) * 1.5)": r"use as_float\(\.\.\.\) no valor int$",
+            "let x: float = 1": r"esperado float, recebido int; escreva 1\.0$",
+            "let x: list[float] = [0.5, -2]": r"escreva -2\.0$",
+            "let x: float = 1 + 2": r"use as_float\(\.\.\.\)$",
+            "const N = -1; fn f(x: float = N) { print(x) }": r"use as_float\(\.\.\.\)$",
+            "let x: int = 1.5": "use to_int e trate o Result",
         }.items():
             with self.subTest(source=source), self.assertRaisesRegex(SourceError, message):
                 check(parse_source(source))

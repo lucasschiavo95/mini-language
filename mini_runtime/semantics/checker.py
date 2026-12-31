@@ -8,7 +8,7 @@ from mini_runtime.frontend.diagnostics import SourceError, suggestion
 from mini_runtime.frontend.hints import TYPES, advice
 from mini_runtime.semantics.checker_calls import CallChecks
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
-from mini_runtime.semantics.checker_expressions import ExpressionChecks
+from mini_runtime.semantics.checker_expressions import ExpressionChecks, float_advice
 from mini_runtime.semantics.checker_functions import FunctionChecks
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
@@ -58,7 +58,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         if not compatible(actual, expected):
             hint = ""
             if (actual, expected) in (("int", "float"), ("float", "int")):
-                hint = f"; use to_{expected} e trate o Result"
+                hint = "; use to_int e trate o Result" if expected == "int" else f"; {float_advice(node)}"
             elif actual == "string" and expected in ("int", "float"):
                 hint = f"; use parse_{expected} e trate o Result"
             elif expected == "string" and actual in ("int", "float", "bool"):
