@@ -119,7 +119,13 @@ class MovingTests(unittest.TestCase):
                 self.assertEqual(self.files(), moved)
                 self.assertEqual(self.run_with("move_file", "livre/x", "livre/a", policy=policy), "Ok(True)")
                 self.assertEqual(self.files(), before)
-        with mock.patch("os.rename", side_effect=refused), mock.patch("shutil.copystat", side_effect=OSError(errno.EIO, "falha")):
+        unlink = os.unlink
+
+        def keep_original(path, **options):
+            if os.fspath(path) == str(self.root / "livre/a"):
+                raise OSError(errno.EIO, "falha")
+            unlink(path, **options)
+        with mock.patch("os.rename", side_effect=refused), mock.patch("os.unlink", keep_original):
             self.assertIn("falha", self.run_with("move_file", "livre/a", "livre/x"))
         self.assertEqual(self.files(), before)
 
