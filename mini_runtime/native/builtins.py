@@ -15,7 +15,7 @@ from mini_runtime.native.runtime_tables import letter_runtime
 from mini_runtime.native.runtime_windows import windows_runtime
 from mini_runtime.native.types import box, c_string, key_field, member_field, order_text, unbox
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
-from mini_runtime.semantics.builtin_catalog import FORMAT, JSON_READERS
+from mini_runtime.semantics.builtin_catalog import FORMAT, JSON_READ, JSON_READERS
 from mini_runtime.semantics.builtin_signatures import JSON_WRITERS
 from mini_runtime.semantics.typesystem import is_tuple, split_type
 
@@ -29,7 +29,7 @@ OPTIONS = ("parse_options", "options_help", "has_flag")
 OPTIONAL = {**dict.fromkeys(PATTERNS, (letter_runtime, regex_runtime)), **dict.fromkeys(("upper", "lower"), (case_runtime,)),
             **dict.fromkeys(FILES, (windows_runtime, file_runtime)), **dict.fromkeys(("args", "eprint", "env"), (windows_runtime, program_runtime)),
             **dict.fromkeys((*FOLDERS, "cwd"), (windows_runtime, file_runtime, folder_runtime)),
-            **dict.fromkeys((*JSON, *JSON_WRITERS, "json"), (json_runtime,)),
+            **dict.fromkeys((*JSON, *JSON_WRITERS, JSON_READ, "json"), (json_runtime,)),
             "run_process": (windows_runtime, file_runtime, process_runtime),
             **dict.fromkeys(("now_utc", *DATES, *LOGS), (windows_runtime, date_runtime)),
             **dict.fromkeys(OPTIONS, (letter_runtime, options_runtime))}

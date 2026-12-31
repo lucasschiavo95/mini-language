@@ -1,4 +1,4 @@
-# Especificação do Mini 2.34
+# Especificação do Mini 2.35
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -250,6 +250,9 @@ O retorno executa os blocos `finally` envolvidos.
 Os tipos básicos são `int`, `float`, `bool`, `string` e `json`.
 Onde se espera `json`, um literal de lista ou de dicionário com chaves `string` dá um valor `json`, e cada elemento dele, de qualquer tipo que vire JSON, é convertido.
 O mesmo vale para os elementos de um literal onde se espera `list[json]` ou `dict[string, json]`. Nenhum outro valor é convertido sem `to_json`.
+`from_json(valor)` exige `string` ou `json` e um tipo esperado `Result[T, string]`, dado pelo contexto; `unwrap`, `value_or` e `?` em volta esperam `T`. `T` é formado por tipos básicos, `list`,
+`dict` com chaves `string`, `Option` e estruturas. O resultado é `Ok` só se cada valor tem o tipo do seu lugar: um número sem casas decimais serve para `float`, `null` só para `Option` e `json`,
+e um campo ausente recebe o valor padrão, criado de novo, ou `Nothing` se for `Option` sem padrão. O `Err` diz o caminho e o primeiro problema, na ordem dos campos da estrutura.
 Coleções usam `list[T]`, `dict[K, V]` e `set[T]`. Tuplas usam `(A, B)`. Tarefas usam `Task[T]`.
 Estruturas têm tipos nominais. A CLI verifica tipos por padrão.
 Anotações explícitas também são verificadas em execução.

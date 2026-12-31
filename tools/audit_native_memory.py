@@ -63,10 +63,16 @@ for i in range(200) {
 }
 let texto = "{\\"a\\": [1, 2.5, \\"é\\\\n\\", {\\"b\\": null}], \\"n\\": 12345678901234567890, \\"i\\": 7}"
 struct Registro { id: int, nome: string, nota: Option[float], filhos: list[Registro] }
+struct Ficha { xs: list[int] = [1, 2], t: string = "é", donos: list[Registro] = [Registro(1, "a", Some(1.5), [])] }
 for i in range(2000) {
     let registro = Registro(i, $"é{i}", Some(as_float(i)), [Registro(1, "f", Nothing(), [])])
     let misto: json = {"r": registro, "id": i, "xs": [i, "a", [true]], "loop": [{"n": n, "t": $"{n}"} for n in range(5)]}
     assert(misto == unwrap(json_parse(json_stringify(misto))) and len(json_stringify([registro, registro])) > 100)
+    let lido: Registro = unwrap(from_json(json_stringify(registro)))
+    let falha: Result[list[Registro], string] = from_json(to_json([registro, registro]))
+    let ruim: Result[Registro, string] = from_json($"{{\\"id\\": {i}, \\"nome\\": \\"é\\", \\"filhos\\": [{{\\"id\\": 1.5}}]}}")
+    let feito: Ficha = unwrap(from_json("{}")); append(feito.xs, i); append(feito.donos[0].filhos, lido)
+    assert(lido == registro and is_ok(falha) and unwrap_err(ruim) == "filhos[0].id: esperado int, recebido float" and len(feito.xs) == 3)
     try { print(to_json(registro) == to_json([[misto]]) and fail("x")) } catch e { assert(e != "") }
 }
 for i in range(2000) {

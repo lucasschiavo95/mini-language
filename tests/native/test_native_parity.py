@@ -144,6 +144,27 @@ let no = No(Nothing()); for i in range(499) { no = No(Some(no)) }
 let x = to_json(no); print(len(json_stringify(no)) == len(json_stringify(x))); print(is_ok(json_parse(json_stringify(no))))
 for i in range(3) { try { if i == 0 { print(to_json([x])) } else if i == 1 { print(json_stringify(No(Some(no)))) } else { let k: json = {"a": x} } } catch e { print(e) } }""")
 
+    def test_json_into_structures(self):
+        good = {"itens": [{"nome": "chá", "preco": 8, "nota": [1, None], "x": 1}, {"nome": "", "preco": 0.5}], "conta": {"a": None, "é\n": 3}, "tags": []}
+        texts = [good, {}, [], {"itens": []}, {"itens": [{}]}, {"itens": [{"nome": 1}]}, {"itens": [{"nome": "a", "preco": "b"}]}, {"itens": {}}, {"itens": [], "conta": {"é \"b": 1.5}}, {"itens": [], "conta": None},
+                 {"itens": [], "conta": {"a": 2**63}}, {"itens": [], "conta": {}, "tags": [["a"], [None]]}, {"itens": [{"nome": "a", "preco": 10**400}]}, None, True, 1.5, "x"]
+        self.compare(f"""struct Item {{ nome: string, preco: float, nota: Option[json], filhos: list[Item] = [] }}
+struct Caixa[T] {{ v: T, xs: list[T] = [], o: Option[T] = Nothing(), t: string = "é" }}
+struct Pedido {{ itens: list[Item], conta: dict[string, Option[int]], pago: bool = true, tags: list[list[string]] = [["a"], ["b" for x in [1, 2]]], livre: json = {{"a": 1, "b": "c"}}, c: Caixa[float] = Caixa(1.5) }}
+fn soma(texto: string) -> Result[float, string] {{ let p: Pedido = from_json(texto)?; return Ok(sum(map(p.itens, fn(i) => i.preco))) }}
+for texto in {json.dumps([json.dumps(text, ensure_ascii=False) for text in texts], ensure_ascii=False)} {{
+    let lido: Result[Pedido, string] = from_json(texto); print(lido); print(soma(texto)); let mesmo: Result[Pedido, string] = from_json(unwrap(json_parse(texto))); print(mesmo == lido)
+    if let Ok(p) = lido {{ append(p.tags, ["z"]); print(p.tags); let volta: Pedido = unwrap(from_json(json_stringify(p))); print(volta == p) }}
+}}
+for texto in ["{{\\"v\\": [1]}}", "{{\\"v\\": [], \\"o\\": [2], \\"xs\\": [[], [3]]}}", "{{\\"v\\": 1}}", "", "[1"] {{ let c: Caixa[list[int]] = value_or(from_json(texto), Caixa([0])); append(c.xs, [9]); print(c) }}
+let f: fn(string) -> Result[list[Option[int]], string] = fn(t) => from_json(t); print(map(["[1, null]", "[true]", "2"], f))
+let g: fn(json) -> Result[int, string] = from_json; print(g(to_json(5))); print(g(to_json("5")))
+let j: Result[json, string] = from_json("[1, {{}}]"); print(j); let k: Result[json, string] = from_json(unwrap(j)); print(k)
+struct No {{ filho: Option[No], n: int = 7 }}
+let no = No(Nothing()); for i in range(499) {{ no = No(Some(no)) }}; let outro: No = unwrap(from_json(json_stringify(no))); print(json_stringify(outro) == json_stringify(no))
+struct Ruim {{ x: int = 1 // 0 }}
+try {{ let r: Result[Ruim, string] = from_json("{{}}"); print(r) }} catch e {{ print(len(e) > 0) }}""")
+
     def test_json(self):
         texts = ["9" * 400, "18014398509481985", "", " ", "{", "[1,", "[1 , ]", '{"a" 1}', '{"a":1,\n }', "{a:1}", '"ab', '"a\\x"', '"\\u12"', '"a\nb"', "[NaN]", "-Infinity", "-", "1.", "1 2", "é",
                  '["é",\n\n é]', "1e999", '"\\ud800"', '"\\ud83d\\u0041"', '"\\ud83d\\ude00"', "9" * 5000, "[" * 501, "[" * 499 + "]" * 499, "true", "-0", "1e2",

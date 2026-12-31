@@ -133,6 +133,48 @@ for i in range(3) { try { if i == 0 { print(to_json([x])) } else if i == 1 { pri
         self.assertEqual(found[:2], ["true", "true"])
         self.assertEqual([line.partition(": ")[2] for line in found[2:]], ["JSON excede a profundidade máxima"] * 3)
 
+    def test_json_into_structures(self):
+        source = r"""struct Item { nome: string, preco: float, extra: Option[json] }
+struct Pedido { itens: list[Item], prazo: Option[string], pago: bool = false, tags: list[string] = ["x"], livre: json = {"a": 1, "b": "c"} }
+struct Caixa[T] { v: T, xs: list[T] = [], o: Option[T] = Nothing() }
+fn ler(texto: string) -> Result[Pedido, string] { return from_json(texto) }
+fn soma(texto: string) -> Result[float, string] { let p: Pedido = from_json(texto)?; return Ok(sum(map(p.itens, fn(i) => i.preco))) }
+let bom = "{\"itens\": [{\"nome\": \"chá\", \"preco\": 8, \"extra\": [1, null]}, {\"preco\": 0.5, \"extra\": null, \"nome\": \"\"}], \"outro\": 1}"
+print(ler(bom)); print(soma(bom)); let a = unwrap(ler(bom)); append(a.tags, "y"); print(unwrap(ler(bom)).tags); let volta: Pedido = unwrap(from_json(json_stringify(a))); print(a == volta)
+let c: Caixa[list[int]] = value_or(from_json("{\"v\": [1]}"), Caixa([0])); append(c.xs, [2]); print(c)
+let f: fn(string) -> Result[list[Option[int]], string] = fn(t) => from_json(t); print(f("[1, null]")); print(map(["[2]"], f))
+let g: fn(json) -> Result[int, string] = from_json; print(g(to_json(5))); print(g(to_json("5")))
+let j: Result[json, string] = from_json("[1, {}]"); print(j)"""
+        self.assertEqual(run_typed(source), [
+            'Ok(Pedido(itens=[Item(nome=chá, preco=8.0, extra=Some([1, null])), Item(nome=, preco=0.5, extra=Nothing)], prazo=Nothing, pago=False, tags=[\'x\'], livre={"a": 1, "b": "c"}))',
+            "Ok(8.5)", "['x']", "true", "Caixa(v=[1], xs=[[2]], o=Nothing)", "Ok([Some(1), Nothing])", "[Ok([Some(2)])]", "Ok(5)", "Err(esperado int, recebido string)", "Ok([1, {}])"])
+        self.assertEqual(run_typed("fn from_json(x: int) -> int { return x + 1 }; print(from_json(1))"), ["2"])
+
+    def test_json_with_a_default_that_fails(self):
+        with self.assertRaisesRegex(ValueError, r"^Linha 1, coluna 21: divisão por zero\n  em from_json \(linha 1, coluna 58\)$"):
+            run_typed('struct R { x: int = 1 // 0 }; let r: Result[R, string] = from_json("{}")')
+
+    def test_json_tells_where_a_value_is_wrong(self):
+        source = "struct A { x: int, d: dict[string, float] }; struct B { a: list[A], b: Option[bool] }; let r: Result[B, string] = from_json("
+        for text, problem in {
+            "[]": "esperado B, recebido lista", '{"b": true}': "falta o campo a", '{"a": [{"x": 1, "d": {}}, {"d": {}}]}': "a[1]: falta o campo x", '{"a": {}}': "a: esperado list[A], recebido objeto",
+            '{"a": [{"x": 1, "d": {"é \\"b": true}}]}': 'a[0].d["é \\"b"]: esperado float, recebido bool', '{"a": [{"x": 9223372036854775808}]}': "a[0].x: inteiro fora de 64 bits",
+            '{"a": [], "b": 1}': "b: esperado bool, recebido int", '{"a": [null]}': "a[0]: esperado A, recebido null", '{"a": [{"x": 2.0}]}': "a[0].x: esperado int, recebido float",
+            '{"a": [{"x": 1, "d": {"k": 1' + "0" * 400 + "}}]}": 'a[0].d["k"]: número fora do intervalo de float', "{": "JSON inválido na linha 1, coluna 2: esperado um nome entre aspas duplas"}.items():
+            with self.subTest(text=text):
+                self.assertEqual(run_typed(source + json.dumps(text, ensure_ascii=False) + "); print(unwrap_err(r))"), [problem])
+
+    def test_json_needs_a_type_that_it_can_read(self):
+        types = "struct P { x: int }; enum E { A, B }; struct Q { ps: list[P], e: E }; "
+        for source, message in {
+            'let a = from_json("1")': r"precisa do tipo que vai ler, como em let lido: Result\[Tipo, string\]", 'let a: P = from_json("1")': r"Result\[P, string\]", 'print(unwrap(from_json("1")))': "precisa do tipo",
+            'let a: Result[Q, string] = from_json("1")': "lido de JSON: E, dentro de Q; use string e match", 'let a: set[int] = unwrap(from_json("1"))': r"set\[int\]; use uma lista",
+            'let a: (int, int) = unwrap(from_json("1"))': "use uma lista ou uma estrutura", 'let a: Result[dict[int, int], string] = from_json("1")': "os nomes precisam ser string",
+            'let a: Result[P, int] = from_json("1")': r"esperado Result\[P, int\], recebido Result\[P, string\]", "let a: Result[P, string] = from_json(1)": "exige string ou json, recebido int",
+            'let a: Result[P, string] = from_json("1", 2)': "espera 1 argumento", 'fn f[T](t: string) -> Result[T, string] { return from_json(t) }': "lido de JSON: T"}.items():
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
+                compile_typed(types + source)
+
     def test_json_inside_other_values(self):
         source = """let um = unwrap(json_parse("[1]")); let sim = unwrap(json_parse("[true]")); let real = unwrap(json_parse("[1.0]"))
 print([um]); print(json_stringify({"a": [um, sim]})); print(um == sim); print(um == real); print(um in [sim]); print([um] == [real])"""

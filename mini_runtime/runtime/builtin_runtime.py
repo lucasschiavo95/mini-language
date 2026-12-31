@@ -13,7 +13,7 @@ from mini_runtime.runtime.operations import OPERATIONS, execute_binary
 from mini_runtime.runtime.policy.capabilities import check_builtin
 from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.stdlib import call as call_script
-from mini_runtime.semantics.builtin_catalog import AUTOMATION, COMPARE, FORMAT, JSON_READERS, JSON_VALUE, SCRIPT_NAMES, check_arity
+from mini_runtime.semantics.builtin_catalog import AUTOMATION, COMPARE, FORMAT, FROM_JSON, JSON_READERS, JSON_VALUE, SCRIPT_NAMES, check_arity
 from mini_runtime.semantics.type_algebra import JsonValue, Variant
 
 HANDLERS = {}
@@ -248,6 +248,11 @@ def json_stringify(name, args, context):
 @handler("to_json", JSON_VALUE)
 def to_json(name, args, context):
     return json_text.convert(args[0])
+
+
+@handler(FROM_JSON)
+def from_json(name, args, context):
+    raise ValueError("from_json precisa do tipo que vai ler, que só o verificador conhece")
 
 
 @handler("json_get")

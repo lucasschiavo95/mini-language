@@ -26,6 +26,8 @@ AUTOMATION_SIGNATURES = {
 
 # It gives the text of a value with a format. No program can write its name.
 FORMAT = "(format)"
+FROM_JSON = "from_json"
+JSON_READ = "(from_json)"  # What from_json becomes once the checker knows the type to read, which is the second argument.
 JSON_VALUE = "(json)"  # It gives a value of a literal as json, even if the program has a function named to_json.
 COMPARE = "(assert)"  # An assert that tells the compared values, which only mini test creates.
 # What each function that reads a json value gives, inside an Option.
@@ -37,11 +39,11 @@ CORE_ARITIES = {
     **dict.fromkeys(("len", "sqrt", "abs", "Some", "Ok", "Err", "is_some", "is_ok",
                      "unwrap", "unwrap_err", "keys", "upper", "lower", "trim",
                      "read_text", "try_read_text", "parse_int", "parse_float",
-                     "assert", "json_parse", "json_stringify", "to_json", JSON_VALUE, "http_get", "to_int", "to_float", "to_string", "freeze", "thaw", "fail"), 1),
+                     "assert", "json_parse", "json_stringify", "to_json", FROM_JSON, JSON_VALUE, "http_get", "to_int", "to_float", "to_string", "freeze", "thaw", "fail"), 1),
     "Nothing": 0,
     FORMAT: 5,
     COMPARE: 3,
-    **dict.fromkeys(("value_or", "write_text", "get", "json_get"), 2),
+    **dict.fromkeys(("value_or", "write_text", "get", "json_get", JSON_READ), 2),
 }
 # Other numbers of arguments that built-ins accept: the base of an integer, and the format of older files, without marks.
 OTHER_COUNTS = {("parse_int", 2), (FORMAT, 4)}
@@ -54,7 +56,7 @@ FUNCTIONAL = {"map": 2, "filter": 2, "sort_by": 2, "any": 2, "all": 2, "count": 
 # The only built-in with named arguments, which are the fields of a structure that change in the copy.
 COPY = "copy"
 ZIP = "zip"  # Its result has tuples, whose structure the parser declares.
-BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS, *FUNCTIONAL, COPY} - {FORMAT, COMPARE, JSON_VALUE}
+BUILTINS = {*AUTOMATION, *SCRIPT_NAMES, *CORE_ARITIES, *TASK_ACTIONS, *TASK_STARTERS, *FUNCTIONAL, COPY} - {FORMAT, COMPARE, JSON_READ, JSON_VALUE}
 # Added after programs could already use these names. A declaration in the program replaces them.
 REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replace",
                         "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float",
@@ -62,7 +64,7 @@ REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replac
                         "regex_test", "regex_find", "regex_find_all", "regex_replace",
                         "sum", "read_line", "move_file", "delete_file", "repeat", "unique", "char_code", "char_from_code",
                         "set", "add", "union", "intersection", "difference",
-                        "json_as_float", "json_as_bool", "json_as_list", "json_keys", "to_json", ZIP, COPY, *FUNCTIONAL}
+                        "json_as_float", "json_as_bool", "json_as_list", "json_keys", "to_json", FROM_JSON, ZIP, COPY, *FUNCTIONAL}
 RESERVED_BUILTINS = BUILTINS - REPLACEABLE_BUILTINS
 # Calls that never come back to the next statement.
 ENDING_BUILTINS = {"fail", "exit"}

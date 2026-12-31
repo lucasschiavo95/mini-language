@@ -19,7 +19,7 @@ FUNCTIONS = {
     **dict.fromkeys(("join", "implode"), "use join_text(textos, separador)"),
     **dict.fromkeys(("contains", "includes", "has"), "use valor in lista, que também aceita dicionário e conjunto"),
     **dict.fromkeys(("stringify", "dumps", "json_dumps", "json_encode", "to_dict"), "use json_stringify(valor), ou to_json(valor) para o tipo json"),
-    **dict.fromkeys(("loads", "json_loads", "json_decode", "parse_json", "from_json"), "use json_parse(texto)"),
+    **dict.fromkeys(("loads", "json_loads", "json_decode", "parse_json", "json_read"), "use from_json(texto) para ler uma estrutura, ou json_parse(texto)"),
     "ord": "use char_code(texto)", "chr": "use char_from_code(codigo)",
     "hex": 'use $"{numero:x}"', "bin": 'use $"{numero:b}"', "oct": 'use $"{numero:o}"',
     "distinct": "use unique(lista) para tirar os repetidos", "Set": "use set(lista)",

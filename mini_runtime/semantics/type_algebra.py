@@ -1,5 +1,6 @@
 """Type names, runtime values and the rules that relate them."""
 import json
+import re
 from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -116,6 +117,11 @@ class FunctionValue:
 
     def __deepcopy__(self, memo):
         return FunctionValue(self.name, self.code, self.type_name, deepcopy(self.captures, memo), self.bindings)
+
+
+def short_type(kind):
+    """Return a type without the names of the modules."""
+    return re.sub(r"\w+\.", "", kind)
 
 
 def generic(name, *args):
