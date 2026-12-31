@@ -2,8 +2,9 @@
 from mini_runtime.frontend.ast_nodes import NODE_FIELDS
 
 MAX_SOURCE_BYTES = 2_000_000
-MAX_TREE_DEPTH = 128
+MAX_TREE_DEPTH = 500
 MAX_TREE_NODES = 100_000
+MAX_NESTING = 128  # Brackets, or defaults of structures, one inside another.
 
 
 def read_source(path):

@@ -2,6 +2,7 @@
 import math
 
 from mini_runtime.runtime.collections_ops import COLLECTION_OPS, current_item, iterate, take
+from mini_runtime.runtime.depth import allow_depth
 from mini_runtime.runtime.display import text_of
 from mini_runtime.runtime.environment import Environment, TypedEnvironment, boolean
 from mini_runtime.runtime.errors import FAILURES, MiniRuntimeError, explained
@@ -16,6 +17,7 @@ DECLARATIONS = {"DEF", "EXTERN", "STRUCT", "ENUM"}
 
 
 def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_event=None, trace=None, limits=None, budget=None):
+    allow_depth()
     owner = budget is None
     if owner:
         budget = Budget(limits or Limits(max_steps=None if max_steps == 0 else max_steps), local=True)

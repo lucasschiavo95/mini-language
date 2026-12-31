@@ -237,7 +237,7 @@ class NativeStatements:
         with self.at(node.iterable.token):
             self.line(f'if ({end} > {start} && (uint64_t){end} - (uint64_t){start} > UINT64_C(1000000)) fail("range excede 1000000 elementos");')
         name = self.unique("v")
-        with self.braces(f"for (volatile int64_t {name} = {start}; {name} < {end}; {name} = add_i({name}, 1)) {{"):
+        with self.braces(f"for (int64_t volatile {name} = {start}; {name} < {end}; {name} = add_i({name}, 1)) {{"):
             self.collect()
             with self.loop() as loop:
                 self.with_names(node.body, scope, symbols, {node.name: ("int", name)})

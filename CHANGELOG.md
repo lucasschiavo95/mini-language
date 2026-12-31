@@ -3,7 +3,22 @@
 ## 2.57.0
 
 - Uma tupla de `int`, `bool`, `string` ou outras tuplas assim serve de chave de dicionário e de valor de conjunto, como em
-  `dict[(int, int), string]` e `set[(string, int)]`, na VM e em C.
+  `dict[(int, int), string]` e `set[(string, int)]`, na VM e em C. `for (x, y), valor in mapa` separa a chave.
+- Uma função pode chamar a si mesma até 3000 vezes, e não 200. Quem precisa do limite antigo usa `--max-depth 200`. No Python
+  3.10, o limite continua em 200.
+- Uma lista encadeada com milhares de nós pode ser comparada, mostrada e mudada na VM. Antes, dava "Limite de recursão atingido".
+- Em C, uma recursão sem fim para com `Limite de chamadas atingido` e a linha. Antes, o executável caía sem dizer nada.
+- Os executáveis são compilados com `-O2`, e os números de funções sem `try` ficam em registradores. Um laço de contas roda 4
+  vezes mais rápido que antes.
+- Na VM, um programa começa 20% mais rápido, contar em um dicionário leva um terço do tempo, e chamadas de funções, `map` e
+  `sort_by` levam cerca de um quarto a menos.
+- Novos avisos, que não impedem a execução: um comando que nunca é executado, uma variável local que nada lê, uma função `main`
+  que ninguém chama e um tipo que nenhum valor pode ter.
+- O código aceita cerca de 240 `else if` seguidos, e não 61, e contas com cerca de 490 partes, e não 126.
+- Os erros de tipo apontam para o tipo, e não para o começo do comando. Há dicas novas para `1 < x < 3`, `if x = 1`, `x := 1`,
+  `f"..."`, `int[]`, `x as float`, `print "a"`, `for i = 0; ...` e para um nome solto em `match`.
+- Em C, `unwrap` mostra o erro também quando ele é uma estrutura, um enum ou uma lista.
+- Um erro com a mensagem vazia, `fail("")`, chega vazio ao `catch`. Antes, chegava com a linha na frente quando passava por uma função.
 
 ## 2.56.0
 

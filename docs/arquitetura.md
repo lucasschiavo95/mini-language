@@ -77,7 +77,9 @@ A VM delega instruções de coleções a `collections_ops.py` e operadores a `op
 Em `collections_ops.py`, `COLLECTION_OPS` associa cada instrução à sua função.
 Escopos ficam em `environment.py`, a validação de mutações em `mutations.py`
 e os erros com posição e pilha de chamadas em `errors.py`.
-O texto de um valor, em `print`, nos erros e no depurador, vem de `display.py`.
+O texto de um valor, em `print`, nos erros e no depurador, vem de `display.py`, e a comparação, de `equality.py`. Os dois
+percorrem o valor com uma lista do que falta, sem recursão, para que uma estrutura encadeada não tenha limite de tamanho.
+`depth.py` diz quantas chamadas podem ficar abertas, e `lazy.py` só carrega um módulo do Python quando um programa o usa.
 
 O verificador recusa tipos incompletos e parâmetros sem tipo, então um programa aprovado por ele não precisa de outra
 conferência em execução. `Code.typed` guarda essa aprovação, e a VM usa `TypedEnvironment`, que não percorre os elementos de

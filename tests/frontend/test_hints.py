@@ -10,6 +10,15 @@ class HintTests(unittest.TestCase):
     def test_syntax_of_other_languages(self):
         for source, message in {
             "if true { } elif false { }": "use else if",
+            "let a = 1; print(0 < a < 3)": "compare duas vezes",
+            "let a = 1; if a = 1 { }": "para comparar, use ==",
+            "x := 1": "use let x = valor",
+            'print(f"a")': r'use \$"\{valor\}"',
+            "if (true) print(1)": "ficam sempre entre chaves",
+            "for i = 0; i < 3; i += 1 { }": r"use for i in range\(fim\)",
+            "let a = 1 as float": r"use as_float\(numero\)",
+            'print "a"': r"use print\(valor\)",
+            "let a: int[] = [1]": r"use list\[int\]",
             "def f() { }": "use fn nome",
             "var x = 1": "use let",
             'throw "x"': "use fail",

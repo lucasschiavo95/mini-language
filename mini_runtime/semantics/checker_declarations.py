@@ -8,7 +8,7 @@ from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import collect
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import NO_VALUE
-from mini_runtime.semantics.typesystem import RESERVED_BUILTINS, RESERVED_TYPES
+from mini_runtime.semantics.typesystem import RESERVED_BUILTINS, RESERVED_TYPES, is_tuple, split_type
 
 
 def reserved(name):
@@ -110,7 +110,31 @@ class DeclarationChecks:
         for function in self.functions.values():
             if not isinstance(function, Extern):
                 self.check_body(function)
+                if function.name == "main" and not hasattr(function, "module") and not getattr(function, "called", True):
+                    self.warn(function, "main nunca é chamada; o arquivo é executado de cima para baixo, então escreva main() depois dela")
+        self.warn_impossible([node for node in nodes if isinstance(node, (Struct, Enum))])
         self.declare_field_defaults()
+
+    def warn_impossible(self, nodes):
+        """Warn about types that need a value of themselves before the first one exists."""
+        possible, pending = set(), nodes
+
+        def exists(kind):
+            base, args = split_type(kind)
+            if base == "Result" or is_tuple(base):
+                return (any if base == "Result" else all)(map(exists, args))
+            return base in possible or base not in names
+
+        names = {node.name for node in nodes}
+        while True:
+            choices = {node.name: [node.fields] if isinstance(node, Struct) else [fields for _, fields in node.variants] for node in pending}
+            found = {name for name, options in choices.items() if any(all(exists(kind) for _, kind in fields) for fields in options)}
+            if not found:
+                break
+            possible |= found
+            pending = [node for node in pending if node.name not in found]
+        for node in pending:
+            self.warn(node, f"nenhum valor de {node.name} pode existir, porque ele exige outro {node.name} pronto; use Option ou list em um dos campos")
 
     def check_body(self, function):
         self.type_vars, self.return_type = set(function.type_params), function.result_type

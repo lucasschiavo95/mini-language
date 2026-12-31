@@ -115,7 +115,7 @@ terceiros, leia [segurança](docs/seguranca.md).
 | Comando | O que faz |
 | --- | --- |
 | `mini run arquivo.mini` | Verifica os tipos e executa |
-| `mini check arquivo.mini` | Verifica os tipos e avisa sobre falhas ignoradas, sem executar |
+| `mini check arquivo.mini` | Verifica os tipos e avisa sobre falhas ignoradas e código sem efeito, sem executar |
 | `mini fmt arquivo.mini` | Formata o código |
 | `mini test` | Executa os blocos `test` e os arquivos `test_*.mini` |
 | `mini repl` | Abre o modo interativo |

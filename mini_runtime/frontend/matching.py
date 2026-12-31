@@ -132,7 +132,9 @@ class Cases:
         if len(families) > 1:
             first = family(next(pattern for pattern in patterns if family(pattern)))
             token = next(pattern.token for pattern in patterns if family(pattern) not in (first, None))
-            raise SourceError("os casos de um match devem ser do mesmo tipo", token)
+            name = next((pattern for pattern in patterns if family(pattern) == "enum" and pattern.parts is None), None)
+            hint = f"; {name.name} é lido como uma variante, e else recebe os outros valores" if name else ""
+            raise SourceError(f"os casos de um match devem ser do mesmo tipo{hint}", name.token if name else token)
         kind = self.known(kind, patterns)
         inside = {}
         for pattern in patterns:

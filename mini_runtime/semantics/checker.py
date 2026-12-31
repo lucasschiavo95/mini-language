@@ -59,6 +59,14 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
     def error(self, node, message):
         raise SourceError(self.written(node, message), node.token)
 
+    def type_error(self, node, kind, message):
+        """Report a type at the place where the statement names it."""
+        written = self.written(node, split_type(kind)[0])
+        for tokens in getattr(node, "type_names", ()):
+            if ".".join(token.value for token in tokens) == written:
+                raise SourceError(self.written(node, message), tokens[0])
+        self.error(node, message)
+
     def warn(self, node, message):
         place = node.token.source, node.token.line, node.token.col
         self.warnings.setdefault(place, SourceWarning(self.written(node, message), node.token))
@@ -87,24 +95,24 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
                 self.validate_type(node, arg, variables)
         elif base in TYPE_ARITIES:
             if len(args) != TYPE_ARITIES[base]:
-                self.error(node, f"quantidade incorreta de tipos em {name}")
+                self.type_error(node, name, f"quantidade incorreta de tipos em {name}")
             if base in KEY_PROBLEMS and not is_key(args[0], *variables):
-                self.error(node, key_problem(base, args[0]))
+                self.type_error(node, name, key_problem(base, args[0]))
             if base == "Frozen" and (split_type(args[0])[0] not in ("list", "dict") or not freezable(args[0])):
-                self.error(node, "Frozen exige lista ou dicionário de valores primitivos")
+                self.type_error(node, name, "Frozen exige lista ou dicionário de valores primitivos")
             for arg in args:
                 self.validate_type(node, arg, variables)
         elif self.declared_type(name):
             params = self.type_params.get(base, ())
             if len(args) != len(params):
                 hint = f"exige {len(params)} tipo{'s' * (len(params) != 1)}, como em {base}[{', '.join(['int'] * len(params))}]"
-                self.error(node, f"{base} {hint if params else 'não recebe tipos'}")
+                self.type_error(node, name, f"{base} {hint if params else 'não recebe tipos'}")
             for arg in args:
                 self.validate_type(node, arg, variables)
             self.refuse_keys(node, name)
         elif args or base not in {"int", "float", "bool", "string", "json", *variables}:
             candidates = {"int", "float", "bool", "string", "json", *TYPE_ARITIES, *self.structs, *self.enums, *variables}
-            self.error(node, f"tipo desconhecido: {name}" + (advice(TYPES, base) or self.suggestion(node, name, candidates)))
+            self.type_error(node, name, f"tipo desconhecido: {name}" + (advice(TYPES, base) or self.suggestion(node, name, candidates)))
 
     def common(self, node, types, label):
         result = "?"

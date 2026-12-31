@@ -70,7 +70,7 @@ class DeclaredTypes:
             base, args = split_type(current)
             if base in ("dict", "set") and args and self.never_key(args[0]):
                 self.valid_types.clear()
-                self.error(node, f"{kind} teria {current}, mas {KEY_PROBLEMS[base]}")
+                self.type_error(node, kind, f"{kind} teria {current}, mas {KEY_PROBLEMS[base]}")
             pending.extend(self.held_types(current))
 
     def refuse_growth(self, nodes):

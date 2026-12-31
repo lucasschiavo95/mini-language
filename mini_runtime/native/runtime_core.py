@@ -20,6 +20,14 @@ static bool text_ends_with(const char *text, const char *suffix) {
 }
 #include <stddef.h>
 #include <setjmp.h>
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <intrin.h>
+#endif
+#ifdef _WIN32
+__declspec(dllimport) void __stdcall GetCurrentThreadStackLimits(uintptr_t *low, uintptr_t *high);
+#else
+#include <sys/resource.h>
+#endif
 
 typedef struct MiniRoots { struct MiniRoots *prev; void * volatile *slots; size_t count; } MiniRoots;
 static MiniRoots *mini_roots = NULL;
@@ -39,9 +47,11 @@ static int mini_argc = 0;
 static char **mini_argv = NULL;
 /* An exit goes through the handlers as an error without a message, whose place points to its code in this table. */
 static const char mini_codes[256] = {0};
+/* What is printed goes here instead when the text of a value is part of a message. */
+static struct { char *text; size_t used, room; bool on; } mini_put;
 /* Go to the innermost handler, which receives the message without the place. */
 static void mini_raise(const char *place, const char *message) {
-    mini_error_place = place; mini_error = message;
+    mini_error_place = place; mini_error = message; mini_put.on = false;
     if (mini_handler) {
         mini_unwind_scratch(mini_handler->scratch_mark);
         mini_roots = mini_handler->roots;
@@ -59,6 +69,28 @@ static void program_exit(int64_t code) {
 }
 /* Fail for a reason that has nothing to do with the position. */
 static void stop(const char *message) { mini_raise("", message); }
+/* The end of the stack, less the room that the runtime itself may need. */
+static uintptr_t mini_stack_floor = 0;
+#if defined(__GNUC__)
+#define STACK_HERE() ((uintptr_t)__builtin_frame_address(0))
+#else
+#define STACK_HERE() ((uintptr_t)_AddressOfReturnAddress())
+#endif
+static void find_stack(void) {
+#ifdef _WIN32
+    uintptr_t low, high;
+    GetCurrentThreadStackLimits(&low, &high);
+    mini_stack_floor = low + 131072;
+#else
+    struct rlimit limit;
+    uintptr_t size = getrlimit(RLIMIT_STACK, &limit) || limit.rlim_cur > 67108864 ? 67108864 : (uintptr_t)limit.rlim_cur;
+    mini_stack_floor = STACK_HERE() - size + (size > 1048576 ? 262144 : size / 4);
+#endif
+}
+/* Stop before a recursion without an end takes all of the stack. */
+static void need_stack(void) {
+    if (STACK_HERE() < mini_stack_floor) fail("Limite de chamadas atingido");
+}
 static void no_memory(void) { stop("Memória insuficiente"); }
 static void too_long(void) { stop("Limite de tamanho de string atingido"); }
 typedef union MiniAllocation MiniAllocation;

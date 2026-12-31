@@ -1,4 +1,4 @@
-# Especificação do Mini 2.39
+# Especificação do Mini 2.40
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -64,6 +64,12 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   `Ok` e `Err` sai sem aspas, e dentro de lista, dicionário, conjunto ou tupla sai entre aspas simples.
 - `let _ = valor` e `_ = valor` calculam o valor e não o guardam. `_` não pode ser lido depois.
 - Um comando que só calcula um `Result`, ou uma lista deles, gera um aviso, que não impede a execução.
+  Também geram aviso um comando depois de outro que sempre sai, uma variável local que nada lê, uma função `main` que ninguém
+  chama e um tipo que nenhum valor pode ter.
+- Uma função pode chamar a si mesma, direta ou indiretamente. Quando as chamadas passam do limite, o programa para com
+  `Limite de chamadas atingido`, que `catch` recebe. O limite é de 3000 na VM (200 no Python 3.10) e, em C, o do tamanho da pilha do sistema.
+- Um valor dentro de outro não tem limite de profundidade: uma lista encadeada com milhares de nós pode ser comparada, mostrada
+  e mudada como qualquer valor.
 - No começo de um comando, `if` e `match` são comandos, e o valor dos blocos é ignorado.
 - Um valor de `enum` tem uma única variante e não muda depois de criado. Dois
   valores são iguais se têm a mesma variante e campos iguais. Variáveis não

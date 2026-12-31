@@ -7,7 +7,7 @@ from mini_runtime.frontend.ast_nodes import (
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.matching import VARIANTS
-from mini_runtime.frontend.source import MAX_TREE_DEPTH, MAX_TREE_NODES, validate_tree
+from mini_runtime.frontend.source import MAX_NESTING, MAX_TREE_DEPTH, MAX_TREE_NODES, validate_tree
 from mini_runtime.semantics.type_algebra import is_tuple
 
 
@@ -169,7 +169,7 @@ class Defaults:
             value = dict(target.defaults)[name]
             if place in self.open:
                 raise SourceError(f"o valor padrão de {name} em {target.name} depende dele mesmo", value.token)
-            if len(self.open) > MAX_TREE_DEPTH:
+            if len(self.open) > MAX_NESTING:
                 raise ValueError("Os valores padrão excedem a profundidade máxima")
             self.open.add(place)
             self.sizes[place] = self.complete(value)

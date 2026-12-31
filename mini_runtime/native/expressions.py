@@ -12,7 +12,7 @@ from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.builtin_catalog import COPY, JSON_READ, ZIP
 from mini_runtime.semantics.builtin_signatures import JSON_WRITERS
 from mini_runtime.semantics.checker_json import literal_type
-from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, is_tuple, merge_types, split_type, tuple_name
+from mini_runtime.semantics.typesystem import FUNCTIONAL, PRIMITIVES, collection, is_list, is_tuple, merge_types, split_type, tuple_name
 
 SCALARS = ("int", "float", "bool")
 INTEGER_HELPERS = {"+": "add_i", "-": "sub_i", "*": "mul_i", "%": "mod_i", "//": "idiv_i", "<<": "shl_i", ">>": "shr_i"}
@@ -33,26 +33,26 @@ class NativeExpressions:
         """Print a value like the VM does, without a line break."""
         base, args = split_type(kind)
         if kind == "int":
-            self.line(f'printf("%" PRId64, {value});')
+            self.line(f"print_int_inline({value});")
         elif kind == "float":
             self.line(f"print_float_inline({value});")
         elif kind == "bool":
-            self.line(f'fputs({value} ? "true" : "false", stdout);')
+            self.line(f'put({value} ? "true" : "false");')
         elif kind == "string":
-            self.line(f"print_repr_text({value});" if quoted else f"fputs({value}, stdout);")
+            self.line(f"print_repr_text({value});" if quoted else f"put({value});")
         elif kind == "json":
             self.parts.update(dict.fromkeys(OPTIONAL["json"]))
-            self.line(f"fputs(json_text({value}), stdout);")
+            self.line(f"put(json_text({value}));")
         elif base in ("list", "dict", "set"):
             self.display_collection(base, args, value)
         elif base == "Frozen" and not quoted:
-            self.line('fputs("Frozen(", stdout);')
+            self.line('put("Frozen(");')
             self.display(args[0], value)
-            self.line("putchar(')');")
+            self.line('put(")");')
         elif base in ("Option", "Result"):
             self.display_variant(base, args, value)
         elif base == "fn":
-            self.line(f"fputs({value}->label, stdout);")
+            self.line(f"put({value}->label);")
         elif kind == "?":
             self.line('stop("Valor inválido");')
         elif self.checker.declared_type(kind):
@@ -78,13 +78,13 @@ class NativeExpressions:
         apart = is_tuple(owner)
         name, labels = ("", [""] * len(fields)) if apart else (name, [f"{field}=" for field in fields])
         if bare and not fields:
-            self.line(f'fputs("{name}", stdout);')
+            self.line(f'put("{name}");')
             return
-        self.line(f'fputs("{name}(", stdout);')
+        self.line(f'put("{name}(");')
         for i, (field, kind) in enumerate(fields.items()):
-            self.line(f'fputs("{", " if i else ""}{labels[i]}", stdout);')
+            self.line(f'put("{", " if i else ""}{labels[i]}");')
             self.display(kind, self.read_field(owner, kind, f"{place}f_{field}"), quoted=apart)
-        self.line("putchar(')');")
+        self.line('put(")");')
 
     def display_collection(self, base, args, value):
         index = self.unique("display")
@@ -92,11 +92,11 @@ class NativeExpressions:
         if base != "list":
             self.line(f"dict_pack({value});")
         if base == "set":
-            self.line(f'if (!{value}->len) fputs("set()", stdout); else putchar(\'{{\');')
+            self.line(f'if (!{value}->len) put("set()"); else put("{{");')
         else:
-            self.line(f"putchar('{opening}');")
+            self.line(f'put("{opening}");')
         with self.braces(f"for (size_t {index} = 0; {index} < {value}->len; ++{index}) {{"):
-            self.line(f'if ({index}) fputs(", ", stdout);')
+            self.line(f'if ({index}) put(", ");')
             entry = f"{value}->items[{index}]"
             if base == "list":
                 self.display(args[0], self.temp(args[0], unbox(args[0], entry)), True)
@@ -105,21 +105,21 @@ class NativeExpressions:
                 item = self.temp(args[1], unbox(args[1], f"{entry}.value")) if base == "dict" else None
                 self.display(args[0], key, True)
                 if base == "dict":
-                    self.line('fputs(": ", stdout);')
+                    self.line('put(": ");')
                     self.display(args[1], item, True)
-        self.line(f"{f'if ({value}->len) ' if base == 'set' else ''}putchar('{closing}');")
+        self.line(("if (%s->len) " % value if base == "set" else "") + f'put("{closing}");')
 
     def display_variant(self, base, args, value):
-        self.line(f'if ({value}->tag == 0) fputs("Nothing", stdout);')
+        self.line(f'if ({value}->tag == 0) put("Nothing");')
         labels = ("Some",) if base == "Option" else ("Ok", "Err")
         for label, inner in zip(labels, args):
             with self.braces(f"else if ({value}->tag == {VARIANT_TAGS[label]}) {{"):
-                self.line(f'fputs("{label}(", stdout);')
+                self.line(f'put("{label}(");')
                 if inner == "?":
                     self.line('stop("Valor inválido");')
                 else:
                     self.display(inner, self.temp(inner, unbox(inner, f"{value}->value")))
-                self.line("putchar(')');")
+                self.line('put(")");')
         self.line('else stop("Valor inválido");')
 
     def expr(self, node, scope, symbols):
@@ -282,7 +282,7 @@ class NativeExpressions:
         found, index = self.temp("int", "-1"), self.unique("idx")
         with self.braces(f"for (size_t {index} = 0; {found} < 0 && {index} < {container}->len; ++{index}) {{"):
             element = self.temp(kind, unbox(kind, f"{container}->items[{index}]"))
-            self.line(f"if ({self.equality.compare(common, element, item, 'NULL')}) {found} = (int64_t){index};")
+            self.line(f"if ({self.equality.compare(common, element, item)}) {found} = (int64_t){index};")
         return found
 
     def find(self, kind, types, args):
@@ -301,7 +301,7 @@ class NativeExpressions:
                 common = merge_types(*operands)
                 if common is None:
                     raise ValueError("Tipos incompatíveis na comparação nativa")
-                equal = self.equality.compare(common, left, right, "NULL")
+                equal = self.equality.compare(common, left, right)
                 return equal if op == "==" else f"(!{equal})"
         if operands[0] == "string":
             return f"text_add({left}, {right})" if op == "+" else f"(strcmp({left}, {right}) {op} 0)"
@@ -349,7 +349,18 @@ class NativeExpressions:
             return self.temp(kind, (self.json.stringify if kind == "string" else self.json.convert)(types[0], args[0]))
         if name not in BUILTIN_CALLS:
             raise ValueError(f"Função não suportada no backend C: {name}")
+        if name == "unwrap" and types[0].startswith("Result["):
+            self.show_failure(split_type(types[0])[1][-1], args[0])
         return self.temp(kind, BUILTIN_CALLS[name](kind, types, args))
+
+    def show_failure(self, kind, result):
+        """Stop with the text of an error that is not a basic value, which only its type can write."""
+        if kind in PRIMITIVES or kind == "?":
+            return
+        with self.braces(f"if ({result}->tag == {VARIANT_TAGS['Err']}) {{"):
+            self.line('put_start("unwrap falhou: Err(");')
+            self.display(kind, self.temp(kind, unbox(kind, f"{result}->value")))
+            self.line('put_fail(")");')
 
     def zip_call(self, kind, first, second):
         """Emit the loop that joins two lists in a list of tuples, whose fields keep values as a list does."""

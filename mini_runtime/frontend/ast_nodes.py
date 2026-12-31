@@ -13,8 +13,13 @@ class NodeFields(dict):
 NODE_FIELDS = NodeFields()
 
 
+def described(self):
+    return f"{type(self).__name__}({', '.join(f'{name}={getattr(self, name)!r}' for name in NODE_FIELDS[type(self)])})"
+
+
 def node(kind):
-    """Give a class of nodes its constructor. Nothing compares or prints them, and each method would delay the start of every program."""
+    """Give a class of nodes its constructor. Making the other methods for each class would delay the start of every program."""
+    kind.__repr__ = described
     return dataclass(eq=False, repr=False)(kind)
 
 

@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.39 specification."""
+"""Executable examples for the Mini 2.40 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.39"
+SPEC_VERSION = "2.40"
 CASES = [
     (r'struct P { x: float, o: Option[int], ys: list[int] = [7] }; let r: Result[list[P], string] = from_json("[{\"x\": 1, \"z\": 0}, {\"x\": 2.5, \"o\": 3, \"ys\": []}]"); print(r)',
      ["Ok([P(x=1.0, o=Nothing, ys=[7]), P(x=2.5, o=Some(3), ys=[])])"], None),
@@ -216,6 +216,13 @@ CASES = [
     ("let d: dict[int, list[int]] = {x: [] for x in [1, 2]}; append(d[1], 3); print(d)", ["{1: [3], 2: []}"], None),
     ("print({1.5: x for x in [1]})", None, "chaves de dicionário devem ser"),
     ("print({x for x in [1]})", None, "use set([x for x in xs])"),
+    ("fn f(n: int) -> int { return f(n + 1) }; try { print(f(0)) } catch e { print(\"fim\") }", ["fim"], None),
+    ("fn f(n: int) -> int { return f(n + 1) }; print(f(0))", None, "Limite de chamadas atingido"),
+    ("struct N { v: int, r: Option[N] }; fn m(n: int) -> Option[N] { let l: Option[N] = Nothing(); for i in range(n) { l = Some(N(i, l)) }; "
+     "return l }; print(m(5000) == m(5000)); print(m(5000) == m(4999)); print(m(2))",
+     ["true", "false", "Some(N(v=1, r=Some(N(v=0, r=Nothing))))"], None),
+    ("print(1 < 2 < 3)", None, "compare duas vezes"),
+    ("match 5 { 1 { } n if n > 3 { } else { } }", None, "else recebe os outros valores"),
 ]
 
 

@@ -12,6 +12,7 @@ from mini_runtime.semantics.builtin_catalog import COPY, FORMAT, FROM_JSON, JSON
 from mini_runtime.semantics.builtin_signatures import JSON_WRITERS, builtin_type
 from mini_runtime.semantics.checker_functions import is_function
 from mini_runtime.semantics.checker_json import literal_type
+from mini_runtime.semantics.checker_statements import returns_value
 from mini_runtime.semantics.checker_types import key_problem
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, bind_type, complete_bindings, described_type, element_type, generic, is_key, is_list, list_type,
@@ -23,7 +24,9 @@ class CallChecks:
     def type_of_Call(self, node, scope, expected=None):
         result = self.call_type(node, scope, expected)
         if result is None:
-            self.error(node, f"{node.name} não retorna valor")
+            function = self.functions.get(node.name)
+            missing = isinstance(function, Function) and returns_value(function.body)
+            self.error(node, f"{node.name} não " + ("declara o tipo que retorna; escreva -> e o tipo depois dos parâmetros" if missing else "retorna valor"))
         return result
 
     def type_of_CallValue(self, node, scope):

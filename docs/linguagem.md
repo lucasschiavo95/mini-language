@@ -747,7 +747,14 @@ match delete_file("saida/antigo.txt") {   # trata a falha
 let _ = delete_file("saida/antigo.txt")   # ignora de propósito
 ```
 
-O `try` não substitui isso: `catch` recebe erros que param o programa, e não um `Err`. O nome `_` não guarda o valor, então
+A Mini também avisa sobre o que roda, mas dificilmente é o que se queria:
+
+- um comando que nunca é executado, porque o anterior sempre sai, como depois de `return`, `break` ou `fail`;
+- uma variável ou constante local que nada lê;
+- uma função `main` que ninguém chama, já que o arquivo é executado de cima para baixo;
+- um tipo que nenhum valor pode ter, como `struct No { proximo: No }`, que exige outro `No` já pronto.
+
+O `try` não substitui o cuidado com os resultados: `catch` recebe erros que param o programa, e não um `Err`. O nome `_` não guarda o valor, então
 `let _ = ...` pode se repetir.
 
 ### Listas e dicionários criados com `for`

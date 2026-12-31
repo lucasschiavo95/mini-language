@@ -43,7 +43,7 @@ substitui isolamento do sistema operacional. Executáveis C não a aplicam.
 
 ## Limites da VM
 
-Por padrão, a VM permite 50 milhões de instruções, 200 chamadas aninhadas,
+Por padrão, a VM permite 50 milhões de instruções, 3000 chamadas aninhadas,
 32 tarefas, 8 workers por chamada paralela e 1 milhão de elementos em `range`.
 O orçamento de instruções é compartilhado com tarefas. As opções globais
 vêm antes do comando.
@@ -51,6 +51,9 @@ vêm antes do comando.
     mini --max-steps 100000 --max-depth 100 run examples/linguagem/exemplo.mini
     mini --max-tasks 4 --workers 2 --max-range 10000 run examples/linguagem/exemplo.mini
     mini --max-string-length 100000 --max-int-bits 64 --max-collection-items 10000 run examples/linguagem/exemplo.mini
+
+No Python 3.10, o limite é de 200 chamadas, porque cada uma ocupa a pilha do sistema.
+O código fonte aceita até 128 parênteses, colchetes e chaves abertos ao mesmo tempo.
 
 `--max-steps 0` desativa o limite de instruções. O padrão interrompe um laço
 sem fim em alguns segundos, mas um programa que repete operações caras pode
