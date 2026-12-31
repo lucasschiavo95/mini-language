@@ -85,6 +85,29 @@ static const char *json_text(MiniJson *json) {
 static MiniJson *json_new(char type) {
     MiniJson *json = mini_alloc(sizeof(*json)); json->type = type; return json;
 }
+static const char json_deep[] = "JSON excede a profundidade máxima";
+static MiniJson *json_int(int64_t value) { MiniJson *json = json_new('i'); json->value.s = integer_text(value); return json; }
+static MiniJson *json_float(double value) { MiniJson *json = json_new('f'); json->value.f = value; return json; }
+static MiniJson *json_bool(bool value) { MiniJson *json = json_new('b'); json->value.b = value; return json; }
+static MiniJson *json_string(const char *value) { MiniJson *json = json_new('s'); json->value.s = value; return json; }
+/* Return the json of a list or dictionary of json values, which becomes part of it. */
+static MiniJson *json_around(MiniJson *json, short depth) {
+    if (depth >= JSON_DEPTH) fail(json_deep);
+    json->depth = (short)(depth + 1);
+    return json;
+}
+static MiniJson *json_list(MiniList *list) {
+    MiniJson *json = json_new('l'); json->value.p = list;
+    short depth = 0;
+    for (size_t i = 0; i < list->len; ++i) if (((MiniJson *)list->items[i].p)->depth > depth) depth = ((MiniJson *)list->items[i].p)->depth;
+    return json_around(json, depth);
+}
+static MiniJson *json_dict(MiniDict *dict) {
+    MiniJson *json = json_new('d'); json->value.p = dict;
+    short depth = 0;
+    for (size_t i = 0; i < dict->len; ++i) if (((MiniJson *)dict->items[i].value.p)->depth > depth) depth = ((MiniJson *)dict->items[i].value.p)->depth;
+    return json_around(json, depth);
+}
 /* What is wrong ends the reading, and halves and zeros only matter in a text without other errors. */
 typedef struct { const char *start, *at, *error; bool half, zero; } JsonReader;
 static bool json_wrong(JsonReader *in, const char *at, const char *message) {
@@ -170,23 +193,20 @@ static MiniJson *json_read(JsonReader *in) {
     static const char *const constants[] = {"NaN", "Infinity", "-Infinity"};
     MiniValue key = {0}, value = {0};
     const char *comma;
-    MiniJson *json;
     if (*in->at == '"') {
         const char *text;
         if (!json_read_text(in, &text)) return NULL;
-        json = json_new('s'); json->value.s = text;
-        return json;
+        return json_string(text);
     }
     if (*in->at == '[') {
         MiniList *list = list_new(0);
-        json = json_new('l'); json->value.p = list;
         ++in->at; json_space(in);
-        if (*in->at == ']') { ++in->at; return json; }
+        if (*in->at == ']') { ++in->at; return json_list(list); }
         for (;;) {
             if (!(value.p = json_read(in))) return NULL;
             list_append(list, value);
             json_space(in);
-            if (*in->at == ']') { ++in->at; return json; }
+            if (*in->at == ']') { ++in->at; return json_list(list); }
             if (*in->at != ',') { json_wrong(in, in->at, "esperado ',' ou o fechamento"); return NULL; }
             comma = in->at++;
             json_space(in);
@@ -195,9 +215,8 @@ static MiniJson *json_read(JsonReader *in) {
     }
     if (*in->at == '{') {
         MiniDict *dict = dict_new('s');
-        json = json_new('d'); json->value.p = dict;
         ++in->at; json_space(in);
-        if (*in->at == '}') { ++in->at; return json; }
+        if (*in->at == '}') { ++in->at; return json_dict(dict); }
         for (;;) {
             if (*in->at != '"') { json_wrong(in, in->at, "esperado um nome entre aspas duplas"); return NULL; }
             if (!json_read_text(in, &key.s)) return NULL;
@@ -207,7 +226,7 @@ static MiniJson *json_read(JsonReader *in) {
             if (!(value.p = json_read(in))) return NULL;
             dict_put(dict, 's', key, value);
             json_space(in);
-            if (*in->at == '}') { ++in->at; return json; }
+            if (*in->at == '}') { ++in->at; return json_dict(dict); }
             if (*in->at != ',') { json_wrong(in, in->at, "esperado ',' ou o fechamento"); return NULL; }
             comma = in->at++;
             json_space(in);
@@ -215,8 +234,8 @@ static MiniJson *json_read(JsonReader *in) {
         }
     }
     if (text_starts_with(in->at, "null")) { in->at += 4; return json_new('n'); }
-    if (text_starts_with(in->at, "true")) { in->at += 4; json = json_new('b'); json->value.b = true; return json; }
-    if (text_starts_with(in->at, "false")) { in->at += 5; return json_new('b'); }
+    if (text_starts_with(in->at, "true")) { in->at += 4; return json_bool(true); }
+    if (text_starts_with(in->at, "false")) { in->at += 5; return json_bool(false); }
     for (size_t i = 0; i < 3; ++i)
         if (text_starts_with(in->at, constants[i])) { in->error = text_add("Constante JSON inválida: ", constants[i]); return NULL; }
     return json_number(in);
@@ -236,7 +255,7 @@ static bool json_too_deep(const char *text) {
 static MiniVariant *json_parse(const char *text) {
     JsonReader in = {text, text, NULL, false, false};
     MiniValue value = {0};
-    if (json_too_deep(text)) in.error = "JSON excede a profundidade máxima";
+    if (json_too_deep(text)) in.error = json_deep;
     else {
         json_space(&in);
         value.p = json_read(&in);

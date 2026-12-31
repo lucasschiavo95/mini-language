@@ -13,9 +13,10 @@ from mini_runtime.native.runtime_program import options_runtime, program_runtime
 from mini_runtime.native.runtime_regex import regex_runtime
 from mini_runtime.native.runtime_tables import letter_runtime
 from mini_runtime.native.runtime_windows import windows_runtime
-from mini_runtime.native.types import box, c_string, json_code, key_field, member_field, order_text, unbox
+from mini_runtime.native.types import box, c_string, key_field, member_field, order_text, unbox
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
 from mini_runtime.semantics.builtin_catalog import FORMAT, JSON_READERS
+from mini_runtime.semantics.builtin_signatures import JSON_WRITERS
 from mini_runtime.semantics.typesystem import is_tuple, split_type
 
 FILES = ("read_text", "try_read_text", "write_text", "file_exists", "file_is_file")
@@ -28,7 +29,7 @@ OPTIONS = ("parse_options", "options_help", "has_flag")
 OPTIONAL = {**dict.fromkeys(PATTERNS, (letter_runtime, regex_runtime)), **dict.fromkeys(("upper", "lower"), (case_runtime,)),
             **dict.fromkeys(FILES, (windows_runtime, file_runtime)), **dict.fromkeys(("args", "eprint", "env"), (windows_runtime, program_runtime)),
             **dict.fromkeys((*FOLDERS, "cwd"), (windows_runtime, file_runtime, folder_runtime)),
-            **dict.fromkeys((*JSON, "json_stringify", "json"), (json_runtime,)),
+            **dict.fromkeys((*JSON, *JSON_WRITERS, "json"), (json_runtime,)),
             "run_process": (windows_runtime, file_runtime, process_runtime),
             **dict.fromkeys(("now_utc", *DATES, *LOGS), (windows_runtime, date_runtime)),
             **dict.fromkeys(OPTIONS, (letter_runtime, options_runtime))}
@@ -226,7 +227,6 @@ BUILTIN_CALLS = {
     **{name: helper(name) for name in (*PATTERNS, *FILES, *FOLDERS, *JSON, *DATES, *OPTIONS)},
     "upper": helper("text_case", "true"),
     "lower": helper("text_case", "false"),
-    "json_stringify": lambda kind, types, args: f'json_stringify("{json_code(types[0])}", {box(types[0], args[0])})',
     **{name: (lambda kind, types, args, level=name[4:].upper(): f'log_write("{level}", {args[0]})') for name in LOGS},
     "now_utc": helper("date_now"),
     "run_process": helper("run_process"),

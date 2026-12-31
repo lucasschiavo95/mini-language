@@ -8,9 +8,10 @@ from mini_runtime.frontend.hints import FUNCTIONS, advice
 from mini_runtime.frontend.lowering import at
 from mini_runtime.runtime.regex import compile_pattern
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
-from mini_runtime.semantics.builtin_catalog import COPY, FORMAT
-from mini_runtime.semantics.builtin_signatures import builtin_type
+from mini_runtime.semantics.builtin_catalog import COPY, FORMAT, JSON_VALUE
+from mini_runtime.semantics.builtin_signatures import JSON_WRITERS, builtin_type
 from mini_runtime.semantics.checker_functions import is_function
+from mini_runtime.semantics.checker_json import literal_type
 from mini_runtime.semantics.checker_types import KEY_PROBLEMS
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, KEY_TYPES, bind_type, complete_bindings, described_type, element_type, generic, is_list, list_type,
@@ -42,7 +43,7 @@ class CallChecks:
         if kind:
             return self.value_call_type(node, kind, scope)
         constructor = self.constructor(node, node.name)
-        builtin = (node.name in BUILTINS or node.name == FORMAT) and node.name not in self.functions and not constructor
+        builtin = (node.name in BUILTINS or node.name in (FORMAT, JSON_VALUE)) and node.name not in self.functions and not constructor
         if builtin and node.name == COPY:
             return self.copy_type(node, scope)
         if node.labels and builtin:
@@ -249,7 +250,10 @@ class CallChecks:
         types = []
         for arg in node.args:
             element = element_type(types[0]) if node.name in ("append", "insert") and types and is_list(types[0]) else None
-            types.append(self.function_literal(arg, scope, element) if isinstance(arg, (FunctionName, Lambda))
+            if node.name in JSON_WRITERS:
+                self.json_argument(arg, scope)
+            types.append(self.contextual(arg, scope, element) if element == "json" and literal_type(arg)
+                         else self.function_literal(arg, scope, element) if isinstance(arg, (FunctionName, Lambda))
                          else self.expression(arg, scope))
         if node.name == "find" and types:
             self.refuse_functions(node, types[-1])

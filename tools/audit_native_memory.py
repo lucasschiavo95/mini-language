@@ -62,6 +62,13 @@ for i in range(200) {
     assert(path_parent("a/b/") == "a" and path_name(join_path("a", "ç")) == "ç")
 }
 let texto = "{\\"a\\": [1, 2.5, \\"é\\\\n\\", {\\"b\\": null}], \\"n\\": 12345678901234567890, \\"i\\": 7}"
+struct Registro { id: int, nome: string, nota: Option[float], filhos: list[Registro] }
+for i in range(2000) {
+    let registro = Registro(i, $"é{i}", Some(as_float(i)), [Registro(1, "f", Nothing(), [])])
+    let misto: json = {"r": registro, "id": i, "xs": [i, "a", [true]], "loop": [{"n": n, "t": $"{n}"} for n in range(5)]}
+    assert(misto == unwrap(json_parse(json_stringify(misto))) and len(json_stringify([registro, registro])) > 100)
+    try { print(to_json(registro) == to_json([[misto]]) and fail("x")) } catch e { assert(e != "") }
+}
 for i in range(2000) {
     let dados = unwrap(json_parse(texto))
     assert(dados == unwrap(json_parse(json_stringify(dados))) and value_or(json_as_int(unwrap(json_get(dados, "i"))), 0) == 7)

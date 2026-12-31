@@ -30,7 +30,7 @@ sem o `--` que o comando `mini run` usa, como em `./relatorio vendas.csv saida.t
 `list_dir`, `make_dir`, `copy_file`, `move_file`, `delete_file`, `glob_files`, `join_path`, `path_name`, `path_parent`, `write_text_atomic` e `cwd` também dão
 os resultados da VM com `--unsafe`. Em C, `list_dir` e `glob_files` recusam um nome de arquivo que não esteja em UTF-8, e
 `copy_file` copia o conteúdo, as datas e as permissões, mas não os atributos estendidos do Linux.
-`json_parse`, `json_stringify`, `json_get`, `json_keys` e as funções `json_as_...` dão os resultados e os erros da VM. Em C, `json_parse`
+`json_parse`, `json_stringify`, `to_json`, `json_get`, `json_keys` e as funções `json_as_...` dão os resultados e os erros da VM. Em C, `json_parse`
 retorna `Err` para um texto com `\u0000`.
 `now_utc`, `date_add_days`, `date_diff_seconds`, `log_info`, `log_warn`, `log_error` e `env` também são suportadas.
 `run_process` dá os resultados e os erros da VM, com os limites de 30 segundos e de 1 MB para cada saída. Em C, retorna `Err`

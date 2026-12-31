@@ -15,6 +15,7 @@ from mini_runtime.frontend.methods import chosen_at_run_time, default_function, 
 from mini_runtime.frontend.parser import Parser
 from mini_runtime.frontend.source import MAX_SOURCE_BYTES, validate_tree
 from mini_runtime.runtime.operations import OPERATIONS
+from mini_runtime.semantics.builtin_catalog import JSON_VALUE
 from mini_runtime.semantics.typesystem import RESERVED_BUILTINS
 
 
@@ -132,16 +133,24 @@ class Compiler(NodeVisitor):
             self.expression(key)
             self.expression(value)
         self.emit("DICT", len(node.items))
+        self.finish_literal(node)
 
     def expression_ListLiteral(self, node):
         for item in node.items:
             self.expression(item)
         self.emit("LIST", len(node.items))
+        self.finish_literal(node)
+
+    def finish_literal(self, node):
+        """Turn the list or dictionary of a literal into json where the checker found that the program expects it."""
+        if getattr(node, "full_type", None) == "json":
+            self.emit("CALL", JSON_VALUE, 1)
 
     def expression_CollectionLoop(self, node):
         # The collection stays on the stack, under what each turn puts there.
         self.emit(node.base.upper(), 0)
         self.visit_node("statement_", node.loop)
+        self.finish_literal(node)
 
     def statement_Collect(self, node):
         if node.key is not None:

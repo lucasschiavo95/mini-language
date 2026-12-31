@@ -1,5 +1,14 @@
 # Alterações do Mini
 
+## 2.51.0
+
+- `json_stringify` aceita estruturas e `Option`. Uma estrutura vira um objeto, e `Nothing` vira `null`.
+- Um literal escrito onde o programa espera `json` pode misturar tipos, como em `let t: json = {"titulo": "x", "feita": true}`.
+- `to_json(valor)` converte um valor para `json`.
+- O erro de um valor que não vira JSON diz qual tipo é recusado e o que usar no lugar.
+- `json_stringify` recusa um valor com mais de 500 níveis, o mesmo limite de `json_parse`, que não conseguiria ler o texto.
+- O exemplo `examples/integracao/exportar.mini` lê um CSV e grava um JSON.
+
 ## 2.50.0
 
 - `move_file(origem, destino)` move um arquivo ou muda o nome dele, também para outro disco. Nunca substitui um arquivo que já existe.

@@ -46,7 +46,9 @@ class CompatibilityTests(unittest.TestCase):
                  "mini-2.47.0": (23, ["Some(1.0)", "Some(2.5)", "Nothing", "Some(['a'])", "Ok(2026-02-01T00:00:00+00:00)", "Ok(86400.0)", "false"]),
                  "mini-2.48.0": (23, ["Err(Comando vazio)", "Ok(2026-02-01T00:00:00+00:00)", "Err(A data não existe: \"2026-02-30\")"]),
                  "mini-2.49.0": (23, ["[1.0, 2.5, 3.0]", "3.25", "true", "Err(Comando vazio)"]),
-                 "mini-2.49.1": (23, ["a 2.00", "b 6.00", "4.0"])}
+                 "mini-2.49.1": (23, ["a 2.00", "b 6.00", "4.0"]),
+                 "mini-2.50.0": (23, ["[{\"b\": [1, 2.0], \"a\": null}, {\"b\": [1, 2.0], \"a\": null}]", "JSON inválido na linha 1, coluna 3: vírgula sobrando antes do fechamento",
+                                      "Some(3)", "Some([true, \"é\"])", "{\"a\": [1.5], \"b\": []}"])}
         for name, (version, expected) in cases.items():
             with self.subTest(name=name):
                 fixture = FIXTURES / f"{name}.mbc"

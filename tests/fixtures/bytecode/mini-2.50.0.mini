@@ -1,0 +1,7 @@
+fn mostra(r: Result[json, string]) { match r { Ok(v) { print(json_stringify([v, v])) } Err(e) { print(e) } } }
+
+for texto in ["{\"b\": [1, 2.0], \"a\": null}", "[1,]"] { mostra(json_parse(texto)) }
+let dados = unwrap(json_parse("{\"n\": 3, \"xs\": [true, \"é\"]}"))
+print(json_as_int(unwrap(json_get(dados, "n"))))
+print(json_as_list(unwrap(json_get(dados, "xs"))))
+print(json_stringify({"a": [1.5], "b": []}))
