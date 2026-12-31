@@ -21,4 +21,5 @@ jobs:
       - run: python -m tools.check_spec
       - run: python -m tools.fuzz --cases 20000 --seed 20261217
       - run: python -m tools.fuzz_semantics --cases 5000 --seed 20261217
+      - run: python -m tools.fuzz_loops --cases 3000 --seed 20261231
       - run: python -m tools.audit_native_memory

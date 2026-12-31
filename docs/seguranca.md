@@ -43,8 +43,8 @@ substitui isolamento do sistema operacional. Executáveis C não a aplicam.
 
 ## Limites da VM
 
-Por padrão, a VM permite 10 milhões de instruções, 200 chamadas aninhadas,
-32 tarefas, 8 workers por chamada paralela e 100.000 elementos em `range`.
+Por padrão, a VM permite 50 milhões de instruções, 200 chamadas aninhadas,
+32 tarefas, 8 workers por chamada paralela e 1 milhão de elementos em `range`.
 O orçamento de instruções é compartilhado com tarefas. As opções globais
 vêm antes do comando.
 
@@ -54,7 +54,7 @@ vêm antes do comando.
 
 `--max-steps 0` desativa o limite de instruções. O padrão interrompe um laço
 sem fim em alguns segundos, mas um programa que repete operações caras pode
-levar meio minuto ou mais. Nenhum desses limites controla a memória total: para
+levar alguns minutos. Nenhum desses limites controla a memória total: para
 executar código que você não conhece, use um `--max-steps` menor e limite a
 memória pelo sistema operacional.
 

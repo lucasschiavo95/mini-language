@@ -392,7 +392,7 @@ static MiniList *range_list(int64_t start, int64_t end, int64_t step) {
     uint64_t distance = step > 0 ? (uint64_t)end - (uint64_t)start : (uint64_t)start - (uint64_t)end;
     uint64_t size = step > 0 ? (uint64_t)step : 0 - (uint64_t)step;
     uint64_t count = (step > 0 ? end > start : end < start) ? (distance - 1) / size + 1 : 0;
-    if (count > 100000) fail("range excede 100000 elementos");
+    if (count > 1000000) fail("range excede 1000000 elementos");
     MiniList *list = list_new((size_t)count);
     for (size_t i = 0; i < list->len; ++i) list->items[i].i = i ? list->items[i - 1].i + step : start;
     return list;

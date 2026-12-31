@@ -102,6 +102,9 @@ Os testes semânticos geram casos de aritmética, coleções, funções e exceç
 Use `python -m tools.fuzz_semantics --cases 1000 --seed 20261220` para
 comparar execução otimizada e sem otimização com uma semente reproduzível.
 
+`python -m tools.fuzz_loops --cases 1000 --seed 20261231` gera programas com laços e funções e
+compara o interpretador com a tradução dos trechos que se repetem: a saída, o erro e o número de instruções.
+
 Para cargas maiores da VM, use `python -m tools.bench_vm --repeat 5`.
 Esse benchmark descarta uma execução de aquecimento por padrão. Use
 `--warmup 2` para ajustar a quantidade. O relatório inclui a mediana e o

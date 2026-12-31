@@ -668,7 +668,7 @@ print(Ok(1) != Err("bad"))
                     "let [a, b] = xs", "print(unwrap(nada))", 'print(unwrap(to_int("x")))', "print(unwrap(erro))", "print(unwrap_err(certo))",
                     "assert(zero == 1)", 'fail($"meu {zero}")', "print(sqrt(-1.0))", "print(pow(2, -1))", "print(pow(-1.0, 0.5))",
                     "print(floor(1e300))", "print(round(1.5, 16))", 'print(replace("a", "", "b"))', "print(random_int(2, 1))",
-                    "print(random_item(slice(xs, 0, 0)))", "for i in range(0, 5, zero) { print(i) }", "for i in range(100001) { print(i) }",
+                    "print(random_item(slice(xs, 0, 0)))", "for i in range(0, 5, zero) { print(i) }", "for i in range(1000001) { print(i) }",
                     "try { try { fail(\"a\") } finally { print(1) } } catch e { fail(e + \"b\") }",
                     "try { xs[7] = 1 } finally { try { print(1 // zero) } catch e { print(e) } }", "let no = No(); append(no.filhos, no)"]
         self.compare("""

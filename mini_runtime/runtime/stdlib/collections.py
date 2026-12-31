@@ -158,7 +158,7 @@ def make_range(values, budget):
     if len(values) == 3 and not values[2]:
         raise ValueError("range exige passo diferente de zero")
     result = range(*values)
-    limit = min(budget.limits.max_range, budget.limits.max_collection_items) if budget else 100_000
+    limit = min(budget.limits.max_range, budget.limits.max_collection_items) if budget else 1_000_000
     try:
         size = len(result)
     except OverflowError:

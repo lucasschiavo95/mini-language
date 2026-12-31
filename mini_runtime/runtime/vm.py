@@ -5,6 +5,7 @@ from mini_runtime.runtime.collections_ops import COLLECTION_OPS, Pairs, current_
 from mini_runtime.runtime.environment import Environment, TypedEnvironment, boolean
 from mini_runtime.runtime.errors import MiniRuntimeError, located
 from mini_runtime.runtime.frozen import Frozen
+from mini_runtime.runtime.hot_code import HotCode
 from mini_runtime.runtime.limits import MAX_STEPS, Budget, Limits
 from mini_runtime.runtime.operations import OPERATOR_OPS, direct, execute_operator
 from mini_runtime.runtime.sets import Set
@@ -46,6 +47,10 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
         return prepared[id(code)][1]
 
     def run(code, env, depth=0, type_bindings=None):
+        found = hot.function(code, env) if hot and depth else None
+        if found:
+            signal = run_unit(found, code, depth, type_bindings or {})
+            return signal[1] if signal[0] == "return" else None
         active_envs[depth] = env
         try:
             signal = run_frame(code, env, depth, type_bindings or {})
@@ -57,6 +62,33 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
         if kind != "return":
             raise MiniRuntimeError("Saída de laço sem laço correspondente")
         return value
+
+    def run_unit(found, code, depth, type_bindings):
+        """Run the translation of a function."""
+        if depth > limits.max_depth:
+            raise ValueError("Limite de chamadas atingido")
+        unit, values, types = found
+        try:
+            return unit.run(values, types, type_bindings, (), (), depth)
+        except (ValueError, ArithmeticError, IndexError, RecursionError) as error:
+            raise explained(error, code, failed_at(unit, error)) from None
+
+    def failed_at(unit, error):
+        position, owed = unit.place(error)
+        budget.add(owed)
+        return position
+
+    def explained(error, code, index, target=None):
+        """Tell where an instruction failed, or add the call to an error that already knows it."""
+        if not isinstance(error, MiniRuntimeError):
+            return located(error, code.locations[index])
+        op, *args = code[index]
+        if op in ("CALL", "CALL_NAMED", "CALL_VARIABLE"):
+            error.add_frame(args[0], code.locations[index])
+        elif op in ("CALL_VALUE", "CALL_METHOD"):
+            method = op == "CALL_METHOD" and isinstance(target, Method)
+            error.add_frame(target.name if method else "fn", code.locations[index])
+        return error
 
     def run_block(code, env, depth, type_bindings, caught=None):
         """Run one part of a try statement in its own scope."""
@@ -96,6 +128,7 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
         stack = []
         iterators = []
         loop_signal = None
+        target = unit = None
         pc = 0
         size = len(code)
         instructions = prepare(code)
@@ -140,6 +173,17 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
                     env.store(instruction[1], stack.pop())
                 elif op == "JUMP":
                     pc = instruction[1]
+                    if pc < index and hot and (found := hot.loop(code, pc, env, stack, iterators)):
+                        unit, values, types = found
+                        place, scopes, ended = unit.run(values, types, type_bindings, stack, iterators, depth)
+                        unit = None
+                        if place == "return":
+                            return place, scopes
+                        pc = place
+                        for _ in range(scopes):
+                            env = env.parent
+                        active_envs[depth] = env
+                        del iterators[len(iterators) - ended:]
                 elif op == "JUMP_IF_FALSE":
                     if not boolean(stack.pop()):
                         pc = instruction[1]
@@ -242,19 +286,15 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
                         structures[f"{instruction[1]}.{variant}"] = instruction[1], variant, fields, *instruction[3:]
                 else:
                     raise ValueError(f"Instrução desconhecida: {op}")
-            except MiniRuntimeError as error:
-                if op in ("CALL", "CALL_NAMED", "CALL_VARIABLE"):
-                    error.add_frame(instruction[1], code.locations[index])
-                elif op in ("CALL_VALUE", "CALL_METHOD"):
-                    method = op == "CALL_METHOD" and isinstance(target, Method)
-                    error.add_frame(target.name if method else "fn", code.locations[index])
-                raise
             except (ValueError, ArithmeticError, IndexError, RecursionError) as error:
-                raise located(error, code.locations[index]) from None
+                raise explained(error, code, failed_at(unit, error) if unit else index, target) from None
         return None
 
     calls = CallDispatcher(functions, structures, externals, globals_, budget, builtin_context,
                            task_runtime, run, active_envs)
+    # The debugger stops at every instruction, and a program that was not checked needs the checks of the interpreter.
+    translates = trace is None and scope_class is TypedEnvironment
+    hot = HotCode(calls, budget, globals_, builtin_context, cancel_event) if translates else None
     try:
         run(instructions, globals_)
         return globals_.values

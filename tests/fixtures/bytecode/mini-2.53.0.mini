@@ -1,0 +1,17 @@
+fn soma_pares(limite: int) -> int {
+    let total = 0
+    for i in range(limite) {
+        if i % 2 != 0 { continue }
+        total += i
+    }
+    return total
+}
+
+print(soma_pares(1000))
+let n = 27
+let passos = 0
+while n != 1 {
+    n = if n % 2 == 0 { n // 2 } else { 3 * n + 1 }
+    passos += 1
+}
+print(passos)
