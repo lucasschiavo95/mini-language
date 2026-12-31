@@ -24,7 +24,7 @@ def mark_values(node):
         last = body[-1] if body else None
         if isinstance(last, (If, Match)):
             mark_values(last)  # Its blocks give the value.
-        elif isinstance(last, ExpressionStatement):
+        elif isinstance(last, ExpressionStatement) and not last.discarded:
             body[-1] = BlockValue(last.value)
             body[-1].token = last.token
         else:

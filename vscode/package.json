@@ -1,7 +1,7 @@
 {
   "name": "mini-automation",
   "displayName": "Mini Automation",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "publisher": "local",
   "engines": { "vscode": "^1.85.0" },
   "main": "./extension.js",

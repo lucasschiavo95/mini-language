@@ -117,7 +117,7 @@ async function activate(context) {
         onNotification(method, params) {
             if (method !== "textDocument/publishDiagnostics") return;
             diagnostics.set(vscode.Uri.parse(params.uri), params.diagnostics.map(item =>
-                new vscode.Diagnostic(toRange(item.range), item.message, vscode.DiagnosticSeverity.Error)));
+                new vscode.Diagnostic(toRange(item.range), item.message, item.severity === 2 ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error)));
         }
     });
     context.subscriptions.push(diagnostics, output, client, ...registerDebugger(context),

@@ -138,6 +138,11 @@ print(value)
         self.assertEqual(len(errors), 1)
         self.assertIn("esperado int", errors[0]["message"])
 
+    def test_ignored_failure_is_a_warning(self):
+        found = diagnostics("file:///tmp/x.mini", 'delete_file("a")\nlet n: int = "a"\nlet _ = delete_file("a")')
+        self.assertEqual([(item["severity"], item["range"]["start"]["line"]) for item in found], [(1, 1), (2, 0)])
+        self.assertIn("resultado de delete_file é ignorado", found[1]["message"])
+
     def test_unicode_line_separator_is_not_a_line_break(self):
         source = 'let s = "a\u2028b"\nlet n: int = s\n'
         self.assertEqual(diagnostics("file:///tmp/x.mini", source)[0]["range"],

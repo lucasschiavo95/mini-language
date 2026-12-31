@@ -4,7 +4,7 @@ import re
 from mini_runtime.frontend.ast_nodes import (
     Binary, Call, CallValue, CollectionLoop, DictLiteral, FunctionName, If, Lambda, ListLiteral, Match, Member, NodeVisitor,
 )
-from mini_runtime.frontend.diagnostics import SourceError, suggestion
+from mini_runtime.frontend.diagnostics import SourceError, SourceWarning, suggestion
 from mini_runtime.frontend.hints import TYPES, advice
 from mini_runtime.semantics.checker_calls import CallChecks
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
@@ -41,6 +41,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         self.in_test = False  # Whether the statements belong to a test block, outside its anonymous functions.
         self.collect_errors = False
         self.errors = []
+        self.warnings = {}  # By place, since the same code may be checked more than once.
 
     def used(self, kind, names, token):
         """Learn that a token names a field or variant of a type. The editor overrides this."""
@@ -57,6 +58,10 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
 
     def error(self, node, message):
         raise SourceError(self.written(node, message), node.token)
+
+    def warn(self, node, message):
+        place = node.token.source, node.token.line, node.token.col
+        self.warnings.setdefault(place, SourceWarning(self.written(node, message), node.token))
 
     def require(self, node, actual, expected):
         if not compatible(actual, expected):
@@ -159,17 +164,19 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
 
 
 def check(nodes):
+    """Refuse a program with errors and return the warnings about the others."""
     checker = Checker()
     checker.check(nodes)
     nodes += checker.field_defaults
+    return [*checker.warnings.values()]
 
 
 def diagnose(nodes):
-    """Collect independent statement errors where recovery is possible."""
+    """Collect the warnings and the independent statement errors where recovery is possible."""
     checker = Checker()
     checker.collect_errors = True
     try:
         checker.check(nodes)
     except SourceError as error:
         checker.errors.append(error)
-    return checker.errors
+    return [*checker.errors, *checker.warnings.values()]

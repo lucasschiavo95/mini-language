@@ -95,9 +95,9 @@ let [u, v] = freeze([4, 5]); print(u * v)
 ] = par(
     5)
 print([a, b])
-let _ = 3; [_] = [4]; print(_)""",
+let _ = 3; let _ = "a"; [_] = [4]; _ = 5; print(6)""",
                            ["chamada", "3", "[2, 1]", "1", "[0, 7]", "9", "[2, 1, 3]", "3", "7", "10", "11", "9", "20",
-                            "chamada", "[5, 6]", "3"])
+                            "chamada", "[5, 6]", "6"])
 
     def test_unpacking_errors(self):
         self.assert_refused({

@@ -15,6 +15,10 @@ class SourceError(ValueError):
         super().__init__(f"{prefix}Linha {token.line}, coluna {token.col}: {message}")
 
 
+class SourceWarning(SourceError):
+    """Something allowed that is probably a mistake."""
+
+
 def counted(count, noun):
     return f"{count} {noun}{'s' * (count != 1)}"
 

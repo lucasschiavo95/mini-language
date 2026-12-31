@@ -9,7 +9,7 @@ from mini_runtime.editor.framing import read_message, write_message
 from mini_runtime.editor.symbols import cursor_key
 from mini_runtime.editor.workspace import Workspace, apply_changes
 from mini_runtime.frontend.compiler import parse_source
-from mini_runtime.frontend.diagnostics import lsp_range, source_text, units
+from mini_runtime.frontend.diagnostics import SourceWarning, lsp_range, source_text, units
 from mini_runtime.frontend.formatter import format_source
 from mini_runtime.frontend.lexer import tokenize
 from mini_runtime.frontend.modules import link
@@ -40,7 +40,7 @@ def diagnostics(uri, source, overlays=None):
         errors = diagnose(link(parse_source(source), path.parent, overlays, tests=True))
     except (ValueError, OSError, ArithmeticError) as error:
         errors = [error]
-    return [{"severity": 1, "source": "Mini", "message": str(error), **place(path, source, error)} for error in errors]
+    return [{"severity": 2 if isinstance(error, SourceWarning) else 1, "source": "Mini", "message": str(error), **place(path, source, error)} for error in errors]
 
 
 def place(path, source, error):

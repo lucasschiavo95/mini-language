@@ -186,6 +186,7 @@ class Unpack:
 @dataclass
 class ExpressionStatement:
     value: object
+    discarded: bool = False  # Whether the program says with the name _ that it does not use the value.
 
 
 @dataclass

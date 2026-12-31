@@ -54,7 +54,8 @@ class CompatibilityTests(unittest.TestCase):
                  "mini-2.52.0": (23, ["Ok(Pedido(cliente=Ana, itens=[Item(nome=chá, preco=8.0, nota=Nothing)], pago=false))",
                                       "Err(itens[0].preco: esperado float, recebido string)", "[1, 2]"]),
                  "mini-2.53.0": (23, ["249500", "111"]),
-                 "mini-2.54.0": (23, ["7", "Conta(nome=Ana, ativa=true, itens=[5])", "[false, true, true]"])}
+                 "mini-2.54.0": (23, ["7", "Conta(nome=Ana, ativa=true, itens=[5])", "[false, true, true]"]),
+                 "mini-2.55.0": (23, ["3", "{'a': true}"])}
         for name, (version, expected) in cases.items():
             with self.subTest(name=name):
                 fixture = FIXTURES / f"{name}.mbc"

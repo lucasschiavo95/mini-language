@@ -465,6 +465,18 @@ print(texto)
             result = subprocess.run([str(exe)], input=entry, capture_output=True, check=True)
             self.assertEqual(result.stdout.decode("utf-8").splitlines(), expected)
 
+    def test_values_without_a_name(self):
+        self.compare("""
+struct P { n: int
+    fn salvar(p) -> Result[int, string] { print(p.n); return Ok(p.n) }
+}
+fn f(x: string) -> Result[string, string] { print(x); return Err(x) }
+f("a"); let _ = f("b"); let _ = 2; _ = f("c"); P(1).salvar(); let _ = []; let _ = fn(x: int) => x
+for _ in range(2) { let _ = f("d"); _ = "e"; print(_) }
+map(["g"], f)
+let g = fn() { let _ = f("h") }; g()
+""")
+
     def test_booleans_inside_other_values(self):
         self.compare("""
 struct P { a: bool, s: string }

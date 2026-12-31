@@ -1,5 +1,13 @@
 # Alterações do Mini
 
+## 2.56.0
+
+- Uma falha ignorada gera um aviso. Em `delete_file("nada.txt")`, um `Err` que ninguém olha passava em silêncio. Agora
+  `mini run`, `mini check`, `mini build` e o editor mostram onde isso acontece, e o programa continua rodando. O aviso sai na
+  saída de erros e não muda o código de saída. Vale para qualquer função que retorna `Result`, inclusive as do programa.
+- `let _ = valor` ignora o valor de propósito e pode se repetir. Antes, a segunda vez dava "variável já declarada".
+  `_` não guarda o valor, então um programa que declara `let _ = valor` e depois lê `_` precisa dar um nome à variável.
+
 ## 2.55.0
 
 - `true` e `false` saem sempre em minúsculas: `print([true])` mostra `[true]`, `print(Some(true))` mostra `Some(true)`, e o

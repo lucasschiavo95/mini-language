@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mini_runtime.bytecode.format import load, save
 from mini_runtime.frontend.compiler import Compiler, parse_source
-from mini_runtime.frontend.diagnostics import describe, render
+from mini_runtime.frontend.diagnostics import SourceWarning, describe, render
 from mini_runtime.frontend.modules import Linker, link
 from mini_runtime.frontend.optimizer import fold
 from mini_runtime.frontend.source import read_source
@@ -15,6 +15,7 @@ from mini_runtime.semantics.checker import check, diagnose
 
 
 def prepare(source, directory, typed=False, optimize=False, cache_dir=None):
+    """Compile a program. The code has the warnings of the type checker, which a cached code does not need."""
     linker = Linker()
     nodes = linker.link(parse_source(source), directory)
     key = None
@@ -24,16 +25,15 @@ def prepare(source, directory, typed=False, optimize=False, cache_dir=None):
         cached = read_cached(cache_dir, key)
         if cached is not None:
             return cached
-    if typed:
-        check(nodes)
+    warnings = check(nodes) if typed else []
     if optimize:
         nodes = fold(nodes)
     code = Compiler().program(nodes)
     if optimize:
         from mini_runtime.bytecode.optimizer import optimize_code
         code = optimize_code(code)
-    code.typed = typed
-    if key is not None:
+    code.typed, code.warnings = typed, warnings
+    if key is not None and not warnings:  # They must appear again the next time.
         from mini_runtime.bytecode.cache import write_cached
         try:
             write_cached(cache_dir, key, code, typed, optimize)
@@ -104,6 +104,7 @@ def run_job(job, limits):
             if job.check:
                 return report_types(source, directory)
             code = prepare(source, directory, typed=job.typed, optimize=job.optimize, cache_dir=job.cache_dir)
+            show_warnings(code.warnings, source)
         if job.disassemble:
             for index, instruction in enumerate(code):
                 print(index, *instruction)
@@ -123,15 +124,22 @@ def fail(error, source=None):
     return 1
 
 
+def show_warnings(warnings, source):
+    for warning in warnings:
+        print(f"Aviso: {render(warning, source)}", file=sys.stderr)
+
+
 def generate_native(job, source, directory, limits):
     if limits.policy is not None:
         raise ValueError("O código C não aplica as permissões da VM; use --unsafe, sem --policy")
-    from mini_runtime.native.generator import build, emit_c
+    from mini_runtime.native.generator import NativeEmitter, build
     nodes = link(parse_source(source), directory)
     if job.optimize:
         check(nodes)
         nodes = fold(nodes)
-    c_source = emit_c(nodes)
+    emitter = NativeEmitter(nodes)
+    show_warnings(emitter.checker.warnings.values(), source)
+    c_source = emitter.emit()
     if job.emit_c:
         Path(job.emit_c).write_text(c_source, encoding="utf-8")
         print(f"C salvo em {job.emit_c}")
@@ -142,7 +150,9 @@ def generate_native(job, source, directory, limits):
 
 
 def report_types(source, directory):
-    errors = diagnose(link(parse_source(source), directory, tests=True))
+    found = diagnose(link(parse_source(source), directory, tests=True))
+    errors = [item for item in found if not isinstance(item, SourceWarning)]
+    show_warnings([item for item in found if isinstance(item, SourceWarning)], source)
     if errors:
         print("\n".join(render(error, source) for error in errors), file=sys.stderr)
         return 1

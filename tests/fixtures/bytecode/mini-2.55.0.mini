@@ -1,0 +1,12 @@
+struct Pilha { itens: list[int] = []
+    fn guardar(p, n: int) -> Result[int, string] {
+        if n < 0 { return Err("negativo") }
+        append(p.itens, n)
+        return Ok(len(p.itens))
+    }
+}
+
+let pilha = Pilha()
+for n in range(-2, 3) { pilha.guardar(n) }
+print(len(pilha.itens))
+print({"a": true})

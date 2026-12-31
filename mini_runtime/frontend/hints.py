@@ -2,6 +2,7 @@
 
 VALUES = {
     **dict.fromkeys(("null", "None", "nil", "undefined"), "use Nothing(), com o tipo Option[...]"),
+    "_": "_ não guarda o valor, então dê um nome a ele",
     "True": "use true", "False": "use false",
     **dict.fromkeys(("self", "this"), "o valor antes do ponto é o primeiro parâmetro do método"),
 }

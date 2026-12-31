@@ -25,6 +25,7 @@ class Code(list):
     def __init__(self):
         super().__init__()
         self.locations = []
+        self.warnings = []  # What the type checker says about a program that it accepts.
 
 
 @dataclass
