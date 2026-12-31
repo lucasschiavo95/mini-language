@@ -6,17 +6,21 @@ Na pasta do projeto, use
 
     python mini.py run examples/automacao/paralelo.mini
     python mini.py run examples/automacao/backup.mini -- pasta_origem pasta_destino
+    python mini.py run examples/automacao/organizar.mini -- pasta
 
 Os argumentos após -- chegam à função args() como list[string]. Use exit(código) para encerrar o processo com um código de 0 a 255. Em uma tarefa, exit encerra o programa quando join_task ou parallel_map recebe o resultado. eprint escreve uma mensagem na saída de erro.
 
-O exemplo de backup copia arquivos .txt e pula destinos existentes. Confira os caminhos antes de executá-lo.
+O exemplo de backup copia arquivos .txt e pula destinos existentes. Confira os caminhos antes de executá-lo. O organizar move cada arquivo da pasta para uma subpasta com o nome da extensão.
 
 ## Arquivos e processos
 
 - cwd(), join_path(a, b), path_name(p) e path_parent(p) trabalham com caminhos.
 - file_exists(p) e file_is_file(p) consultam o sistema de arquivos.
 - glob_files(padrão) lista caminhos que correspondem ao padrão.
-- list_dir(p), make_dir(p) e copy_file(origem, destino) retornam Result.
+- list_dir(p) retorna Result com os itens da pasta em ordem, cada um com o caminho dela na frente, como `fotos/a.jpg`. path_name dá só o nome.
+- make_dir(p) e copy_file(origem, destino) retornam Result.
+- move_file(origem, destino) move um arquivo ou muda o nome dele, também para outro disco, e retorna Result. Nunca substitui: se o destino existe, retorna Err. Se o destino é uma pasta, o arquivo vai para dentro dela.
+- delete_file(p) apaga um arquivo, sem lixeira, e retorna Result. Uma pasta dá Err. De um link, apaga só o link.
 - read_text(p), write_text(p, texto) e try_read_text(p) trabalham com UTF-8.
 - write_text_atomic(p, texto) retorna Result[bool, string] e substitui o arquivo por renomeação no mesmo diretório. Mantém as permissões do arquivo existente. Exige permissão de escrita no destino.
 - path_suffix(p), path_stem(p) e path_is_absolute(p) examinam caminhos conforme o sistema operacional.
@@ -33,6 +37,8 @@ Exemplo
         eprint(unwrap_err(saida))
         exit(1)
     }
+
+Com uma política, move_file exige read e write na origem e write no destino, e delete_file exige write. As duas recusam links. No Linux e no macOS, move_file verifica o destino antes de mover, e outro programa pode criar um arquivo ali nesse intervalo.
 
 copy_file pode sobrescrever um destino existente. Verifique file_exists antes de copiar quando precisar preservar o arquivo.
 

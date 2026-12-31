@@ -68,7 +68,7 @@ def _windows_write(path, data):
     import msvcrt
     from ctypes import wintypes
     from mini_runtime.runtime.files.windows import _IoStatus, _ObjectAttributes, _UnicodeString, final_path
-    from mini_runtime.runtime.files.windows_directories import _directory
+    from mini_runtime.runtime.files.windows_directories import _directory, delete_handle, rename_handle
 
     name = _temporary_name()
     if any(c in path.name for c in "\\/:\0") or path.name.endswith((" ", ".")):
@@ -83,9 +83,6 @@ def _windows_write(path, data):
                                  None, 0x80, 3, 2, 0x200060, None, 0)
         if result < 0:
             raise ctypes.WinError(nt.RtlNtStatusToDosError(result))
-        set_info = nt.NtSetInformationFile
-        set_info.argtypes = (wintypes.HANDLE, ctypes.POINTER(_IoStatus), ctypes.c_void_p, wintypes.ULONG, ctypes.c_int)
-        set_info.restype = ctypes.c_long
         fd = None
         renamed = False
         try:
@@ -94,25 +91,11 @@ def _windows_write(path, data):
                 stream.write(data)
                 stream.flush()
                 os.fsync(fd)
-            # The NT rename API requires an absolute NT name when RootDirectory
-            # is not a directory opened for rename traversal.
-            target = "\\??\\" + str(final_path(kernel, parent) / path.name)
-            encoded = target.encode("utf-16-le")
-
-            class Rename(ctypes.Structure):
-                _fields_ = [("Replace", ctypes.c_ubyte), ("Root", wintypes.HANDLE),
-                            ("Length", wintypes.ULONG), ("Name", ctypes.c_ubyte * len(encoded))]
-            info = Rename()
-            info.Replace, info.Root, info.Length = 1, None, len(encoded)
-            info.Name[:] = encoded
-            result = set_info(handle, ctypes.byref(status), ctypes.byref(info), Rename.Name.offset + len(encoded), 10)
-            if result < 0:
-                raise ctypes.WinError(nt.RtlNtStatusToDosError(result))
+            rename_handle(nt, handle, final_path(kernel, parent) / path.name, replace=True)
             renamed = True
         finally:
             if not renamed:
-                delete = ctypes.c_ubyte(1)
-                set_info(handle, ctypes.byref(status), ctypes.byref(delete), ctypes.sizeof(delete), 13)
+                delete_handle(nt, handle)
             if fd is None:
                 kernel.CloseHandle(handle)
             else:

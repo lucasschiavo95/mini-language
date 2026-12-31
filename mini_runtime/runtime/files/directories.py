@@ -80,7 +80,7 @@ def kind_scoped(path):
         with posix_directory(path.parent) as fd:
             info = os.stat(path.name, dir_fd=fd, follow_symlinks=False)
             if stat.S_ISLNK(info.st_mode):
-                raise ValueError("Link substituído durante a operação")
+                raise ValueError("O caminho é um link, que a política não permite")
             return info.st_mode
     raise ValueError("Acesso restrito a diretórios indisponível")
 

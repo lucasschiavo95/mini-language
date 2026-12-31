@@ -214,6 +214,84 @@ static const char *file_copy(const char *source, const char *target) {
 #endif
 }
 static MiniVariant *copy_file(const char *source, const char *target) { return folder_done(file_copy(source, target)); }
+static bool path_any(const char *path) {
+#ifdef _WIN32
+    return GetFileAttributesW(text_wide(path)) != INVALID_FILE_ATTRIBUTES;
+#else
+    struct stat info;
+    return !lstat(path, &info);
+#endif
+}
+/* Tell whether a path is a folder and not a link to one. */
+static bool path_is_folder(const char *path) {
+#ifdef _WIN32
+    DWORD kind = GetFileAttributesW(text_wide(path));
+    if (kind == INVALID_FILE_ATTRIBUTES || !(kind & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    WIN32_FIND_DATAW entry;
+    HANDLE search = kind & FILE_ATTRIBUTE_REPARSE_POINT ? FindFirstFileW(text_wide(path), &entry) : INVALID_HANDLE_VALUE;
+    if (search == INVALID_HANDLE_VALUE) return true;
+    FindClose(search);
+    return entry.dwReserved0 != IO_REPARSE_TAG_SYMLINK;
+#else
+    struct stat info;
+    return !lstat(path, &info) && S_ISDIR(info.st_mode);
+#endif
+}
+static const char *folder_error(const char *path) { return text_add("É uma pasta, e não um arquivo: ", path); }
+/* Delete a file, or a link and not what it points to. Return the reason of a failure. */
+static const char *file_delete(const char *path) {
+    if (path_is_folder(path)) return folder_error(path);
+#ifdef _WIN32
+    wchar_t *wide = text_wide(path);
+    DWORD kind = GetFileAttributesW(wide);
+    bool folder = kind != INVALID_FILE_ATTRIBUTES && (kind & FILE_ATTRIBUTE_DIRECTORY);
+    return (folder ? RemoveDirectoryW(wide) : DeleteFileW(wide)) ? NULL : system_error(GetLastError(), path);
+#else
+    return unlink(path) ? file_error(errno, path) : NULL;
+#endif
+}
+#ifndef _WIN32
+/* Copy a file or a link to another disk and delete the original. A failure leaves only the original. */
+static const char *file_move_disk(const char *source, const char *target, bool link) {
+    const char *reason;
+    if (link) {
+        char place[4096];
+        ssize_t size = readlink(source, place, sizeof(place) - 1);
+        if (size < 0) return file_error(errno, source);
+        place[size] = 0;
+        if (symlink(place, target)) return file_error(errno, target);
+        reason = NULL;
+    } else reason = file_copy(source, target);
+    if (!reason && unlink(source)) reason = file_error(errno, source);
+    if (reason) unlink(target);
+    return reason;
+}
+#endif
+/* Move a file without replacing another one. Return the reason of a failure. */
+static const char *file_move(const char *source, const char *target) {
+#ifdef _WIN32
+    if (GetFileAttributesW(text_wide(source)) == INVALID_FILE_ATTRIBUTES) return system_error(GetLastError(), source);
+#else
+    struct stat info;
+    if (lstat(source, &info)) return file_error(errno, source);
+#endif
+    if (path_is_folder(source)) return folder_error(source);
+    size_t length = strlen(target);
+    if (path_is(target, 'd')) target = path_inside(target, path_last(source));
+    else if (length && path_separator(target[length - 1])) return text_add("A pasta de destino não existe: ", target);
+    if (path_any(target)) return file_same(source, target) ? "Origem e destino são o mesmo arquivo" : text_add("O destino já existe: ", target);
+#ifdef _WIN32
+    if (MoveFileExW(text_wide(source), text_wide(target), MOVEFILE_COPY_ALLOWED)) return NULL;
+    const char *reason = system_error(GetLastError(), source);
+#else
+    if (!rename(source, target)) return NULL;
+    if (errno == EXDEV && (S_ISREG(info.st_mode) || S_ISLNK(info.st_mode))) return file_move_disk(source, target, S_ISLNK(info.st_mode));
+    const char *reason = file_error(errno, source);
+#endif
+    return text_add(text_add(reason, " -> "), text_repr(target));
+}
+static MiniVariant *move_file(const char *source, const char *target) { return folder_done(file_move(source, target)); }
+static MiniVariant *delete_file(const char *path) { return folder_done(file_delete(path)); }
 
 /* Follow the links of a path that may not exist yet. */
 static const char *path_target(const char *path) {
@@ -343,14 +421,6 @@ static const char *glob_case(const char *name) {
     return text ? text : name;
 #else
     return name;
-#endif
-}
-static bool path_any(const char *path) {
-#ifdef _WIN32
-    return GetFileAttributesW(text_wide(path)) != INVALID_FILE_ATTRIBUTES;
-#else
-    struct stat info;
-    return !lstat(path, &info);
 #endif
 }
 static void glob_add(MiniList *found, const char *text) {

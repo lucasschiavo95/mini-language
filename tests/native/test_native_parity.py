@@ -225,6 +225,9 @@ for p in ["", "/", "/sub", "/nada", "/a.txt"] {{ print(list_dir(raiz + p)) }}
 for p in ["/novo/um/dois", "/novo/", "/sub", "/a.txt", "/a.txt/x"] {{ print(texto(make_dir(raiz + p))) }}
 for [a, b] in [["a.txt", "novo"], ["a.txt", "novo/a.txt"], ["a.txt", "a.txt"], ["a.txt", "./"], ["nada", "x"], ["sub", "x"], ["a.txt", "nada/x"],
                ["a.txt", "nada/"], ["ação.csv", "novo/copia"], ["sub/c.txt", "a.txt"]] {{ print(texto(copy_file(raiz + "/" + a, raiz + "/" + b))) }}
+for [a, b] in [["b.TXT", "novo"], ["novo/b.TXT", "b.TXT"], ["b.TXT", "b.TXT"], ["b.TXT", "a.txt"], ["sub", "x"], ["nada", "x"], ["b.TXT", "nada/"], ["b.TXT", "nada/x"],
+               [".oculto", "visível"], ["", "x"]] {{ print(texto(move_file(raiz + "/" + a, raiz + "/" + b))) }}
+for p in ["visível", "visível", "sub", "", "nada/x"] {{ print(texto(delete_file(raiz + "/" + p))) }}
 for p in ["a.txt", "novo/é", "sub", "nada/x", "", "novo/../z"] {{ print(texto(write_text_atomic(raiz + "/" + p, "é\\r\\n" + p))) }}
 print(read_text(raiz + "/novo/a.txt")); print(read_text(raiz + "/a.txt")); print(unwrap(list_dir(raiz))); print(cwd())""", before=create)
             self.assertEqual((root / "a.txt").read_bytes(), "é\r\na.txt".encode())
@@ -240,12 +243,15 @@ print(read_text(raiz + "/novo/a.txt")); print(read_text(raiz + "/a.txt")); print
             (root / "real").chmod(0o640)
             (root / "elo").symlink_to("real")
             (root / "volta").symlink_to("volta")
-            source = """print(write_text_atomic("elo", "novo")); print(copy_file("elo", "copia")); print(copy_file("elo", "real"))
+            (root / "sai").symlink_to("real")
+            source = """print(write_text_atomic("elo", "novo")); print(copy_file("elo", "copia")); print(copy_file("elo", "real")); print(move_file("elo", "real"))
+print(move_file("elo", "outro")); print(move_file("outro", "elo")); print(delete_file("sai"))
 print(write_text_atomic("volta", "fim")); print(glob_files("*")); print(list_dir("quebrado")); print(join_text(unwrap(list_dir("")), ","))"""
             build(emit_c(parse_source(source)), root / "program")
             result = subprocess.run([str(root / "program")], cwd=root, capture_output=True, encoding="utf-8")
             self.assertEqual(result.stdout.splitlines(), [
-                "Ok(True)", "Ok(True)", "Err(Origem e destino são o mesmo arquivo)", "Ok(True)", "['copia', 'elo', 'program', 'real', 'volta']",
+                "Ok(True)", "Ok(True)", "Err(Origem e destino são o mesmo arquivo)", "Err(Origem e destino são o mesmo arquivo)",
+                "Ok(True)", "Ok(True)", "Ok(True)", "Ok(True)", "['copia', 'elo', 'program', 'real', 'volta']",
                 "Err([Errno 2] No such file or directory: 'quebrado')", "copia,elo,program,real,volta"])
             self.assertTrue((root / "elo").is_symlink())
             self.assertEqual([(root / name).read_bytes() for name in ("real", "copia", "volta")], [b"novo", b"novo", b"fim"])

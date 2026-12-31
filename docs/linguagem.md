@@ -1109,8 +1109,8 @@ Veja `examples/linguagem/testes.mini`.
 ## Nomes das funções da linguagem
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
-A exceção são as que chegaram depois da versão 2.9: `add`, `all`, `any`, `as_float`, `ceil`, `char_code`, `char_from_code`, `copy`, `count`, `difference`, `fail`, `filter`,
-`find`, `floor`, `insert`, `intersection`, `json_as_bool`, `json_as_float`, `json_as_list`, `json_keys`, `map`, `max`, `min`, `pow`, `random_float`, `random_int`, `random_item`,
+A exceção são as que chegaram depois da versão 2.9: `add`, `all`, `any`, `as_float`, `ceil`, `char_code`, `char_from_code`, `copy`, `count`, `delete_file`, `difference`, `fail`, `filter`,
+`find`, `floor`, `insert`, `intersection`, `json_as_bool`, `json_as_float`, `json_as_list`, `json_keys`, `map`, `max`, `min`, `move_file`, `pow`, `random_float`, `random_int`, `random_item`,
 `random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `repeat`, `replace`,
 `reverse`, `round`, `set`, `shuffle`, `slice`, `sort`, `sort_by`,
 `sum`, `union`, `unique`, `values` e `zip`. Se o programa declarar uma delas, vale a dele.

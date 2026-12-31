@@ -12,6 +12,7 @@ from pathlib import Path
 from mini_runtime.runtime.builtin_runtime import CallContext
 from mini_runtime.runtime.files.atomic import write_atomic
 from mini_runtime.runtime.files.directories import exists_scoped, list_scoped, make_scoped
+from mini_runtime.runtime.files import moving
 from mini_runtime.runtime.io_runtime import copy_file_scoped, process
 from mini_runtime.runtime.stdlib.data import lexical_path
 from mini_runtime.semantics.builtin_catalog import AUTOMATION_SIGNATURES
@@ -120,6 +121,22 @@ def copy_file(context, source, target):
     return True
 
 
+def move_file(context, source, target):
+    if context.policy:
+        moving.move_scoped(*context.path, context.policy)
+    else:
+        moving.move_file(source, target)
+    return True
+
+
+def delete_file(context, path):
+    if context.policy:
+        moving.delete_scoped(context.path)
+    else:
+        moving.delete_file(path)
+    return True
+
+
 def run_process(context, command):
     if not command or not command[0]:
         raise ValueError("Comando vazio")
@@ -149,6 +166,8 @@ FALLIBLE = {
     "list_dir": list_dir,
     "make_dir": make_dir,
     "copy_file": copy_file,
+    "move_file": move_file,
+    "delete_file": delete_file,
     "run_process": run_process,
 }
 

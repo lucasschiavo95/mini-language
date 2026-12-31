@@ -19,7 +19,7 @@ from mini_runtime.semantics.builtin_catalog import FORMAT, JSON_READERS
 from mini_runtime.semantics.typesystem import is_tuple, split_type
 
 FILES = ("read_text", "try_read_text", "write_text", "file_exists", "file_is_file")
-FOLDERS = ("list_dir", "make_dir", "copy_file", "glob_files", "join_path", "path_name", "path_parent", "write_text_atomic")
+FOLDERS = ("list_dir", "make_dir", "copy_file", "move_file", "delete_file", "glob_files", "join_path", "path_name", "path_parent", "write_text_atomic")
 JSON = ("json_parse", "json_get", *JSON_READERS)
 DATES = ("date_add_days", "date_diff_seconds")
 LOGS = ("log_info", "log_warn", "log_error")
