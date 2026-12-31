@@ -63,7 +63,7 @@ print(dobro(4)); print(map([1, 2], dobro))
             "let P(a, a) = P(1, 2)": "já declarada: a",
             "for i, P(i, b) in [P(1, 2)] { }": "nome repetido no for: i",
             "for P(a, b) in [1] { }": "Linha 1, coluna 34: esperado P, recebido int",
-            "for P(a, b), c in [P(1, 2)] { }": "esperado 'in'",
+            "for P(a, b), c in [P(1, 2)] { }": "esperado P, recebido int",
             "const P(a, b) = P(1, 2); a = 3": "constante não pode ser reatribuída: a",
             "let P(a, b): P = P(1, 2)": "esperado '='",
             "let ": "esperado identificador",

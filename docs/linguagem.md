@@ -785,7 +785,7 @@ com `append` é mais fácil de ler.
 
 ## Conjuntos
 
-Um conjunto, `set[T]`, guarda valores `int`, `bool` ou `string` sem repetição e responde rápido se um valor está nele. Os
+Um conjunto, `set[T]`, guarda valores `int`, `bool`, `string` ou [tuplas](#tuplas) deles sem repetição e responde rápido se um valor está nele. Os
 valores ficam na ordem em que entraram. `set(lista)` cria um conjunto a partir de uma lista, e `set()` cria um vazio, com o
 tipo informado na variável, no parâmetro ou no campo.
 
@@ -870,9 +870,21 @@ print(entrada(4, false))
 print(entrada(30, true))
 ```
 
-Duas tuplas do mesmo tipo são iguais se todos os valores são iguais. Uma tupla não serve de chave de dicionário nem de valor
-de conjunto, não vira JSON e não é percorrida por `for`. Se os valores precisam de nomes, prefira uma
-estrutura. Veja `examples/linguagem/tuplas.mini`.
+Duas tuplas do mesmo tipo são iguais se todos os valores são iguais. Uma tupla não vira JSON e não é
+percorrida por `for`. Se os valores precisam de nomes, prefira uma estrutura. Veja `examples/linguagem/tuplas.mini`.
+
+Uma tupla formada só por `int`, `bool`, `string` ou outras tuplas assim serve de chave de dicionário e de valor de conjunto.
+Com ela, um tabuleiro guarda o que há em cada posição, e um agrupamento usa dois campos ao mesmo tempo.
+
+```mini
+let tabuleiro: dict[(int, int), string] = {}
+tabuleiro[(0, 0)] = "torre"
+tabuleiro[(0, 4)] = "rei"
+for (linha, coluna), peca in tabuleiro {
+    print($"{peca}: linha {linha}, coluna {coluna}")
+}
+print((0, 4) in tabuleiro)
+```
 
 ### Ordem das tuplas
 

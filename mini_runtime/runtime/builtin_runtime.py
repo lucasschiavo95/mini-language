@@ -7,7 +7,7 @@ from mini_runtime.runtime import json_text
 from mini_runtime.runtime.conversions import convert, format_value
 from mini_runtime.runtime.errors import FailedComparison, ProgramFailure, brief
 from mini_runtime.runtime.frozen import Frozen, freeze, thaw
-from mini_runtime.runtime.keys import KEY_TYPES, holds
+from mini_runtime.runtime.keys import holds, key_kind
 from mini_runtime.runtime.io_runtime import fetch, read_text_limited, write_text_scoped
 from mini_runtime.runtime.operations import OPERATIONS, execute_binary
 from mini_runtime.runtime.policy.capabilities import check_builtin
@@ -172,7 +172,7 @@ def get(name, args, context):
     values, key = args
     if type(values) is not dict:
         raise ValueError("get exige dicionário")
-    if type(key) not in KEY_TYPES:
+    if key_kind(key) is None:
         raise ValueError("Chave inválida")
     return Variant("Some", values[key]) if holds(values, key) else Variant("Nothing", None)
 

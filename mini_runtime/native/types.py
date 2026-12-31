@@ -1,5 +1,6 @@
 """C type and value conversion helpers."""
-from mini_runtime.semantics.typesystem import KEY_TYPES, RESERVED_TYPES, is_tuple, split_type
+from mini_runtime.runtime.keys import ALLOWED_KEYS
+from mini_runtime.semantics.typesystem import RESERVED_TYPES, is_key, is_tuple, split_type
 
 
 def c_string(value):
@@ -54,10 +55,10 @@ def member_field(kind):
 
 
 def key_field(kind):
-    """Return the letter of the type of a key, which a type parameter may have turned into something else."""
-    if kind not in (*KEY_TYPES, "?"):
-        raise ValueError(f"chaves de dicionário e valores de conjunto devem ser string, int ou bool, recebido {kind}")
-    return member_field(kind)
+    """Return the C text with the type of a key, which a type parameter may have turned into something else."""
+    if not is_key(kind, "?"):
+        raise ValueError(f"chaves de dicionário e valores de conjunto devem ser {ALLOWED_KEYS}, recebido {kind}")
+    return order_text(kind)
 
 
 def order_text(kind):

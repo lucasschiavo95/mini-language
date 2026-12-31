@@ -66,13 +66,13 @@ static MiniVariant *options_error(const char *message, const char *detail) {
     MiniValue value = {0}; value.s = text_add(message, detail); return variant_new(3, value);
 }
 static MiniVariant *parse_options(MiniList *arguments, MiniList *options) {
-    MiniDict *found = dict_new('s');
+    MiniDict *found = dict_new("s");
     for (size_t i = 0; i < options->len; ++i) {
         MiniValue name = options->items[i], used = {0};
         if (!option_valid(name.s) || dict_find(found, name) != NO_ENTRY) return options_error("Definição de opções inválida", "");
-        dict_put(found, 's', name, used);
+        dict_put(found, "s", name, used);
     }
-    found = dict_new('s');
+    found = dict_new("s");
     for (size_t i = 0; i < arguments->len; ++i) {
         const char *text = arguments->items[i].s;
         if (!text_starts_with(text, "--")) return options_error("Argumento inesperado: ", text);
@@ -84,7 +84,7 @@ static MiniVariant *parse_options(MiniList *arguments, MiniList *options) {
         if (sign) value.s = text_piece(sign + 1, strlen(sign + 1));
         else if (++i < arguments->len && !text_starts_with(arguments->items[i].s, "--")) value = arguments->items[i];
         else return options_error("Valor ausente: --", key.s);
-        dict_put(found, 's', key, value);
+        dict_put(found, "s", key, value);
     }
     MiniValue result = {0}; result.p = found;
     return variant_new(2, result);

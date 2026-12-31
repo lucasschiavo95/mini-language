@@ -2,7 +2,7 @@
 from mini_runtime.runtime.display import text_of
 from mini_runtime.runtime.environment import check_type, learn_type
 from mini_runtime.runtime.frozen import Frozen
-from mini_runtime.runtime.keys import KEY_TYPES, holds, key_type
+from mini_runtime.runtime.keys import ALLOWED_KEYS, KEY_TYPES, holds, key_kind, key_type, shared_kind
 from mini_runtime.runtime.mutations import SCALARS, validate_acyclic, validate_update
 from mini_runtime.semantics.typesystem import Record, Set, described_type, is_tuple, value_type
 
@@ -64,7 +64,7 @@ def add(environments, values, item, max_items):
     if type(values) is not Set:
         raise ValueError("add exige conjunto e valor")
     if not values.accepts(item):
-        raise ValueError("os valores de um conjunto devem ser todos string, int ou bool")
+        raise ValueError(f"os valores de um conjunto devem ser todos {ALLOWED_KEYS}")
     if item in values:
         return False
     if len(values) >= max_items:
@@ -94,7 +94,7 @@ def set_item(environments, values, position, item):
 
 
 def set_key(environments, values, key, item, max_items):
-    if type(key) not in KEY_TYPES or environments and values and type(key) is not key_type(values):
+    if type(key) not in KEY_TYPES and key_kind(key) is None or environments and values and key_kind(key) != key_type(values):
         raise ValueError("Tipo de chave inválido")
     exists = key in values
     if not exists and len(values) >= max_items:
@@ -183,8 +183,8 @@ def build_dict(args, stack, environments, max_items):
         raise ValueError(LIMIT_MESSAGE)
     pairs = take(stack, 2 * args[0])
     keys = pairs[::2]
-    if any(type(key) not in KEY_TYPES or type(key) is not type(keys[0]) for key in keys):
-        raise ValueError("Chaves devem ter o mesmo tipo: string, int ou bool")
+    if keys and shared_kind(keys) is None:
+        raise ValueError(f"Chaves devem ter o mesmo tipo: {ALLOWED_KEYS}")
     stack.append(dict(zip(keys, pairs[1::2])))
 
 
@@ -194,10 +194,10 @@ def index(args, stack, environments, max_items):
         stack.append(value.get(position))
         return
     if type(value) is dict:
-        if type(position) not in KEY_TYPES:
-            raise ValueError("Chave inválida")
         if not holds(value, position):
-            other = value and type(position) is not key_type(value)
+            if key_kind(position) is None:
+                raise ValueError("Chave inválida")
+            other = value and key_kind(position) != key_type(value)
             raise ValueError("Tipo de chave inválido" if other else f"Chave não encontrada: {text_of(position)}")
     elif type(value) is Record and is_tuple(value.type_name) and type(position) is int:
         if not 0 <= position < len(value.values):

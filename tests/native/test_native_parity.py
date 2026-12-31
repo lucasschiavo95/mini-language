@@ -62,7 +62,7 @@ let n = 0; b: while true { while true { n += 1; if n > 3 { break b }; continue b
 
     def test_keys_that_a_type_parameter_made_invalid(self):
         for body in ("let d: dict[T, int] = {}; d[x] = 1; return len(d)", "return len(set([x]))"):
-            with self.subTest(body=body), self.assertRaisesRegex(ValueError, "devem ser string, int ou bool"):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, "devem ser string, int, bool ou uma tupla deles"):
                 emit_c(link(parse_source(f"fn f[T](x: T) -> int {{ {body} }}; print(f([1]))"), "."))
 
     def test_regular_expressions(self):
@@ -464,6 +464,47 @@ print(texto)
             before()
             result = subprocess.run([str(exe)], input=entry, capture_output=True, check=True)
             self.assertEqual(result.stdout.decode("utf-8").splitlines(), expected)
+
+    def test_tuples_as_keys(self):
+        self.compare(r"""
+type Ponto = (int, int)
+struct Mapa { casas: dict[Ponto, string] = {} }
+enum E { A(s: set[(int, int)]) }
+let d: dict[(int, int), string] = {}
+d[(1, 2)] = "a"; d[(2, 1)] = "b"; d[(1, 2)] = "c"
+print(d); print(d[(1, 2)]); print((2, 1) in d); print((3, 3) in d); print(len(d))
+print(get(d, (2, 1))); print(get(d, (9, 9)))
+let s = set([(1, "a", true), (2, "b", false), (1, "a", true)])
+print(s); print(add(s, (1, "a", true))); print(add(s, (1, "a", false))); print(remove(s, (2, "b", false))); print(s)
+for (x, y) in d { print($"{x},{y}") }
+for k, v in d { print(k); print(v) }
+let grupos: dict[(string, bool), list[int]] = {}
+for i in range(6) { let k = (if i % 2 == 0 { "par" } else { "impar" }, i > 2)
+    if k not in grupos { grupos[k] = [] }
+    append(grupos[k], i) }
+print(grupos)
+let m = Mapa(); m.casas[(0, 0)] = "x"; print(m)
+print(keys(d)); print(values(d)); print(sort(keys(d)))
+print({(1, (2, "z")): 1.5}); print({(i, i * i): i for i in range(3)}); print(set([(i % 2, 0) for i in range(5)]))
+print(union(set([(1, 2)]), set([(3, 4)]))); print(intersection(set([(1, 2)]), set([(1, 2), (3, 4)]))); print(difference(set([(1, 2), (5, 5)]), set([(1, 2)])))
+print({(1, 2): 1, (3, 4): 2} == {(3, 4): 2, (1, 2): 1}); print(set([(1, 2)]) == set([(2, 1)]))
+fn conta[T](xs: list[T]) -> dict[T, int] { let r: dict[T, int] = {}
+    for x in xs { r[x] = value_or(get(r, x), 0) + 1 }
+    return r }
+print(conta([(1, 1), (1, 1), (2, 3)])); print(conta(["a", "b", "a"]))
+fn par[T](x: T) -> set[(T, int)] { return set([(x, 1)]) }
+print(par("q"))
+let f = freeze({(1, 2): "g"}); print(f[(1, 2)]); print((1, 2) in f)
+let g: set[(int, int)] = set([])
+for x in range(300) { for y in range(20) { add(g, (x, y)) } }
+let n = 0; for x in range(310) { for y in range(20) { if (x, y) in g { n += 1 } } }
+print(n); print(len(g)); for x in range(300) { remove(g, (x, 3)) }; print(len(g)); print((5, 3) in g); print((5, 4) in g)
+print(E.A(set([(1, 2)]))); print(copy(m))
+remove(d, (1, 2)); print(d)
+try { print(d[(7, 8)]) } catch e { print(e) }
+let z: dict[(string, (bool, int)), int] = {}
+try { print(z[("it's \"x\"\n", (true, -1))]) } catch e { print(e) }
+""")
 
     def test_values_without_a_name(self):
         self.compare("""

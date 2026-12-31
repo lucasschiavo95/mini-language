@@ -121,3 +121,6 @@ da versão 2.54.0 publicada. O formato gerado é a versão 23, com `try` em um l
 
 `mini-2.55.0.mbc` foi gerado de `mini-2.55.0.mini` pelo comando `mini build`
 da versão 2.55.0 publicada. O formato gerado é a versão 23, com métodos e um `Result` ignorado.
+
+`mini-2.56.0.mbc` foi gerado de `mini-2.56.0.mini` pelo comando `mini build`
+da versão 2.56.0 publicada. O formato gerado é a versão 23, com valores descartados por `_` e conjuntos.

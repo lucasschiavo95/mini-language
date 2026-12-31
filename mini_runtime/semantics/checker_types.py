@@ -1,14 +1,14 @@
 """Structures and enums as types, whose type parameters stand for the arguments between brackets."""
+from mini_runtime.runtime.keys import ALLOWED_KEYS
 from mini_runtime.semantics.typesystem import TYPE_ARITIES, generic, is_tuple, split_type, substitute, type_variables
 
-KEY_PROBLEMS = {"dict": "chaves de dicionário devem ser string, int ou bool",
-                "set": "os valores de um conjunto devem ser string, int ou bool"}
+KEY_PROBLEMS = {"dict": f"chaves de dicionário devem ser {ALLOWED_KEYS}",
+                "set": f"os valores de um conjunto devem ser {ALLOWED_KEYS}"}
 
 
 def key_problem(base, kind):
-    """Say which type cannot be a key, and what to write in place of a tuple."""
-    hint = '; para uma tupla, use um texto, como $"{x},{y}"' if is_tuple(kind) else ""
-    return f"{KEY_PROBLEMS[base]}, e não {kind}{hint}"
+    """Say which type cannot be a key."""
+    return f"{KEY_PROBLEMS[base]}, e não {kind}"
 
 
 def replaced(fields, arguments):
@@ -52,6 +52,13 @@ class DeclaredTypes:
         variants = self.variants_of(kind)
         return [held for fields in (variants.values() if variants else [self.fields_of(kind)]) for held in fields.values()]
 
+    def never_key(self, kind):
+        """Tell whether a type that may have type parameters can never be a key."""
+        args = split_type(kind)[1]
+        if is_tuple(kind):
+            return any(map(self.never_key, args))
+        return kind in ("float", "json") or bool(args) or self.declared_type(kind) is not None
+
     def refuse_keys(self, node, kind):
         """Report a dictionary or set that got from a type argument keys or values of a type that they cannot have."""
         pending = [kind]
@@ -61,7 +68,7 @@ class DeclaredTypes:
                 continue
             self.valid_types.add(current)
             base, args = split_type(current)
-            if base in ("dict", "set") and args and (args[0] in ("float", "json") or split_type(args[0])[1] or self.declared_type(args[0])):
+            if base in ("dict", "set") and args and self.never_key(args[0]):
                 self.valid_types.clear()
                 self.error(node, f"{kind} teria {current}, mas {KEY_PROBLEMS[base]}")
             pending.extend(self.held_types(current))

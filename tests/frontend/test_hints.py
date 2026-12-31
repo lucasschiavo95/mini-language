@@ -49,7 +49,7 @@ class HintTests(unittest.TestCase):
             'let s = "a"; print(s.len())': r"escreva len\(s\)$", 'print("a".split_text(","))': r"escreva split_text\(valor, \.\.\.\)$",
             "struct P { a: int }; print(P())": "P espera 1 campo; falta a", "struct P { a: int }; print(P(1, 2))": "espera 1 campo$",
             'let d = {"a": 1, "b": true}': "os valores exigem tipos iguais: int e bool",
-            "let s = set([(1, 2)])": r"e não \(int, int\); para uma tupla, use um texto", "let d: dict[list[int], int] = {}": r"e não list\[int\]$",
+            "let s = set([(1, 2.5)])": r"e não \(int, float\)$", "let d: dict[list[int], int] = {}": r"e não list\[int\]$",
             'let x: str = "a"': "use string",
             "fn f() -> void { }": "não declara o tipo",
             "fn f() -> int { 1 }": "use return antes",

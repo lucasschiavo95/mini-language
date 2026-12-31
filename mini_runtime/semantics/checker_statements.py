@@ -10,7 +10,7 @@ from mini_runtime.frontend.matching import Cases
 from mini_runtime.runtime.collections_ops import NOT_A_LIST, TUPLE_CHANGE, wrong_size
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_types import key_problem
-from mini_runtime.semantics.typesystem import ENDING_BUILTINS, KEY_TYPES, collection, described_type, is_tuple, merge_types, split_type, unwrapping
+from mini_runtime.semantics.typesystem import ENDING_BUILTINS, collection, described_type, is_key, is_tuple, merge_types, split_type, unwrapping
 
 # The result type of a function that only runs its statements. Outside functions it is None.
 NO_VALUE = ""
@@ -190,7 +190,7 @@ class StatementChecks:
         key = [] if node.key is None else [self.expression(node.key, scope)]
         if key and expected:
             self.require(node.key, key[0], expected[0])
-        elif key and key[0] not in KEY_TYPES:
+        elif key and not is_key(key[0], *self.type_vars):
             self.error(node.key, key_problem("dict", key[0]))
         if expected and expected[-1] == "json":
             node.value = self.json_item(node.value, scope)

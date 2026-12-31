@@ -6,8 +6,9 @@ from mini_runtime.frontend.hints import FUNCTIONS, VALUES, advice
 from mini_runtime.frontend.lowering import ITEM
 from mini_runtime.runtime.conversions import format_problem
 from mini_runtime.runtime.numeric import check_number
+from mini_runtime.semantics.checker_types import key_problem
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, KEY_TYPES, PRIMITIVES, collection, compatible, generic, is_list, is_ordered, is_tuple, list_type, split_type, unwrapping,
+    BUILTINS, PRIMITIVES, collection, compatible, generic, is_key, is_list, is_ordered, is_tuple, list_type, split_type, unwrapping,
     value_type,
 )
 
@@ -77,8 +78,8 @@ class ExpressionChecks:
         keys = [self.expression(key, scope) for key, _ in node.items]
         values = [self.expression(value, scope) for _, value in node.items]
         key = self.common(node, keys, "as chaves exigem")
-        if key not in (*KEY_TYPES, "?"):
-            self.error(node, "chaves devem ser string, int ou bool")
+        if not is_key(key, "?", *self.type_vars):
+            self.error(node, key_problem("dict", key))
         return generic("dict", key, self.common(node, values, "os valores exigem"))
 
     def type_of_IsVariant(self, node, scope):

@@ -107,6 +107,7 @@ static int value_order(const char **type, MiniValue a, MiniValue b) {
     case 's': return strcmp(a.s, b.s);
     case 'f': return (a.f > b.f) - (a.f < b.f);
     case 'i': return (a.i > b.i) - (a.i < b.i);
+    case 'b': return a.b - b.b;
     }
     const MiniValue *x = a.p, *y = b.p;
     for (; **type != ')'; ++x, ++y) {
@@ -256,25 +257,40 @@ typedef struct { MiniValue key, value; bool removed; } MiniEntry;
 /* Entries keep insertion order. Larger dictionaries also have a hash index whose slots
    hold the position of an entry plus one. A removed entry keeps its place, so that no other
    one moves, until something goes through the entries or needs room. A set has only keys. */
-typedef struct { size_t len, used, cap; char key_type; MiniEntry *items; size_t *slots, slot_count; } MiniDict;
+typedef struct { size_t len, used, cap; const char *key_type; MiniEntry *items; size_t *slots, slot_count; } MiniDict;
 static const size_t NO_ENTRY = SIZE_MAX;
-static MiniDict *dict_new(char key_type) {
+static MiniDict *dict_new(const char *key_type) {
     MiniDict *d = mini_alloc(sizeof(*d));
     d->key_type = key_type;
     return d;
 }
-static bool key_equal(char type, MiniValue a, MiniValue b) {
-    if (type == 's') return strcmp(a.s, b.s) == 0;
-    if (type == 'b') return a.b == b.b;
-    return a.i == b.i;
+static bool key_equal(const char *type, MiniValue a, MiniValue b) {
+    return *type == 's' ? strcmp(a.s, b.s) == 0 : *type == 'i' ? a.i == b.i : value_order(&type, a, b) == 0;
 }
-static size_t key_hash(char type, MiniValue key) {
-    uint64_t hash = UINT64_C(14695981039346656037);
-    if (type == 's') {
-        for (const unsigned char *p = (const unsigned char *)key.s; *p; ++p)
-            hash = (hash ^ *p) * UINT64_C(1099511628211);
-    } else hash = (type == 'b' ? (uint64_t)key.b : (uint64_t)key.i) * UINT64_C(11400714819323198485);
+/* Add a key to a hash. The text with its type advances as in value_order. */
+static uint64_t hash_key(const char **type, MiniValue key, uint64_t hash) {
+    switch (*(*type)++) {
+    case 's':
+        for (const unsigned char *p = (const unsigned char *)key.s; *p; ++p) hash = (hash ^ *p) * UINT64_C(1099511628211);
+        return (hash ^ 255) * UINT64_C(1099511628211);
+    case 'b': return (hash ^ (uint64_t)key.b) * UINT64_C(11400714819323198485);
+    case 'i': hash = (hash ^ (uint64_t)key.i) * UINT64_C(11400714819323198485); return hash ^ (hash >> 32);
+    }
+    for (const MiniValue *x = key.p; **type != ')'; ++x) hash = hash_key(type, *x, hash);
+    ++*type;
+    return hash;
+}
+static size_t key_hash(const char *type, MiniValue key) {
+    uint64_t hash = hash_key(&type, key, UINT64_C(14695981039346656037));
     return (size_t)(hash ^ (hash >> 32));
+}
+static const char *key_text(const char **type, MiniValue key) {
+    char kind = *(*type)++;
+    if (kind != '(') return kind == 's' ? text_repr(key.s) : value_text(kind, key);
+    const char *text = "(";
+    for (const MiniValue *x = key.p; **type != ')'; ++x) text = text_add(text_add(text, x == key.p ? "" : ", "), key_text(type, *x));
+    ++*type;
+    return text_add(text, ")");
 }
 static size_t *dict_slot(MiniDict *d, MiniValue key) {
     size_t mask = d->slot_count - 1, i = key_hash(d->key_type, key) & mask;
@@ -331,14 +347,14 @@ static size_t dict_find(MiniDict *d, MiniValue key) {
         if (!d->items[i].removed && key_equal(d->key_type, d->items[i].key, key)) return i;
     return NO_ENTRY;
 }
-static size_t dict_position(MiniDict *d, char type, MiniValue key) {
+static size_t dict_position(MiniDict *d, const char *type, MiniValue key) {
     size_t i = dict_find(d, key);
-    if (i == NO_ENTRY) fail(text_add("Chave não encontrada: ", value_text(type, key)));
+    if (i == NO_ENTRY) fail(text_add("Chave não encontrada: ", *type == '(' ? key_text(&type, key) : value_text(*type, key)));
     return i;
 }
-static MiniValue dict_get(MiniDict *d, char type, MiniValue key) { return d->items[dict_position(d, type, key)].value; }
+static MiniValue dict_get(MiniDict *d, const char *type, MiniValue key) { return d->items[dict_position(d, type, key)].value; }
 /* The first key tells the type of a dictionary that was written as {}. */
-static void dict_put(MiniDict *d, char type, MiniValue key, MiniValue value) {
+static void dict_put(MiniDict *d, const char *type, MiniValue key, MiniValue value) {
     d->key_type = type;
     size_t i = dict_find(d, key);
     if (i == NO_ENTRY) {
@@ -353,7 +369,7 @@ static void dict_erase(MiniDict *d, size_t i) {
     memset(&d->items[i], 0, sizeof(MiniEntry));
     d->items[i].removed = true; --d->len;
 }
-static MiniValue dict_remove(MiniDict *d, char type, MiniValue key) {
+static MiniValue dict_remove(MiniDict *d, const char *type, MiniValue key) {
     size_t i = dict_position(d, type, key);
     MiniValue value = d->items[i].value;
     dict_erase(d, i);
@@ -403,7 +419,7 @@ static MiniDict *dict_clone(MiniDict *source) {
     for (size_t i = 0; i < source->len; ++i) dict_put(copy, source->key_type, source->items[i].key, source->items[i].value);
     return copy;
 }
-static bool set_add(MiniDict *set, char type, MiniValue item) {
+static bool set_add(MiniDict *set, const char *type, MiniValue item) {
     MiniValue nothing = {0};
     size_t before = set->len;
     dict_put(set, type, item, nothing);
@@ -415,19 +431,19 @@ static bool set_remove(MiniDict *set, MiniValue item) {
     dict_erase(set, i);
     return true;
 }
-static MiniDict *set_from_list(char type, MiniList *list) {
+static MiniDict *set_from_list(const char *type, MiniList *list) {
     MiniDict *set = dict_new(type);
     for (size_t i = 0; i < list->len; ++i) set_add(set, type, list->items[i]);
     return set;
 }
-static MiniDict *set_union(char type, MiniDict *a, MiniDict *b) {
+static MiniDict *set_union(const char *type, MiniDict *a, MiniDict *b) {
     MiniDict *set = dict_clone(a);
     dict_pack(b);
     for (size_t i = 0; i < b->len; ++i) set_add(set, type, b->items[i].key);
     return set;
 }
 /* Keep the values of a set that are in another, or those that are not. */
-static MiniDict *set_select(char type, MiniDict *a, MiniDict *b, bool present) {
+static MiniDict *set_select(const char *type, MiniDict *a, MiniDict *b, bool present) {
     MiniDict *set = dict_new(type);
     dict_pack(a);
     for (size_t i = 0; i < a->len; ++i)

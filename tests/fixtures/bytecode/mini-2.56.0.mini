@@ -1,0 +1,12 @@
+fn conferir(texto: string) -> Result[int, string] {
+    return parse_int(texto)
+}
+
+let vistos: set[string] = set()
+for texto in ["b", "a", "b"] {
+    let _ = add(vistos, texto)
+    let _ = conferir(texto)
+}
+print(vistos)
+let _ = unwrap(conferir("2"))
+print(unwrap(conferir("2")) + 1)
