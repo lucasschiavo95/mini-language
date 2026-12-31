@@ -1,7 +1,7 @@
 """Static type checking for built-in functions."""
 from mini_runtime.runtime.stdlib import typecheck as script_type
-from mini_runtime.semantics.builtin_catalog import AUTOMATION, FORMAT, JSON_READERS, SCRIPT_NAMES, TASK_ACTIONS, automation_type, check_arity
-from mini_runtime.semantics.type_algebra import PRIMITIVES, compatible, freezable, generic, json_type, list_type, split_type
+from mini_runtime.semantics.builtin_catalog import AUTOMATION, FORMAT, JSON_READERS, JSON_VALUE, SCRIPT_NAMES, TASK_ACTIONS, automation_type, check_arity
+from mini_runtime.semantics.type_algebra import PRIMITIVES, compatible, freezable, generic, list_type, split_type
 
 RULES = {}
 
@@ -14,6 +14,7 @@ TEXT_RESULTS = {
     "http_get": "Result[string, string]",
 }
 STRINGS_RESULTS = {**dict.fromkeys(("upper", "lower", "trim", "read_text"), "string"), "write_text": "bool", "fail": "bool"}
+JSON_WRITERS = {"json_stringify": "string", "to_json": "json", JSON_VALUE: "json"}  # The checker knows which types they accept.
 CONVERSIONS = {"to_int": "int", "to_float": "float", "to_string": "string"}
 
 
@@ -149,11 +150,9 @@ def json_as_type(name, value):
     return generic("Option", JSON_READERS[name])
 
 
-@rule("json_stringify")
-def json_stringify_type(name, value):
-    if not json_type(value):
-        raise ValueError("Tipo não pode ser convertido para JSON")
-    return "string"
+@rule(*JSON_WRITERS)
+def json_writer_type(name, value):
+    return JSON_WRITERS[name]
 
 
 @rule("assert")

@@ -1,12 +1,18 @@
-"""Executable examples for the Mini 2.33 specification."""
+"""Executable examples for the Mini 2.34 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.33"
+SPEC_VERSION = "2.34"
 CASES = [
+    ('struct P { x: int, y: Option[string] }; let j: json = {"p": P(1, Nothing()), "b": [true, 2.5, "z"]}; print(j); print(json_stringify({"a": 1, "b": "c"}))',
+     ['{"p": {"x": 1, "y": null}, "b": [true, 2.5, "z"]}', '{"a": 1, "b": "c"}'], None),
+    ('let xs: list[json] = [1, "a"]; append(xs, {"b": 1, "c": "d"}); print(xs); print(to_json(5) == xs[0])', ['[1, "a", {"b": 1, "c": "d"}]', "false"], None),
+    ("let j: json = 5", None, "use to_json"),
+    ('let d = {"a": 1, "b": "x"}', None, "valores exige tipos iguais"),
+    ("print(to_json([set([1])]))", None, "Tipo não pode ser convertido para JSON: set[int]"),
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
     ("match 5 { 5..1 { } else { } }", None, "está vazia"),

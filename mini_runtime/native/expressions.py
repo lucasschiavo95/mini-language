@@ -10,6 +10,8 @@ from mini_runtime.native.types import box, c_name, c_string, ctype, key_field, m
 from mini_runtime.runtime.errors import hide_module_prefix
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.builtin_catalog import COPY, ZIP
+from mini_runtime.semantics.builtin_signatures import JSON_WRITERS
+from mini_runtime.semantics.checker_json import literal_type
 from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, is_tuple, merge_types, split_type, tuple_name
 
 SCALARS = ("int", "float", "bool")
@@ -125,7 +127,13 @@ class NativeExpressions:
         kind = self.kind(node, scope)
         ctype(kind)  # Reject unsupported types before emitting anything.
         with self.at(node.token):
-            return self.visit_node("expr_", node, kind, scope, symbols)
+            if kind != "json" or not literal_type(node):
+                return self.visit_node("expr_", node, kind, scope, symbols)
+            # The literal is the json of its list or dictionary.
+            self.parts.update(dict.fromkeys(OPTIONAL["json"]))
+            held = literal_type(node)
+            value = self.visit_node("expr_", node, held, scope, symbols)
+            return self.temp(kind, f"json_{split_type(held)[0]}({value})")
 
     def expr_ListLiteral(self, node, kind, scope, symbols):
         _, types = split_type(kind)
@@ -333,6 +341,8 @@ class NativeExpressions:
             return self.zip_call(kind, *args)
         if name in ("append", "insert"):
             self.refuse_cycle(types[0], args[0], args[-1])
+        if name in JSON_WRITERS:
+            return self.temp(kind, (self.json.stringify if kind == "string" else self.json.convert)(types[0], args[0]))
         if name not in BUILTIN_CALLS:
             raise ValueError(f"Função não suportada no backend C: {name}")
         return self.temp(kind, BUILTIN_CALLS[name](kind, types, args))

@@ -179,6 +179,8 @@ class StatementChecks:
             self.require(node.key, key[0], expected[0])
         elif key and key[0] not in KEY_TYPES:
             self.error(node.key, KEY_PROBLEMS["dict"])
+        if expected and expected[-1] == "json":
+            node.value = self.json_item(node.value, scope)
         value = self.contextual(node.value, scope, expected[-1] if expected else None)
         if expected:
             self.require(node.value, value, expected[-1])

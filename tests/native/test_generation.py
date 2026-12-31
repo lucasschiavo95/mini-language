@@ -47,7 +47,7 @@ class GenerationTests(unittest.TestCase):
         for part, sources in {"regex_search": ('print(regex_test("a", "a"))', 'print(map(["a"], fn(s) => regex_find_all(s, "a")))'),
                               "program_arguments": ("print(args())", 'eprint("a")'), "option_valid": ('print(has_flag(["a"], "a"))',),
                               "folder_names": ('print(list_dir("a"))', 'print(map(["a"], path_name))'),
-                              "json_read": ('print(json_parse("1"))', 'let xs: list[json] = []; print(xs)', 'let xs: list[json] = []; print(xs == xs)'),
+                              "json_read": ('print(json_parse("1"))', 'let xs: list[json] = []; print(xs)', 'let xs: list[json] = []; print(xs == xs)', 'let j: json = {"a": 1}', 'print(map([1], to_json))'),
                               "date_text": ("print(now_utc())", 'log_info("a")', 'print(map(["a"], fn(d) => date_add_days(d, 1)))'),
                               "process_run": ('print(run_process(["a"]))', 'print(map([["a"]], run_process))'),
                               "environment_value": ('print(env("A"))',),

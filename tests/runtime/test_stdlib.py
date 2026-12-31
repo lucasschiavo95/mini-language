@@ -92,6 +92,47 @@ print(json_as_float(le(repeat("9", 400)))); print(json_as_int(le("92233720368547
         with self.assertRaisesRegex(ValueError, "json_as_list exige json"):
             run_typed("print(json_as_list([1]))")
 
+    def test_json_of_structures_and_mixed_values(self):
+        source = """struct Item { nome: string, preco: float, nota: Option[string] }
+struct Caixa[T] { valor: T, itens: list[T] }
+let itens = [Item("ação", 1.5, Some("a")), Item(nota: Nothing(), preco: 2.0, nome: "b")]
+print(json_stringify(itens)); print(to_json(itens) == unwrap(json_parse(json_stringify(itens)))); print(json_stringify(Caixa(1, [2])))
+let tarefa: json = {"titulo": "x", "feita": true, "nada": Nothing(), "item": itens[0].nome, "xs": [1, "a", [2.5]], "vazio": {}}
+print(tarefa); print(json_stringify({"a": 1, "b": [Some(true), Nothing()]}))
+fn mostra(x: json) -> Result[json, string] { return Ok({"x": x, "n": 1}) }
+print(mostra([{"id": i, "par": i % 2 == 0} for i in range(2)])); print(mostra({$"k{i}": i for i in range(2)}))
+let xs: list[json] = [1, "a"]; append(xs, {"b": 1, "c": "d"}); insert(xs, 0, [1, "z"]); print(xs)
+let d: dict[string, json] = {"a": 1}; d["b"] = {"c": 1, "d": "e"}; d["e"] = to_json(2); print(json_stringify(d))
+let lista = [1]; let antes = to_json(lista); append(lista, 2); print(antes); print(map(lista, to_json)); print(map(lista, fn(n) => to_json([n])))"""
+        self.assertEqual(run_typed(source), [
+            '[{"nome": "ação", "preco": 1.5, "nota": "a"}, {"nome": "b", "preco": 2.0, "nota": null}]', "true", '{"valor": 1, "itens": [2]}',
+            '{"titulo": "x", "feita": true, "nada": null, "item": "ação", "xs": [1, "a", [2.5]], "vazio": {}}', '{"a": 1, "b": [true, null]}',
+            'Ok({"x": [{"id": 0, "par": true}, {"id": 1, "par": false}], "n": 1})', 'Ok({"x": {"k0": 0, "k1": 1}, "n": 1})',
+            '[[1, "z"], 1, "a", {"b": 1, "c": "d"}]', '{"a": 1, "b": {"c": 1, "d": "e"}, "e": 2}', "[1]", "[1, 2]", "[[1], [2]]"])
+        self.assertEqual(run_typed('fn to_json(x: int) -> string { return "minha" }; let j: json = {"a": 1, "b": "x"}; print(to_json(1)); print(j)'),
+                         ["minha", '{"a": 1, "b": "x"}'])
+
+    def test_json_refuses_other_values(self):
+        types = "struct S { a: int, s: set[int] }; enum E { A, B }; "
+        for source, message in {
+            "json_stringify([S(1, set([1]))])": r"JSON: set\[int\], dentro de S; use values\(conjunto\)", "to_json(E.A)": "JSON: E; use match",
+            "to_json((1, 2))": "use uma lista ou uma estrutura", "let v = {1: 2}; to_json(v)": "os nomes precisam ser string",
+            "to_json(freeze([1]))": r"use thaw\(valor\)", 'let j: json = {"a": parse_int("1")}': "use match ou unwrap", 'let j: json = {1: 2}': "esperado string",
+            "let j: json = 5": r"esperado json, recebido int; use to_json\(valor\)", 'let j: json = {"a": E.A}': "JSON: E",
+            'let d = {"a": 1, "b": "x"}': "para misturar tipos, use uma estrutura ou o tipo json", 'let xs = [1, E.A]': "lista exige tipos iguais: int e E$",
+            "fn f[T](x: T) -> json { return to_json(x) }": "JSON: T", "to_json()": "Quantidade incorreta"}.items():
+            with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
+                compile_typed(types + source)
+
+    def test_json_depth(self):
+        source = """struct No { filho: Option[No] }
+let no = No(Nothing()); for i in range(499) { no = No(Some(no)) }
+let x = to_json(no); print(len(json_stringify(no)) == len(json_stringify(x))); print(is_ok(json_parse(json_stringify(no))))
+for i in range(3) { try { if i == 0 { print(to_json([x])) } else if i == 1 { print(json_stringify(No(Some(no)))) } else { let j: json = {"a": x} } } catch e { print(e) } }"""
+        found = run_typed(source)
+        self.assertEqual(found[:2], ["true", "true"])
+        self.assertEqual([line.partition(": ")[2] for line in found[2:]], ["JSON excede a profundidade máxima"] * 3)
+
     def test_json_inside_other_values(self):
         source = """let um = unwrap(json_parse("[1]")); let sim = unwrap(json_parse("[true]")); let real = unwrap(json_parse("[1.0]"))
 print([um]); print(json_stringify({"a": [um, sim]})); print(um == sim); print(um == real); print(um in [sim]); print([um] == [real])"""

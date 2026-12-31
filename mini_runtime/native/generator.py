@@ -14,6 +14,7 @@ from mini_runtime.native.builtins import OPTIONAL
 from mini_runtime.native.equality import EqualityHelpers
 from mini_runtime.native.expressions import NativeExpressions
 from mini_runtime.native.functions import Closure, NativeFunctions, Reference, parameters, reference_object, signature
+from mini_runtime.native.json_values import JsonHelpers
 from mini_runtime.native.runtime import PRELUDE, FFI_PRELUDE
 from mini_runtime.native.runtime_case import SOURCE as CASE_SOURCE
 from mini_runtime.native.runtime_dates import SOURCE as DATE_SOURCE
@@ -105,6 +106,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         self.root_header = None
         self.equality = EqualityHelpers(self.checker, self.read_field, ctype, unbox)
         self.clones = CloneHelpers(ctype, box, unbox)
+        self.json = JsonHelpers(self.checker, self.read_field, self.fallible)
 
     def specialize(self, name, arg_types, result_type=None):
         fn = self.checker.functions[name]
@@ -239,7 +241,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         for kind, name in each_pending(self.printers):
             functions += self.capture(self.emit_printer, name, kind)
         prototypes += [f"static void {name}({ctype(kind)} value);" for kind, name in self.printers.items()]
-        helpers = self.equality.emit() + self.clones.emit()
+        helpers = self.equality.emit() + self.clones.emit() + self.json.emit()
         if self.equality.uses_json:
             self.parts.update(dict.fromkeys(OPTIONAL["json"]))
         header += [part() for part in self.parts]

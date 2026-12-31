@@ -3,7 +3,7 @@ import json
 import math
 import re
 
-from mini_runtime.semantics.type_algebra import JsonValue
+from mini_runtime.semantics.type_algebra import JsonValue, Record, Variant, is_tuple, value_type
 
 MAX_DEPTH = 500  # The recursion of the oldest supported Python reaches this from any program.
 TOO_DEEP = "JSON excede a profundidade máxima"
@@ -99,14 +99,64 @@ def read(name, value):
     return value if kind is {"json_as_string": str, "json_as_float": float, "json_as_bool": bool}[name] else None
 
 
-def inner_value(value):
+def measured(value, depth):
+    """Return the json of a value that keeps how many levels it has."""
+    result = JsonValue(value)
+    object.__setattr__(result, "depth", depth)
+    return result
+
+
+def convert(value, level=0):
+    """Return a value of the language as json, given how many others are around it. A structure gives an object."""
+    while isinstance(value, Variant) and value.tag == "Some":
+        value = value.value
     if isinstance(value, JsonValue):
-        return value.value
-    raise TypeError(f"valor do tipo {type(value).__name__}")
+        if value.depth is None:
+            value = measured(value.value, levels(value.value))
+        if level + value.depth > MAX_DEPTH:
+            raise ValueError(TOO_DEEP)
+        return value
+    if type(value) in (int, float, bool, str):
+        return measured(value, 0)
+    if isinstance(value, Variant) and value.tag == "Nothing":
+        return measured(None, 0)
+    fields = value.values if isinstance(value, Record) and not value.variant and not is_tuple(value.type_name) else value
+    if type(fields) not in (list, dict):
+        raise ValueError(f"JSON inválido: valor do tipo {value_type(value)}")
+    if level >= MAX_DEPTH:
+        raise ValueError(TOO_DEEP)
+    depth, inner = 0, []
+    for item in fields.values() if type(fields) is dict else fields:
+        item = convert(item, level + 1)
+        depth = max(depth, item.depth)
+        inner.append(item.value)
+    return measured(dict(zip(fields, inner)) if type(fields) is dict else inner, depth + 1)
+
+
+def levels(value):
+    """Return how many lists and objects are one inside another."""
+    depth, pending = 0, [value]
+    while pending:
+        inside = [item for item in pending if type(item) in (list, dict)]
+        if not inside:
+            return depth
+        depth += 1
+        pending = [inner for item in inside for inner in (item.values() if type(item) is dict else item)]
+    return depth
+
+
+def need_conversion(value):
+    raise TypeError
 
 
 def write(value):
+    """Return the text of a value. Most hold only what Python writes by itself."""
+    options = {"ensure_ascii": False, "allow_nan": False}
+    if isinstance(value, JsonValue):
+        value = value.value
     try:
-        return json.dumps(value, ensure_ascii=False, allow_nan=False, default=inner_value)
-    except (ValueError, TypeError) as error:
+        return json.dumps(value, default=need_conversion, **options)
+    except TypeError:
+        return json.dumps(convert(value).value, **options)
+    except ValueError as error:
         raise ValueError(f"JSON inválido: {error}") from None

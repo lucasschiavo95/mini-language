@@ -882,6 +882,33 @@ Conversões numéricas rejeitam booleanos e valores não finitos.
 escolhe o par: `round(2.5)` é `2` e `round(3.5)` é `4`.
 `len`, `keys`, `upper`, `lower`, `trim`, `sqrt`, `abs`, `min` e `max` oferecem
 operações básicas. `json_parse` lê um texto e retorna `Result`, e `json_stringify` faz o contrário.
+
+`json_stringify` escreve texto, número, `bool`, lista, dicionário com chaves `string`, `Option`, `json` e estrutura, inclusive uns dentro dos outros.
+Uma estrutura vira um objeto com os campos na ordem da declaração, e `Nothing` vira `null`. Conjunto, tupla e enum não viram JSON.
+`to_json(valor)` aceita os mesmos valores e retorna uma cópia do tipo `json`.
+
+```mini
+struct Tarefa {
+    titulo: string
+    feita: bool
+    prazo: Option[string]
+}
+
+let tarefas = [Tarefa("comprar café", true, Nothing()), Tarefa("ligar", false, Some("2026-02-01"))]
+print(json_stringify(tarefas))
+```
+
+Os valores de uma lista ou de um dicionário têm todos o mesmo tipo. A exceção é um literal `[...]` ou `{...}` escrito onde o programa
+espera `json`, `list[json]` ou `dict[string, json]`, ou dentro de `json_stringify` e `to_json`: ali cada valor é convertido e os tipos podem ser diferentes.
+
+```mini
+let resposta: json = {"total": len(tarefas), "ok": true, "itens": tarefas, "erro": Nothing()}
+print(resposta)
+print(json_stringify({"id": 7, "nome": "Ana", "notas": [9.5, "faltou"]}))
+```
+
+Fora de um literal, a conversão é escrita: `let n: json = to_json(5)`.
+
 As funções abaixo leem um valor `json` e retornam `Option`, que é `Nothing` quando ele é de outro tipo:
 
 | Função | Resultado |
@@ -895,7 +922,7 @@ As funções abaixo leem um valor `json` e retornam `Option`, que é `Nothing` q
 | `json_keys(valor)` | Os nomes dos campos de um objeto, como `list[string]` |
 
 O erro de `json_parse` diz a linha e a coluna, como em `JSON inválido na linha 1, coluna 4: esperado um valor`.
-Um JSON pode ter até 500 níveis. Um inteiro mantém todos os dígitos, e `json_as_int` retorna `Nothing` para um que não cabe em
+Um JSON pode ter até 500 níveis, ao ler, converter ou escrever. Um inteiro mantém todos os dígitos, e `json_as_int` retorna `Nothing` para um que não cabe em
 64 bits. Dois valores `json` são iguais quando têm o mesmo conteúdo, sem importar a ordem dos nomes: `1` é igual a `1.0`, mas não a `true`.
 
 ```mini
@@ -1113,4 +1140,4 @@ A exceção são as que chegaram depois da versão 2.9: `add`, `all`, `any`, `as
 `find`, `floor`, `insert`, `intersection`, `json_as_bool`, `json_as_float`, `json_as_list`, `json_keys`, `map`, `max`, `min`, `move_file`, `pow`, `random_float`, `random_int`, `random_item`,
 `random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `repeat`, `replace`,
 `reverse`, `round`, `set`, `shuffle`, `slice`, `sort`, `sort_by`,
-`sum`, `union`, `unique`, `values` e `zip`. Se o programa declarar uma delas, vale a dele.
+`sum`, `to_json`, `union`, `unique`, `values` e `zip`. Se o programa declarar uma delas, vale a dele.

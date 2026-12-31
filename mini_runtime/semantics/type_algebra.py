@@ -62,6 +62,7 @@ class Record:
 @dataclass(frozen=True, repr=False)
 class JsonValue:
     value: object
+    depth = None  # How many lists and objects are one inside another, in the values that already had to tell it.
 
     def __str__(self):
         return json.dumps(self.value, ensure_ascii=False)
@@ -410,17 +411,6 @@ def complete_bindings(variables, bindings):
     for variable in variables:
         bindings.setdefault(variable, "?")
     return bindings
-
-
-def json_type(name):
-    base, args = split_type(name)
-    if name in ("int", "float", "bool", "string", "json", "?"):
-        return True
-    if base == "list" and len(args) == 1:
-        return json_type(args[0])
-    if base == "dict" and len(args) == 2:
-        return args[0] in ("string", "?") and json_type(args[1])
-    return False
 
 
 def check_signature(name, types, signatures):

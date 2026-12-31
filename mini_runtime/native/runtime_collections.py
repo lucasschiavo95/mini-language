@@ -2,8 +2,9 @@
 SOURCE = r"""typedef struct MiniList MiniList;
 typedef union { int64_t i; double f; bool b; const char *s; void *p; } MiniValue;
 typedef struct { int tag; MiniValue value; } MiniVariant;
-/* The type is n, b, i, f, s, l or d, and the value of an integer is its text, because it can have any size. */
-typedef struct { char type; MiniValue value; } MiniJson;
+/* The type is n, b, i, f, s, l or d, and the value of an integer is its text, because it can have any size.
+   The depth is how many lists and objects are one inside another. */
+typedef struct { char type; short depth; MiniValue value; } MiniJson;
 /* A function receives its own value, which holds the variables that it keeps. */
 typedef void (*MiniCode)(void);
 typedef struct { MiniCode code; const char *label; MiniValue captures[]; } MiniFunction;

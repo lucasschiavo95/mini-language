@@ -50,6 +50,7 @@ class HintTests(unittest.TestCase):
             'rename("a", "b")': r"use move_file\(origem, destino\)",
             'unlink("a")': r"use delete_file\(caminho\)",
             'delete("a")': r"para um arquivo, delete_file\(caminho\)",
+            "json_dumps([1])": r"use json_stringify\(valor\)", 'from_json("1")': r"use json_parse\(texto\)",
             "print(1 == 1.5)": r"escreva 1\.0$",
             "print(1.5 - 0x10)": r"escreva 16\.0$",
             "print(len([1]) * 1.5)": r"use as_float\(\.\.\.\) no valor int$",

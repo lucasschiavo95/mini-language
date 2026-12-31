@@ -125,9 +125,28 @@ let xs = ["a", "b"]; print(map(xs, file_exists)); print(map(xs, lower))""")
             self.assertIn("Erro: Linha 1, coluna", result.stderr)
             self.assertEqual((Path(directory) / "fim").read_bytes(), b"a\nb")
 
+    def test_json_of_structures_and_mixed_values(self):
+        self.compare("""struct Item { nome: string, preco: float, nota: Option[string], filhos: list[Item] }
+struct Caixa[T] { valor: T, itens: dict[string, T] }
+enum Cor { Azul, Verde }
+fn cria(n: int) -> Result[json, string] { return Ok({"n": n, "txt": $"{n}é", "xs": [n, "a", [true, 1.5]], "nada": Nothing()}) }
+fn soma(j: json) -> int { return value_or(json_as_int(value_or(json_get(j, "n"), to_json(0))), -1) }
+let itens = [Item("ação", 1.5, Some("a\\"b"), []), Item(nota: Nothing(), preco: -0.0, nome: "b", filhos: [Item("c", 1e300, Nothing(), [])])]
+print(json_stringify(itens)); print(to_json(itens)); print(to_json(itens) == unwrap(json_parse(json_stringify(itens))))
+print(json_stringify(Caixa(1, {"a": 2}))); print(json_stringify(Caixa(Some(true), {}))); print(to_json(Caixa(itens[0], {"z": itens[1]})))
+for i in range(300) { let j = unwrap(cria(i)); let k: json = {"n": soma(j), "j": j, "v": [j, i]}; if i % 100 == 0 { print(k); print(soma({"n": i, "x": "y"})) } }
+let xs: list[json] = [1, "a"]; append(xs, {"b": 1, "c": "d"}); insert(xs, 0, [1, "z"]); xs[1] = [i * 2 for i in range(3)]; print(xs); let ys: list[json] = xs + [2, "b"]; print(json_stringify(ys))
+let d: dict[string, json] = {$"k{i}": {"i": i, "t": $"{i}"} for i in range(3)}; remove(d, "k1"); print(d); print(json_stringify(d)); print(json_stringify({"d": d, "e": 1}))
+print(map([1, 2], fn(n) => to_json([n]))); print(map(["a"], to_json)); print(to_json(Nothing())); print(to_json([Some(Some(1)), Nothing()]))
+let j: json = if len(xs) > 2 { {"a": 1, "b": "x"} } else { [] }; print(j); print(json_stringify({"a": 1.0})); print(json_stringify(Some("x")))
+struct No { filho: Option[No] }
+let no = No(Nothing()); for i in range(499) { no = No(Some(no)) }
+let x = to_json(no); print(len(json_stringify(no)) == len(json_stringify(x))); print(is_ok(json_parse(json_stringify(no))))
+for i in range(3) { try { if i == 0 { print(to_json([x])) } else if i == 1 { print(json_stringify(No(Some(no)))) } else { let k: json = {"a": x} } } catch e { print(e) } }""")
+
     def test_json(self):
         texts = ["9" * 400, "18014398509481985", "", " ", "{", "[1,", "[1 , ]", '{"a" 1}', '{"a":1,\n }', "{a:1}", '"ab', '"a\\x"', '"\\u12"', '"a\nb"', "[NaN]", "-Infinity", "-", "1.", "1 2", "é",
-                 '["é",\n\n é]', "1e999", '"\\ud800"', '"\\ud83d\\u0041"', '"\\ud83d\\ude00"', "9" * 5000, "[" * 501, "[" * 500 + "]" * 500, "true", "-0", "1e2",
+                 '["é",\n\n é]', "1e999", '"\\ud800"', '"\\ud83d\\u0041"', '"\\ud83d\\ude00"', "9" * 5000, "[" * 501, "[" * 499 + "]" * 499, "true", "-0", "1e2",
                  "9223372036854775807", "9223372036854775808", '{"a": 1, "b": 2, "a": 3}', '{"b": 2.0, "a": 3}', "[true]", "[1]", "[1.0]", "null", '"\\u001f\\/\\t"']
         self.compare(f"""struct Caixa {{ dados: json }}
 let certos: list[json] = []

@@ -10,6 +10,7 @@ from mini_runtime.semantics.checker_calls import CallChecks
 from mini_runtime.semantics.checker_declarations import DeclarationChecks
 from mini_runtime.semantics.checker_expressions import ExpressionChecks, float_advice
 from mini_runtime.semantics.checker_functions import FunctionChecks
+from mini_runtime.semantics.checker_json import JsonChecks, literal_type
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
 from mini_runtime.semantics.checker_types import KEY_PROBLEMS, DeclaredTypes
@@ -19,7 +20,7 @@ from mini_runtime.semantics.typesystem import KEY_TYPES, TYPE_ARITIES, compatibl
 VARIANT_TYPES = {"Some": 0, "Ok": 0, "Err": -1}
 
 
-class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, StatementChecks, DeclarationChecks, DeclaredTypes):
+class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, StatementChecks, DeclarationChecks, DeclaredTypes, JsonChecks):
     def __init__(self):
         self.functions = {}
         self.structs = {}
@@ -63,6 +64,8 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
                 hint = f"; use parse_{expected} e trate o Result"
             elif expected == "string" and actual in ("int", "float", "bool"):
                 hint = '; use $"{valor}" para formar o texto'
+            elif expected == "json" and not self.json_problem(actual):
+                hint = "; use to_json(valor)"
             elif split_type(expected)[0] not in ("Option", "Result") and compatible((split_type(actual)[1] or [actual])[0], expected):
                 hint = unwrapping(actual)
             self.error(node, f"esperado {expected}, recebido {actual}{hint}")
@@ -100,7 +103,9 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         for actual in types:
             merged = merge_types(result, actual)
             if merged is None:
-                self.error(node, f"{label} exige tipos iguais: {result} e {actual}")
+                mixed = literal_type(node) and not (self.json_problem(result) or self.json_problem(actual))
+                hint = "; para misturar tipos, use uma estrutura ou o tipo json" if mixed else ""
+                self.error(node, f"{label} exige tipos iguais: {result} e {actual}{hint}")
             result = merged
         return result
 
@@ -110,13 +115,17 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
             return self.function_literal(node, scope, expected)
         if isinstance(node, (If, Match)):
             return self.branches_type(node, scope, expected)
+        held = literal_type(node)
+        if held and expected in ("json", held):
+            return self.json_literal(node, scope, expected)
         base, args = split_type(expected) if expected else ("", ())
         if base != "fn" and len(args) != self.arity(base):
             # The declaration already reported this annotation.
             return self.expression(node, scope)
         if isinstance(node, Call) and node.name in VARIANT_TYPES and base in ("Option", "Result") and len(node.args) == 1:
-            if isinstance(node.args[0], (FunctionName, Lambda)):
-                self.function_literal(node.args[0], scope, args[VARIANT_TYPES[node.name]])
+            value, inner = node.args[0], args[VARIANT_TYPES[node.name]]
+            if isinstance(value, (FunctionName, Lambda)) or literal_type(value) and inner in ("json", literal_type(value)):
+                self.contextual(value, scope, inner)
         if isinstance(node, ListLiteral) and base == "list":
             for item in node.items:
                 self.require(item, self.contextual(item, scope, args[0]), args[0])

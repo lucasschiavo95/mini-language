@@ -10,7 +10,7 @@ from mini_runtime.runtime.order import arranged, order_keys
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.stdlib.collections import SORTABLE
 from mini_runtime.runtime.environment import TypedEnvironment
-from mini_runtime.semantics.builtin_catalog import COMPARE, COPY, FORMAT, ZIP
+from mini_runtime.semantics.builtin_catalog import COMPARE, COPY, FORMAT, JSON_VALUE, ZIP
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, Set, bind_type, complete_bindings, generic, substitute, tuple_name,
     value_type,
@@ -69,7 +69,7 @@ class CallDispatcher:
             return self.create_record(name, values)
         if name in self.actions:
             return self.actions[name](name, values, depth, token)
-        if name in BUILTINS or name in (FORMAT, COMPARE):
+        if name in BUILTINS or name in (FORMAT, COMPARE, JSON_VALUE):
             result = builtin_call(name, values, self.context)
             self.budget.check_value(result)
             return result
