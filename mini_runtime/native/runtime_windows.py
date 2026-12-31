@@ -22,17 +22,6 @@ static const char *wide_text(const wchar_t *wide) {
     WideCharToMultiByte(CP_UTF8, 0, wide, -1, text, size, NULL, NULL);
     return text;
 }
-/* The message of Python for an error of Windows. */
-static const char *system_error(DWORD code, const char *path) {
-    wchar_t *wide = NULL;
-    DWORD size = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, code,
-                                MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPWSTR)&wide, 0, NULL);
-    while (size && (wide[size - 1] <= L' ' || wide[size - 1] == L'.')) wide[--size] = 0;
-    const char *detail = size ? wide_text(wide) : NULL;
-    LocalFree(wide);
-    const char *text = text_add(text_add("[WinError ", integer_text((int64_t)code)), text_add("] ", detail ? detail : "erro desconhecido"));
-    return path ? text_add(text_add(text, ": "), text_repr(path)) : text;
-}
 #endif
 """
 

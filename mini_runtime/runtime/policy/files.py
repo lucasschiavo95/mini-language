@@ -3,10 +3,16 @@ import fnmatch
 import os
 from pathlib import Path
 
+from mini_runtime.runtime.policy.denial import PermissionDenied
+from mini_runtime.runtime.system_errors import explain
+
 
 def real_path(path):
     """Resolve links. Before Python 3.13, Path.resolve fails on links in a cycle."""
-    return Path(os.path.realpath(path))
+    try:
+        return Path(os.path.realpath(path))
+    except ValueError as error:
+        raise ValueError(explain(error)) from None
 
 
 class FilePermissions:
@@ -14,7 +20,7 @@ class FilePermissions:
         target = real_path(Path(value))
         roots = getattr(self, mode)
         if not any(target.is_relative_to(Path(root)) for root in roots):
-            raise ValueError(f"Permissão de {mode} negada: {value}")
+            raise PermissionDenied(mode, value)
         return target
 
     def entry(self, value, *modes):
@@ -23,7 +29,7 @@ class FilePermissions:
         target = real_path(path) if path.name in ("", "..") else real_path(path.parent) / path.name
         for mode in modes:
             if not any(target.is_relative_to(Path(root)) for root in getattr(self, mode)):
-                raise ValueError(f"Permissão de {mode} negada: {value}")
+                raise PermissionDenied(mode, value)
         return target
 
     def glob(self, pattern):

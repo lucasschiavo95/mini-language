@@ -52,10 +52,7 @@ static bool list_append(MiniList *l, MiniValue value) {
 }
 static MiniVariant *text_split(const char *text, const char *separator) {
     MiniValue error = {0};
-    if (!*separator) {
-        error.s = "Separador vazio";
-        return variant_new(3, error);
-    }
+    if (!*separator) fail("split_text exige um separador");
     size_t width = strlen(separator), count = 1;
     const char *cursor = text, *next;
     while ((next = strstr(cursor, separator)) != NULL) {

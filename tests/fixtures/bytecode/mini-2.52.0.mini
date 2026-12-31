@@ -1,0 +1,9 @@
+struct Item { nome: string, preco: float, nota: Option[string] }
+struct Pedido { cliente: string, itens: list[Item], pago: bool = false }
+
+for texto in ["{\"cliente\": \"Ana\", \"itens\": [{\"nome\": \"chá\", \"preco\": 8}]}", "{\"cliente\": \"Rui\", \"itens\": [{\"nome\": \"chá\", \"preco\": \"8\"}]}"] {
+    let lido: Result[Pedido, string] = from_json(texto)
+    print(lido)
+}
+let numeros: list[int] = unwrap(from_json("[1, 2]"))
+print(numeros)

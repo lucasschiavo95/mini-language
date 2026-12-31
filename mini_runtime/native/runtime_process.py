@@ -13,6 +13,7 @@ enum { PROCESS_OUTPUT = 1000000, PROCESS_SECONDS = 30 };
 /* The code and the outputs of a program that ended, or what went wrong. */
 typedef struct { const char *error; int64_t code; char *out, *err; size_t out_size, err_size; } MiniProcess;
 static const char *const process_large = "Saída do processo excede 1 MB", *const process_late = "Tempo limite do processo excedido";
+static const char *process_missing(MiniList *command) { return text_add("Programa não encontrado: ", command->items[0].s); }
 #ifdef _WIN32
 /* Write an argument in the command line, as the programs of Windows read it. */
 static char *process_quote(char *out, const char *text) {
@@ -94,7 +95,7 @@ static void process_run(MiniList *command, MiniProcess *process) {
         }
     }
     for (int i = 0; i < 3; ++i) if (files[i] != INVALID_HANDLE_VALUE) CloseHandle(files[i]);
-    if (problem) process->error = system_error(problem, NULL);
+    if (problem) process->error = windows_number(problem) == ENOENT ? process_missing(command) : system_error(problem, command->items[0].s);
 }
 #else
 /* The group of the program that is running. A signal that ends Mini ends it too. */
@@ -217,7 +218,7 @@ static void process_run(MiniList *command, MiniProcess *process) {
             while (read(report[0], &problem, sizeof(problem)) < 0 && errno == EINTR) {}
             if (problem) {
                 while (waitpid(child, NULL, 0) < 0 && errno == EINTR) {}
-                process->error = file_error(problem, command->items[0].s);
+                process->error = problem == ENOENT ? process_missing(command) : file_error(problem, command->items[0].s);
             } else {
                 process_group = child;
                 memset(&ours, 0, sizeof(ours));

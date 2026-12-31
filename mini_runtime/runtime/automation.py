@@ -14,7 +14,9 @@ from mini_runtime.runtime.files.atomic import write_atomic
 from mini_runtime.runtime.files.directories import exists_scoped, list_scoped, make_scoped
 from mini_runtime.runtime.files import moving
 from mini_runtime.runtime.io_runtime import copy_file_scoped, process
+from mini_runtime.runtime.policy.denial import PermissionDenied
 from mini_runtime.runtime.stdlib.data import lexical_path
+from mini_runtime.runtime.system_errors import explain, explain_program
 from mini_runtime.semantics.builtin_catalog import AUTOMATION_SIGNATURES
 from mini_runtime.semantics.type_algebra import Variant, matches
 
@@ -140,7 +142,10 @@ def delete_file(context, path):
 def run_process(context, command):
     if not command or not command[0]:
         raise ValueError("Comando vazio")
-    code, stdout, stderr = process(command, cancel=context.cancel, policy=context.policy)
+    try:
+        code, stdout, stderr = process(command, cancel=context.cancel, policy=context.policy)
+    except OSError as error:
+        raise ValueError(explain_program(error, command[0])) from None
     if code:
         raise ValueError(f"Código {code}: {stderr.strip()}")
     return stdout
@@ -180,8 +185,14 @@ def call(name, values, context):
         raise ValueError(f"Argumentos inválidos para {name}")
     context = CallContext(name, values, context)
     if name in DIRECT:
-        return DIRECT[name](context, *values)
+        try:
+            return DIRECT[name](context, *values)
+        except OSError as error:
+            raise ValueError(explain(error)) from None
     try:
         return Variant("Ok", FALLIBLE[name](context, *values))
+    except PermissionDenied:
+        raise
     except (OSError, subprocess.SubprocessError, ValueError) as error:
-        return Variant("Err", str(error))
+        # With a policy, the system only sees the last name of the path.
+        return Variant("Err", explain(error, values[0] if context.policy and name not in ("copy_file", "move_file", "run_process") else None))

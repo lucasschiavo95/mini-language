@@ -1,4 +1,4 @@
-# Especificação do Mini 2.35
+# Especificação do Mini 2.36
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -12,6 +12,9 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   fora disso há erro em execução. `a << n` vale `a` vezes 2 elevado a `n`, com erro de overflow, e `a >> n` arredonda para baixo.
 - `parse_int(texto, base)` aceita um sinal e dígitos da base, de 2 a 36, com letras maiúsculas ou minúsculas. O prefixo `0x`, `0o`
   ou `0b` é aceito só na base 16, 8 ou 2. Um texto inválido ou fora de 64 bits dá `Err`; uma base inválida é um erro em execução.
+- Uma função da biblioteca que recebe um dado inválido de fora retorna `Err` ou `Nothing`; `read_text` e `write_text` geram erro em execução.
+  Um argumento que só pode ser erro do programa, como o separador vazio de `split_text`, gera erro em execução. Uma permissão negada
+  gera erro em execução em qualquer função, mesmo nas que retornam `Result`.
 - `float` é binário de 64 bits e deve ser finito. Divisão por zero gera erro.
 - Operações numéricas exigem operandos do mesmo tipo. A divisão retorna float.
 - `%` retorna o resto da divisão, com o tipo dos operandos e o sinal do divisor:

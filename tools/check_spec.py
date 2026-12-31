@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.35 specification."""
+"""Executable examples for the Mini 2.36 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.35"
+SPEC_VERSION = "2.36"
 CASES = [
     (r'struct P { x: float, o: Option[int], ys: list[int] = [7] }; let r: Result[list[P], string] = from_json("[{\"x\": 1, \"z\": 0}, {\"x\": 2.5, \"o\": 3, \"ys\": []}]"); print(r)',
      ["Ok([P(x=1.0, o=Nothing, ys=[7]), P(x=2.5, o=Some(3), ys=[])])"], None),
@@ -94,6 +94,10 @@ CASES = [
     ('print(parse_int("ff", 16)); print(parse_int("-0B11", 2)); print(parse_int("0x1")); print(parse_int("g", 16))',
      ["Ok(255)", "Ok(-3)", "Err(inteiro inválido)", "Err(inteiro inválido na base 16)"], None),
     ('print(parse_int("1", 37))', None, "de 2 a 36"),
+    ('print(split_text("", ",")); print(parse_csv("a,\\"b"))', ["Ok([''])", "Err(CSV inválido: um texto não tem as aspas de fechamento)"], None),
+    ('print(split_text("abc", ""))', None, "split_text exige um separador"),
+    ('print(try_read_text("nada"))', None, "Permissão de leitura negada: nada"),
+    ('print(run_process(["nada"]))', None, "Permissão de processo negada: nada"),
     ("print(1 << 63)", None, "fora do intervalo de 64 bits"),
     ("print(1 >> 64)", None, "entre 0 e 63"),
     ("print(true & false)", None, "& exige int"),

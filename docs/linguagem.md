@@ -725,6 +725,16 @@ ou `Err`. `try`, `catch` e `finally` tratam erros de execução.
 O bloco `finally` também executa em saídas por `return`, `break` e
 `continue`.
 
+As funções da biblioteca seguem uma regra para dizer que algo deu errado:
+
+- Um dado que pode vir errado de fora, como um texto digitado, um arquivo ou a rede, dá `Err` ou `Nothing`. O programa decide
+  o que fazer.
+- Um erro do próprio programa, como um índice que não existe ou um separador vazio, para o programa e mostra a linha.
+- Uma permissão negada também para o programa, mesmo em uma função que retorna `Result`.
+
+`read_text` e `write_text` são a exceção: param o programa, para os casos em que não há o que fazer sem o arquivo. Use
+`try_read_text` e `write_text_atomic` para receber `Result`.
+
 ### Listas e dicionários criados com `for`
 
 Um `for` entre colchetes cria uma lista a partir de outra coleção. O `if` escolhe os elementos que entram.
@@ -872,7 +882,7 @@ for aluno in sort_by(alunos, fn(a) => (-a.nota, a.nome)) {
 
 ## Conversões e biblioteca
 
-`to_int`, `to_float` e `to_string` retornam `Result`.
+`to_int`, `to_float` e `to_string` retornam `Result`. Para ter o texto de um valor sem `Result`, use `$"{valor}"`.
 Conversões numéricas rejeitam booleanos e valores não finitos.
 `parse_int(texto)` e `parse_float(texto)` leem números de um texto e também retornam `Result`.
 `parse_int(texto, base)` lê um inteiro em uma base de 2 a 36, como em `parse_int("ff", 16)`.
@@ -1025,8 +1035,8 @@ Não use esses valores em senhas ou chaves: quem conhece alguns deles pode desco
 ## Texto para automação
 
 `starts_with(texto, prefixo)` e `ends_with(texto, sufixo)` retornam bool.
-`split_text(texto, separador)` retorna `Result[list[string], string]` e
-rejeita separadores vazios ou resultados acima do limite de coleção.
+`split_text(texto, separador)` retorna `Result[list[string], string]`, com `Err` só para um resultado acima do limite de
+coleção. Um separador vazio para o programa.
 `replace(texto, procurado, novo)` troca todas as ocorrências.
 `join_text(lista, separador)` retorna string e respeita o limite de tamanho.
 `char_code(caractere)` dá o código Unicode de um caractere, e `char_from_code(codigo)` faz o contrário.

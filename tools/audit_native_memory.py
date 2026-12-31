@@ -44,7 +44,7 @@ for i in range(200) {
     assert(write_text("audit.txt", repeat("é\\r\\n", i * 20)))
     assert(len(read_text("audit.txt")) == i * 40 and file_is_file("./audit.txt"))
     assert(not is_ok(try_read_text("nada")) and not file_exists("nada/x"))
-    try { read_text("nada") } catch e { assert("[Errno 2]" in e) }
+    try { read_text("nada") } catch e { assert("Arquivo ou pasta não existe: nada" in e) }
 }
 for i in range(300) {
     let options = unwrap(parse_options(["--nome", $"ação {i}", $"--x={i}"], ["nome", "x"]))

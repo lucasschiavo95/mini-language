@@ -43,7 +43,7 @@ def ends_with(budget, value, suffix):
 def split_text(budget, value, separator):
     require_text("split_text", value, separator)
     if not separator:
-        return Variant("Err", "Separador vazio")
+        raise ValueError("split_text exige um separador")
     limit = budget.limits.max_collection_items if budget else 1_000_000
     if value.count(separator) + 1 > limit:
         return Variant("Err", "Limite de tamanho de coleção atingido")

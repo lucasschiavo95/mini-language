@@ -200,7 +200,7 @@ static const char *file_copy(const char *source, const char *target) {
     if (!code && ferror(from)) code = errno;
     fclose(from);
     if (fclose(to) && !code) code = errno;
-    if (code == ENOSPC) return text_add(text_add(file_error(code, source), " -> "), text_repr(target));
+    if (code == ENOSPC) return text_add(text_add(file_error(code, source), " -> "), target);
     if (code) return file_error(code, NULL);
     struct stat info;
     if (stat(source, &info)) return file_error(errno, source);
@@ -288,7 +288,7 @@ static const char *file_move(const char *source, const char *target) {
     if (errno == EXDEV && (S_ISREG(info.st_mode) || S_ISLNK(info.st_mode))) return file_move_disk(source, target, S_ISLNK(info.st_mode));
     const char *reason = file_error(errno, source);
 #endif
-    return text_add(text_add(reason, " -> "), text_repr(target));
+    return text_add(text_add(reason, " -> "), target);
 }
 static MiniVariant *move_file(const char *source, const char *target) { return folder_done(file_move(source, target)); }
 static MiniVariant *delete_file(const char *path) { return folder_done(file_delete(path)); }

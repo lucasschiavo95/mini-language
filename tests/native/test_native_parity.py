@@ -292,7 +292,7 @@ print(write_text_atomic("volta", "fim")); print(glob_files("*")); print(list_dir
             self.assertEqual(result.stdout.splitlines(), [
                 "Ok(True)", "Ok(True)", "Err(Origem e destino são o mesmo arquivo)", "Err(Origem e destino são o mesmo arquivo)",
                 "Ok(True)", "Ok(True)", "Ok(True)", "Ok(True)", "['copia', 'elo', 'program', 'real', 'volta']",
-                "Err([Errno 2] No such file or directory: 'quebrado')", "copia,elo,program,real,volta"])
+                "Err(Arquivo ou pasta não existe: quebrado)", "copia,elo,program,real,volta"])
             self.assertTrue((root / "elo").is_symlink())
             self.assertEqual([(root / name).read_bytes() for name in ("real", "copia", "volta")], [b"novo", b"novo", b"fim"])
             self.assertEqual([(root / name).stat().st_mode & 0o777 for name in ("real", "copia")], [0o640, 0o640])
@@ -551,8 +551,7 @@ try {
         rng = random.Random(20261218)
         quote = lambda value: json.dumps(value, ensure_ascii=False)
         statements = ['let empty: list[string] = []; print(join_text(empty, ","))',
-                      'print(is_ok(split_text("abc", "")))',
-                      'print(unwrap_err(split_text("abc", "")))']
+                      'try { split_text("abc", "") } catch e { print(ends_with(e, "split_text exige um separador")) }']
         for _ in range(80):
             separator = rng.choice([",", "ç", "😀", "::"])
             value = separator.join(rng.choices(["", "a", "ação", "😀", "xyz"], k=rng.randrange(1, 7)))
