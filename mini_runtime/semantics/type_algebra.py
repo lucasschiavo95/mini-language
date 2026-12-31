@@ -97,7 +97,7 @@ class JsonValue:
         return True
 
 
-@dataclass(frozen=True, repr=False)
+@dataclass(unsafe_hash=True, repr=False, slots=True)  # Nothing changes one, and a frozen class takes twice as long to create.
 class Variant:
     tag: str
     value: object

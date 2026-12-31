@@ -1,11 +1,13 @@
 """Moving and deleting files. A move never replaces a file, and a deletion never follows a link."""
 import errno
 import os
-import shutil
 import stat
 from pathlib import Path
 
+from mini_runtime.lazy import LazyModule
 from mini_runtime.runtime.files.directories import exists_scoped, kind_scoped, posix_directory
+
+shutil = LazyModule("shutil")
 
 
 def folder_error(path):

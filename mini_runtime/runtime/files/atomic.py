@@ -2,7 +2,10 @@
 import os
 import stat
 from pathlib import Path
-from uuid import uuid4
+
+from mini_runtime.lazy import LazyModule
+
+uuid = LazyModule("uuid")
 
 
 def write_atomic(path, text, *, restricted):
@@ -28,7 +31,7 @@ def replace_file(path, data):
 
 
 def _temporary_name():
-    return ".mini-" + uuid4().hex
+    return ".mini-" + uuid.uuid4().hex
 
 
 def _replace(target, temporary, data, directory=None):

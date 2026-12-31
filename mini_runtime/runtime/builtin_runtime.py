@@ -1,8 +1,8 @@
 """Runtime implementations of built-in functions."""
 import math
 from pathlib import Path
-from urllib.parse import urlparse
 
+from mini_runtime.lazy import LazyModule
 from mini_runtime.runtime import json_text
 from mini_runtime.runtime.conversions import convert, format_value
 from mini_runtime.runtime.errors import FailedComparison, ProgramFailure, brief
@@ -15,8 +15,10 @@ from mini_runtime.runtime.policy.denial import PermissionDenied
 from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.stdlib import call as call_script
 from mini_runtime.runtime.system_errors import explain, explain_request
-from mini_runtime.semantics.builtin_catalog import AUTOMATION, COMPARE, FORMAT, FROM_JSON, JSON_READERS, JSON_VALUE, SCRIPT_NAMES, check_arity
+from mini_runtime.semantics.builtin_catalog import AUTOMATION, COMPARE, FORMAT, FROM_JSON, JSON_READERS, JSON_VALUE, SCRIPT_NAMES, check_arity, takes
 from mini_runtime.semantics.type_algebra import JsonValue, Variant
+
+urls = LazyModule("urllib.parse")
 
 HANDLERS = {}
 
@@ -40,6 +42,13 @@ def handler(*names):
         HANDLERS.update(dict.fromkeys(names, function))
         return function
     return register
+
+
+def direct_handler(name, count):
+    """Return what runs a built-in that receives this number of arguments, or None if only builtin_call can."""
+    if name in SCRIPT_NAMES or name in AUTOMATION or not takes(name, count):
+        return None
+    return HANDLERS.get(name)
 
 
 def builtin_call(name, args, context=None):
@@ -226,7 +235,7 @@ def text_file(name, args, context):
 def http_get(name, args, context):
     url = args[0]
     try:
-        scheme = urlparse(url).scheme if type(url) is str else None
+        scheme = urls.urlparse(url).scheme if type(url) is str else None
     except ValueError:
         return Variant("Err", "URL inválida")
     if scheme not in ("http", "https"):

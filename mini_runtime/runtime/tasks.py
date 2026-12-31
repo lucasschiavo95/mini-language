@@ -1,6 +1,9 @@
 """Cooperative tasks with isolated Mini environments."""
-from concurrent.futures import Future
 from threading import BoundedSemaphore, Event, Thread
+
+from mini_runtime.lazy import LazyModule
+
+futures = LazyModule("concurrent.futures")
 
 _SLOTS = BoundedSemaphore(32)
 
@@ -12,7 +15,7 @@ class Task:
             raise ValueError("Limite de tarefas simultâneas atingido")
         self.result_type = result_type
         self.event = Event()
-        self.future = Future()
+        self.future = futures.Future()
         try:
             if budget:
                 budget.register(self)

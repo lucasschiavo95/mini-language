@@ -1,10 +1,12 @@
 """CSV, command-line options and structured errors."""
-import csv
 import io
 import os
 from pathlib import PurePosixPath, PureWindowsPath
 
+from mini_runtime.lazy import LazyModule
 from mini_runtime.semantics.type_algebra import Variant, check_values, split_type
+
+csv = LazyModule("csv")
 
 SIGNATURES = {
     "parse_csv": (["string"], "Result[list[list[string]], string]"),

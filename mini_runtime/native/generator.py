@@ -1,11 +1,10 @@
 """Coordinate C backend generation and specialization."""
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import fields as dataclass_fields, is_dataclass
 from pathlib import Path
 import re
 
-from mini_runtime.frontend.ast_nodes import DECLARATIONS, Assign, Extern, FunctionName, Lambda, NodeVisitor, Unpack
+from mini_runtime.frontend.ast_nodes import DECLARATIONS, NODE_FIELDS, Assign, Extern, FunctionName, Lambda, NodeVisitor, Unpack
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.semantics.checker import Checker, Scope
 from mini_runtime.semantics.typesystem import bind_type, split_type, substitute, type_variables
@@ -79,9 +78,9 @@ def substitute_annotations(value, bindings):
     if isinstance(value, (list, tuple)):
         for item in value:
             substitute_annotations(item, bindings)
-    elif is_dataclass(value):
-        for field in dataclass_fields(value):
-            substitute_annotations(getattr(value, field.name), bindings)
+    else:
+        for name in NODE_FIELDS[type(value)] or ():
+            substitute_annotations(getattr(value, name), bindings)
 
 
 class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeStatements):

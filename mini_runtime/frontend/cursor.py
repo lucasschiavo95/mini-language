@@ -30,9 +30,8 @@ class TokenCursor:
         return self.tokens[self.index]
 
     def advance(self):
-        token = self.current
+        token = self.previous = self.tokens[self.index]
         self.index += 1
-        self.previous = token
         if self.joined:
             self.skip_breaks()
         return token
@@ -81,7 +80,8 @@ class TokenCursor:
         return node
 
     def accept(self, value):
-        if self.current.value == value and self.current.kind != "EOF":
+        token = self.tokens[self.index]
+        if token.value == value and token.kind != "EOF":
             self.advance()
             return True
         return False

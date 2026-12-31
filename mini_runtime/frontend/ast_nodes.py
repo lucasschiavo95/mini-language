@@ -1,5 +1,21 @@
 """Syntax tree of the Mini language."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, is_dataclass
+
+
+class NodeFields(dict):
+    """The names of the fields of each class of nodes, or None for any other class."""
+
+    def __missing__(self, kind):
+        names = self[kind] = tuple(item.name for item in fields(kind)) if is_dataclass(kind) else None
+        return names
+
+
+NODE_FIELDS = NodeFields()
+
+
+def node(kind):
+    """Give a class of nodes its constructor. Nothing compares or prints them, and each method would delay the start of every program."""
+    return dataclass(eq=False, repr=False)(kind)
 
 
 class NodeVisitor:
@@ -24,37 +40,37 @@ class Clause(Block):
     """What a for or if inside brackets governs. The names of the for are also visible before it."""
 
 
-@dataclass
+@node
 class Literal:
     value: object
 
 
-@dataclass
+@node
 class Variable:
     name: str
 
 
-@dataclass
+@node
 class Unary:
     op: str
     operand: object
 
 
-@dataclass
+@node
 class Binary:
     left: object
     op: str
     right: object
 
 
-@dataclass
+@node
 class Call:
     name: str
     args: list
     labels: list = field(default_factory=list)
 
 
-@dataclass
+@node
 class CallValue:
     """A call of a method or of the function that an expression gives, as in account.close() or handlers[0](1)."""
     callee: object
@@ -63,13 +79,13 @@ class CallValue:
     function: str | None = None  # The method that the checker found, or "" if it found a function in a field.
 
 
-@dataclass
+@node
 class FunctionName:
     """A function of the program used as a value."""
     name: str
 
 
-@dataclass
+@node
 class Lambda:
     """An anonymous function. After => it has a single return statement."""
     params: list
@@ -79,12 +95,12 @@ class Lambda:
     arrow: bool = False
 
 
-@dataclass
+@node
 class ListLiteral:
     items: list
 
 
-@dataclass
+@node
 class CollectionLoop:
     """A list like [x * 2 for x in xs if x > 0] or a dictionary like {x: x * 2 for x in xs}.
 
@@ -94,18 +110,18 @@ class CollectionLoop:
     base: str  # The type without its arguments: list or dict.
 
 
-@dataclass
+@node
 class DictLiteral:
     items: list
 
 
-@dataclass
+@node
 class Index:
     value: object
     index: object
 
 
-@dataclass
+@node
 class Slice:
     """The part of a list or string between two positions, as in xs[1:3]."""
     value: object
@@ -113,25 +129,25 @@ class Slice:
     end: object
 
 
-@dataclass
+@node
 class Member:
     value: object
     name: str
 
 
-@dataclass
+@node
 class SetIndex:
     target: Index
     value: object
 
 
-@dataclass
+@node
 class Interpolation:
     """The text pieces and expressions of a $"..." string."""
     parts: list
 
 
-@dataclass
+@node
 class Formatted:
     """A value of a $"..." string with a format: the alignment (<, >, ^, 0 or none), the width, the decimal places and the marks.
 
@@ -145,13 +161,13 @@ class Formatted:
     marks: str = ""
 
 
-@dataclass
+@node
 class SetField:
     target: Member
     value: object
 
 
-@dataclass
+@node
 class Update:
     """A compound assignment such as += to a name, index or field."""
     target: object
@@ -159,7 +175,7 @@ class Update:
     value: object
 
 
-@dataclass
+@node
 class Assign:
     name: str
     value: object
@@ -168,13 +184,13 @@ class Assign:
     constant: bool = False
 
 
-@dataclass
+@node
 class Item:
     """The element of the list being unpacked that belongs to the target at this position."""
     position: int
 
 
-@dataclass
+@node
 class Unpack:
     """An assignment like [a, b] = values or let Point(x, y) = point. Each target is a statement whose value is an Item."""
     value: object
@@ -183,45 +199,45 @@ class Unpack:
     structure: str | None = None  # The type whose fields take the place of the elements of a list.
 
 
-@dataclass
+@node
 class ExpressionStatement:
     value: object
     discarded: bool = False  # Whether the program says with the name _ that it does not use the value.
 
 
-@dataclass
+@node
 class Print:
     value: object
 
 
-@dataclass
+@node
 class BlockValue:
     """The value at the end of each block of an if or match used as an expression."""
     value: object
 
 
-@dataclass
+@node
 class Collect:
     """Add a value to the list, or a key and its value to the dictionary, that the loops around it build."""
     key: object
     value: object
 
 
-@dataclass
+@node
 class If:
     condition: object
     body: list
     otherwise: list
 
 
-@dataclass
+@node
 class Constant:
     """A case like 5, "a" or true, or a range like 1..5, which includes both ends."""
     low: Literal
     high: Literal | None = None
 
 
-@dataclass
+@node
 class Shape:
     """A case like Some(x), a variant of an enum or a structure, with a pattern for each value inside.
 
@@ -249,7 +265,7 @@ def captures(pattern):
     return [item for part in pattern.parts or () for item in captures(part)]
 
 
-@dataclass
+@node
 class Case:
     """One alternative of a match, for any of its patterns. Without patterns, it is else.
 
@@ -265,19 +281,19 @@ class Case:
         return [item.name for item in captures(self.patterns[0])] if self.patterns else []
 
 
-@dataclass
+@node
 class Match:
     value: object
     cases: list
 
 
-@dataclass
+@node
 class While:
     condition: object
     body: list
 
 
-@dataclass
+@node
 class For:
     """A loop. With two names, the first receives the key or position and the second receives the value."""
     name: str
@@ -286,17 +302,17 @@ class For:
     value_name: str | None = None
 
 
-@dataclass
+@node
 class Break:
     levels: int = 0  # How many loops around the nearest one it leaves too.
 
 
-@dataclass
+@node
 class Continue:
     levels: int = 0
 
 
-@dataclass
+@node
 class Try:
     body: list
     name: str | None
@@ -304,7 +320,7 @@ class Try:
     final: list
 
 
-@dataclass
+@node
 class Function:
     name: str
     params: list
@@ -316,7 +332,7 @@ class Function:
     test: str | None = None  # The name of a test block, whose body only mini test runs.
 
 
-@dataclass
+@node
 class Extern:
     name: str
     params: list
@@ -326,7 +342,7 @@ class Extern:
     type_params: list = field(default_factory=list)
 
 
-@dataclass
+@node
 class Struct:
     name: str
     fields: list
@@ -334,21 +350,21 @@ class Struct:
     type_params: list = field(default_factory=list)
 
 
-@dataclass
+@node
 class Enum:
     name: str
     variants: list  # Pairs of a name and its fields, which are pairs like those of a structure.
     type_params: list = field(default_factory=list)
 
 
-@dataclass
+@node
 class IsVariant:
     """Tell whether an enum value has a variant."""
     value: object
     variant: str
 
 
-@dataclass
+@node
 class VariantField:
     """Read a field of a variant by its position."""
     value: object
@@ -356,7 +372,7 @@ class VariantField:
     position: int
 
 
-@dataclass
+@node
 class Import:
     name: str
     alias: str | None = None
@@ -367,7 +383,7 @@ class Import:
         return self.alias or self.name
 
 
-@dataclass
+@node
 class Return:
     value: object
 
@@ -380,7 +396,7 @@ def dotted(node):
     return owner and f"{owner}.{node.name}"
 
 
-@dataclass
+@node
 class TypeAlias:
     """Another name for a type, as in type Grades = list[int]. The linker writes the type in the places that use it."""
     name: str

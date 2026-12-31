@@ -1,13 +1,15 @@
 """Cooperative process and HTTP helpers."""
 import os
-import shutil
-import subprocess
-import tempfile
 from io import TextIOWrapper
 from time import monotonic
 
+from mini_runtime.lazy import LazyModule
 from mini_runtime.runtime.files.secure import open_scoped
 from mini_runtime.runtime.processes.tree import managed_process
+
+shutil = LazyModule("shutil")
+subprocess = LazyModule("subprocess")
+tempfile = LazyModule("tempfile")
 
 MAX_OUTPUT = 1_000_000
 

@@ -1,11 +1,13 @@
 """Isolated Mini task execution and parallel mapping."""
-from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from threading import Event
 
 from mini_runtime.frontend.compiler import Code
+from mini_runtime.lazy import LazyModule
 from mini_runtime.runtime.tasks import Task
 from mini_runtime.semantics.typesystem import bind_type, complete_bindings, substitute, value_type
+
+concurrency = LazyModule("concurrent.futures")
 
 
 class _CombinedCancellation:
@@ -84,7 +86,7 @@ class TaskRuntime:
             return self._invoke(target, argument, token, snapshot, cancellation)
 
         self.budget.share()
-        pool = ThreadPoolExecutor(max_workers=min(self.budget.limits.max_workers, len(items)))
+        pool = concurrency.ThreadPoolExecutor(max_workers=min(self.budget.limits.max_workers, len(items)))
         try:
             futures = [pool.submit(worker, item) for item in items]
             # Observe results and errors in input order.

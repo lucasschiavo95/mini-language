@@ -9,13 +9,23 @@ from mini_runtime.frontend.strings import number, unescape, unindent, value_form
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
 from mini_runtime.semantics.builtin_catalog import ZIP
 
+# The operators of numbers and bits, from the last to the first to happen.
+PRECEDENCE = {"|": 1, "^": 2, "&": 3, "<<": 4, ">>": 4, "+": 5, "-": 5, "*": 6, "/": 6, "//": 6, "%": 6}
+
 
 class ExpressionParser:
     def expression(self):
-        return self.binary(self.conjunction, ("or",))
+        return self.joined_by("or", self.conjunction)
 
     def conjunction(self):
-        return self.binary(self.logical_not, ("and",))
+        return self.joined_by("and", self.logical_not)
+
+    def joined_by(self, word, operand):
+        token = self.current
+        node = operand()
+        while self.accept(word):
+            node = self.mark(Binary(node, word, operand()), token)
+        return node
 
     def logical_not(self):
         token = self.current
@@ -37,31 +47,14 @@ class ExpressionParser:
             return self.mark(Unary("not", self.mark(Binary(node, "in", self.bits()), token)), token)
         return node
 
-    def binary(self, operand, operators):
+    def bits(self, lowest=1):
+        """Parse the operators of numbers and bits from a level of PRECEDENCE on."""
         token = self.current
-        node = operand()
-        while self.current.value in operators:
+        node = self.factor()
+        while (level := PRECEDENCE.get(self.current.value, 0)) >= lowest:
             op = self.advance().value
-            node = self.mark(Binary(node, op, operand()), token)
+            node = self.mark(Binary(node, op, self.bits(level + 1)), token)
         return node
-
-    def bits(self):
-        return self.binary(self.exclusive_bits, ("|",))
-
-    def exclusive_bits(self):
-        return self.binary(self.common_bits, ("^",))
-
-    def common_bits(self):
-        return self.binary(self.shift, ("&",))
-
-    def shift(self):
-        return self.binary(self.sum, ("<<", ">>"))
-
-    def sum(self):
-        return self.binary(self.product, ("+", "-"))
-
-    def product(self):
-        return self.binary(self.factor, ("*", "/", "//", "%"))
 
     def factor(self):
         token = self.current

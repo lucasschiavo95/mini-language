@@ -1,8 +1,11 @@
 """Source locations shared by the CLI and language server."""
 import os
-from difflib import get_close_matches
 from pathlib import Path
 import unicodedata
+
+from mini_runtime.lazy import LazyModule
+
+difflib = LazyModule("difflib")
 
 MAX_EXCERPT = 120
 
@@ -27,7 +30,7 @@ def suggestion(name, candidates):
     words = sorted(name.split("_"))
     # The same words in another order, as in text_split, or else the most similar name.
     matches = sorted(item for item in candidates if len(words) > 1 and sorted(item.split("_")) == words) \
-        or get_close_matches(name, candidates, n=1, cutoff=0.65)
+        or difflib.get_close_matches(name, candidates, n=1, cutoff=0.65)
     return f"; você quis dizer '{matches[0]}'?" if matches else ""
 
 

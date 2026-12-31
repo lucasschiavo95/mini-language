@@ -2,7 +2,10 @@
 from contextlib import contextmanager
 import os
 import signal
-import subprocess
+
+from mini_runtime.lazy import LazyModule
+
+subprocess = LazyModule("subprocess")
 
 
 @contextmanager

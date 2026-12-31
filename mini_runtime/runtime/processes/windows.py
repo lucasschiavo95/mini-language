@@ -2,7 +2,10 @@
 import ctypes
 from ctypes import wintypes
 import os
-import subprocess
+
+from mini_runtime.lazy import LazyModule
+
+subprocess = LazyModule("subprocess")
 
 
 class _BasicLimits(ctypes.Structure):

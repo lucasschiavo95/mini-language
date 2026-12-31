@@ -48,7 +48,7 @@ class Machine:
                                     tasks, self.run, self.active_envs)
         # The debugger stops at every instruction, and a program that was not checked needs the checks of the interpreter.
         translates = trace is None and self.scope_class is TypedEnvironment
-        self.hot = HotCode(self.calls, budget, self.globals, context, cancel_event) if translates else None
+        self.hot = self.calls.hot = HotCode(self.calls, budget, self.globals, context, cancel_event) if translates else None
 
     def prepare(self, code):
         """Return the instructions of a code, with the constants within the limits checked only once."""
@@ -84,9 +84,7 @@ class Machine:
         try:
             return unit.run(values, types, type_bindings, stack, iterators, depth)
         except FAILURES as error:
-            position, owed = unit.place(error)
-            self.budget.add(owed)
-            raise explained(error, unit.code, position) from None
+            raise unit.explained(error, self.budget) from None
 
     def run_block(self, code, env, depth, type_bindings, caught=None):
         """Run one part of a try statement in its own scope."""
@@ -108,7 +106,7 @@ class Machine:
             except MiniRuntimeError as error:
                 if name is None:
                     raise
-                signal = self.run_block(handler, env, depth, type_bindings, (name, error.reported or str(error)))
+                signal = self.run_block(handler, env, depth, type_bindings, (name, error.reported if error.reported is not None else str(error)))
         except BaseException as error:
             failure = error
         # Leaving the finally block early replaces a pending error or exit.

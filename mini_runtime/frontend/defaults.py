@@ -1,9 +1,8 @@
 """Default values of parameters and fields, which calls receive as if they had been written there."""
 from copy import copy, deepcopy
-from dataclasses import fields, is_dataclass
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, CallValue, CollectionLoop, DictLiteral, Enum, Function, Lambda, ListLiteral, Literal, Member, Struct, Unary, Variable,
+    NODE_FIELDS, Assign, Call, CallValue, CollectionLoop, DictLiteral, Enum, Function, Lambda, ListLiteral, Literal, Member, Struct, Unary, Variable,
 )
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant
@@ -18,7 +17,7 @@ SET = "set"  # The built-in that creates a set.
 def children(node):
     if isinstance(node, (list, tuple)):
         return node
-    return [getattr(node, field.name) for field in fields(node)] if is_dataclass(node) else ()
+    return [getattr(node, name) for name in NODE_FIELDS[type(node)] or ()]
 
 
 def creates_sets(nodes):
@@ -101,9 +100,9 @@ class Constants:
             return tuple(self.replace(item, constant, token, depth + 1) for item in node)
         elif isinstance(node, Variable) and getattr(node, "top_level", False):
             return self.value(node, token or node.token, depth)
-        elif is_dataclass(node) and not constant_variant(node, self.enums):
-            for item in fields(node):
-                setattr(node, item.name, self.replace(getattr(node, item.name), constant, token, depth + 1))
+        elif (names := NODE_FIELDS[type(node)]) and not constant_variant(node, self.enums):
+            for name in names:
+                setattr(node, name, self.replace(getattr(node, name), constant, token, depth + 1))
         return node
 
     def value(self, node, token, depth):
@@ -181,7 +180,7 @@ class Defaults:
         pending, size = [value], 0
         while pending:
             node = pending.pop()
-            size += is_dataclass(node)
+            size += NODE_FIELDS[type(node)] is not None
             if constant_variant(node, self.enums):
                 continue
             self.check(node)

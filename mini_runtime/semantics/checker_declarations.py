@@ -66,7 +66,7 @@ class DeclarationChecks:
 
     def check_type_params(self, node):
         names = set(node.type_params)
-        if len(names) != len(node.type_params) or names & (RESERVED_TYPES | set(self.structs) | set(self.enums)):
+        if len(names) != len(node.type_params) or any(name in RESERVED_TYPES or name in self.structs or name in self.enums for name in names):
             self.error(node, "parâmetro de tipo duplicado ou reservado")
 
     def declared_fields(self, node):

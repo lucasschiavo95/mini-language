@@ -1,8 +1,8 @@
 """Tell variables from functions and find the variables that each anonymous function keeps."""
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, CallValue, Enum, Function, FunctionName, Lambda, Literal, Member, Return, Struct, TypeAlias, Unpack,
+    NODE_FIELDS, Assign, Call, CallValue, Enum, Function, FunctionName, Lambda, Literal, Member, Return, Struct, TypeAlias, Unpack,
     Variable,
 )
 from mini_runtime.frontend.defaults import children
@@ -103,13 +103,13 @@ class Resolver:
             node[:] = [self.visit(item, frame) for item in node]
         elif isinstance(node, tuple):
             return tuple(self.visit(item, frame) for item in node)
-        if not is_dataclass(node):
+        if NODE_FIELDS[type(node)] is None:
             return node
         return getattr(self, f"visit_{type(node).__name__}", self.children)(node, frame)
 
     def children(self, node, frame):
-        for item in fields(node):
-            setattr(node, item.name, self.visit(getattr(node, item.name), frame))
+        for name in NODE_FIELDS[type(node)]:
+            setattr(node, name, self.visit(getattr(node, name), frame))
         return node
 
     def case(self, node, frame):
