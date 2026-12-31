@@ -17,6 +17,15 @@ class FilePermissions:
             raise ValueError(f"Permissão de {mode} negada: {value}")
         return target
 
+    def entry(self, value, *modes):
+        """Return the allowed path of a file to move or delete, without following it when it is a link."""
+        path = Path(value)
+        target = real_path(path) if path.name in ("", "..") else real_path(path.parent) / path.name
+        for mode in modes:
+            if not any(target.is_relative_to(Path(root)) for root in getattr(self, mode)):
+                raise ValueError(f"Permissão de {mode} negada: {value}")
+        return target
+
     def glob(self, pattern):
         path = Path(pattern)
         if any(char in str(path.parent) for char in "*?[]") or "**" in path.name:

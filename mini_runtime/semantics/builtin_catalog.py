@@ -18,6 +18,8 @@ AUTOMATION_SIGNATURES = {
     "glob_files": (["string"], "list[string]"),
     "make_dir": (["string"], "Result[bool, string]"),
     "copy_file": (["string", "string"], "Result[bool, string]"),
+    "move_file": (["string", "string"], "Result[bool, string]"),
+    "delete_file": (["string"], "Result[bool, string]"),
     "read_line": ([], "Option[string]"),
     "run_process": (["list[string]"], "Result[string, string]"),
 }
@@ -57,7 +59,7 @@ REPLACEABLE_BUILTINS = {"fail", "min", "max", "sort", "slice", "remove", "replac
                         "insert", "reverse", "find", "values", "round", "floor", "ceil", "as_float",
                         "pow", "random_int", "random_float", "random_item", "random_seed", "shuffle",
                         "regex_test", "regex_find", "regex_find_all", "regex_replace",
-                        "sum", "read_line", "repeat", "unique", "char_code", "char_from_code",
+                        "sum", "read_line", "move_file", "delete_file", "repeat", "unique", "char_code", "char_from_code",
                         "set", "add", "union", "intersection", "difference",
                         "json_as_float", "json_as_bool", "json_as_list", "json_keys", ZIP, COPY, *FUNCTIONAL}
 RESERVED_BUILTINS = BUILTINS - REPLACEABLE_BUILTINS

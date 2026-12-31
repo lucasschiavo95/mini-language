@@ -1,5 +1,12 @@
 # Alterações do Mini
 
+## 2.50.0
+
+- `move_file(origem, destino)` move um arquivo ou muda o nome dele, também para outro disco. Nunca substitui um arquivo que já existe.
+- `delete_file(caminho)` apaga um arquivo. Não apaga pastas e, de um link, apaga só o link.
+- As duas retornam `Result`, seguem a política de permissões e funcionam no backend C.
+- O exemplo `examples/automacao/organizar.mini` separa os arquivos de uma pasta pela extensão.
+
 ## 2.49.1
 
 - A mensagem de um `int` no lugar de um `float` ensina a correção mais simples: `escreva 1.0` para um número escrito no programa

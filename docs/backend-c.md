@@ -27,7 +27,7 @@ o executável lê e grava qualquer arquivo que o usuário que o executa puder ac
 ao ser lido, e o tamanho do arquivo só é limitado pela memória.
 `args`, `exit`, `eprint`, `parse_options`, `has_flag` e `options_help` também são suportadas. O executável recebe os argumentos
 sem o `--` que o comando `mini run` usa, como em `./relatorio vendas.csv saida.txt`, e recusa um argumento que não esteja em UTF-8.
-`list_dir`, `make_dir`, `copy_file`, `glob_files`, `join_path`, `path_name`, `path_parent`, `write_text_atomic` e `cwd` também dão
+`list_dir`, `make_dir`, `copy_file`, `move_file`, `delete_file`, `glob_files`, `join_path`, `path_name`, `path_parent`, `write_text_atomic` e `cwd` também dão
 os resultados da VM com `--unsafe`. Em C, `list_dir` e `glob_files` recusam um nome de arquivo que não esteja em UTF-8, e
 `copy_file` copia o conteúdo, as datas e as permissões, mas não os atributos estendidos do Linux.
 `json_parse`, `json_stringify`, `json_get`, `json_keys` e as funções `json_as_...` dão os resultados e os erros da VM. Em C, `json_parse`

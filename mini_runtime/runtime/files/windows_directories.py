@@ -95,3 +95,57 @@ def list_directory(path):
                 if next_offset < 12 + size:
                     raise ValueError("Resposta inválida ao listar diretório")
                 offset += next_offset
+
+
+def set_information(nt, handle, data, size, kind):
+    function = nt.NtSetInformationFile
+    function.argtypes = (wintypes.HANDLE, ctypes.POINTER(_IoStatus), ctypes.c_void_p, wintypes.ULONG, ctypes.c_int)
+    function.restype = ctypes.c_long
+    return function(handle, ctypes.byref(_IoStatus()), ctypes.byref(data), size, kind)
+
+
+def rename_handle(nt, handle, target, replace):
+    """Rename an open file to an absolute path."""
+    # The NT rename API requires an absolute NT name when RootDirectory
+    # is not a directory opened for rename traversal.
+    encoded = f"\\??\\{target}".encode("utf-16-le")
+
+    class Rename(ctypes.Structure):
+        _fields_ = [("Replace", ctypes.c_ubyte), ("Root", wintypes.HANDLE),
+                    ("Length", wintypes.ULONG), ("Name", ctypes.c_ubyte * len(encoded))]
+    info = Rename()
+    info.Replace, info.Root, info.Length = replace, None, len(encoded)
+    info.Name[:] = encoded
+    result = set_information(nt, handle, info, Rename.Name.offset + len(encoded), 10)
+    if result < 0:
+        raise ctypes.WinError(nt.RtlNtStatusToDosError(result))
+
+
+def delete_handle(nt, handle):
+    """Delete an open file when its handles close."""
+    return set_information(nt, handle, ctypes.c_ubyte(1), 1, 13)
+
+
+@contextmanager
+def _removable(path):
+    """Open a file that is not a link to rename or delete it."""
+    with _directory(path.parent) as (kernel, nt, parent):
+        handle = _relative(kernel, nt, parent, path.name, False, False, access=0x110080)
+        try:
+            yield kernel, nt, handle
+        finally:
+            kernel.CloseHandle(handle)
+
+
+def delete_entry(path):
+    with _removable(path) as (_, nt, handle):
+        result = delete_handle(nt, handle)
+        if result < 0:
+            raise ctypes.WinError(nt.RtlNtStatusToDosError(result))
+
+
+def move_entry(source, target):
+    if any(c in target.name for c in "\\/:\0") or target.name.endswith((" ", ".")):
+        raise ValueError("Nome de arquivo inválido")
+    with _removable(source) as (kernel, nt, handle), _directory(target.parent) as (_, _, parent):
+        rename_handle(nt, handle, final_path(kernel, parent) / target.name, replace=False)

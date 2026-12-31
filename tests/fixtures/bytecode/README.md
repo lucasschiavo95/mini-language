@@ -100,3 +100,6 @@ da versão 2.48.0 publicada. O formato gerado é a versão 23, com processos e d
 
 `mini-2.49.0.mbc` foi gerado de `mini-2.49.0.mini` pelo comando `mini build`
 da versão 2.49.0 publicada. O formato gerado é a versão 23, com uma lista de `float`.
+
+`mini-2.49.1.mbc` foi gerado de `mini-2.49.1.mini` pelo comando `mini build`
+da versão 2.49.1 publicada. O formato gerado é a versão 23, com um método e um valor padrão `float`.

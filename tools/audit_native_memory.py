@@ -57,6 +57,8 @@ for i in range(200) {
     assert(read_text("pasta/a/b/é.txt") == $"{i}" and len(unwrap(list_dir("pasta"))) == 2 and len(cwd()) > 0)
     assert(not is_ok(copy_file("nada", "x")) and not is_ok(list_dir("nada")) and not is_ok(write_text_atomic("pasta", "x")))
     assert(len(glob_files("pasta/**/*.t[x]t")) == 2 and len(glob_files("pasta/**")) == 5 and len(glob_files("[")) == 0)
+    assert(is_ok(move_file("pasta/é.txt", "pasta/mó.txt")) and is_ok(move_file("pasta/mó.txt", "pasta/é.txt")) and is_ok(write_text_atomic("fora.txt", "x")))
+    assert(not is_ok(move_file("pasta/é.txt", "pasta/a/b")) and not is_ok(move_file("nada", "x")) and is_ok(delete_file("fora.txt")) and not is_ok(delete_file("pasta")))
     assert(path_parent("a/b/") == "a" and path_name(join_path("a", "ç")) == "ç")
 }
 let texto = "{\\"a\\": [1, 2.5, \\"é\\\\n\\", {\\"b\\": null}], \\"n\\": 12345678901234567890, \\"i\\": 7}"

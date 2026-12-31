@@ -1,0 +1,33 @@
+# Move cada arquivo de uma pasta para uma subpasta com o nome da extensão dele.
+fn subpasta(caminho: string) -> string {
+    let extensao = lower(path_suffix(caminho))
+    return if extensao == "" { "outros" } else { extensao[1:] }
+}
+
+fn organizar(pasta: string) -> Result[int, string] {
+    let movidos = 0
+    for arquivo in list_dir(pasta)? {
+        if not file_is_file(arquivo) { continue }
+        let destino = join_path(pasta, subpasta(arquivo))
+        make_dir(destino)?
+        # move_file nunca substitui um arquivo, então nada se perde.
+        match move_file(arquivo, join_path(destino, path_name(arquivo))) {
+            Ok(_) { movidos += 1 }
+            Err(erro) { eprint(erro) }
+        }
+    }
+    return Ok(movidos)
+}
+
+let pastas = args()
+if len(pastas) != 1 {
+    eprint("Uso: organizar.mini PASTA")
+    exit(2)
+}
+match organizar(pastas[0]) {
+    Ok(movidos) { print($"Arquivos movidos: {movidos}") }
+    Err(erro) {
+        eprint(erro)
+        exit(1)
+    }
+}

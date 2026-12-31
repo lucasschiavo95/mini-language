@@ -21,7 +21,9 @@ FUNCTIONS = {
     "ord": "use char_code(texto)", "chr": "use char_from_code(codigo)",
     "hex": 'use $"{numero:x}"', "bin": 'use $"{numero:b}"', "oct": 'use $"{numero:o}"',
     "distinct": "use unique(lista) para tirar os repetidos", "Set": "use set(lista)",
-    **dict.fromkeys(("discard", "delete"), "use remove(colecao, valor)"), "intersect": "use intersection(a, b)",
+    "discard": "use remove(colecao, valor)", "delete": "use remove(colecao, valor) ou, para um arquivo, delete_file(caminho)",
+    **dict.fromkeys(("unlink", "remove_file", "rm", "erase_file"), "use delete_file(caminho)"),
+    **dict.fromkeys(("rename", "rename_file", "mv", "move"), "use move_file(origem, destino)"), "intersect": "use intersection(a, b)",
     "enumerate": "use for posicao, valor in lista", "strip": "use trim(texto)", "sorted": "use sort(lista)",
     "reversed": "use reverse(lista)", "clone": "use copy(valor)", "each": "use for valor in lista",
 }
