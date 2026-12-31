@@ -46,8 +46,7 @@ class Operations:
 
     def op_PRINT(self, state):
         value = self.atom(state.stack.pop())
-        text = {"bool": f"str({value.text}).lower()", None: f"str({value.text}).lower() if type({value.text}) is bool else {value.text}"}
-        self.line(f"print({text.get(value.kind, value.text)})")
+        self.line(f"print({value.text if value.kind in ('str', 'int', 'float') else f'text_of({value.text})'})")
 
     def operator(self, state, op):
         if op in ("NEG", "NOT", "CHECK_BOOL"):

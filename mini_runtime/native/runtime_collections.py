@@ -17,7 +17,7 @@ static MiniVariant *variant_new(int tag, MiniValue value) {
 }
 static const char *value_text(char type, MiniValue value) {
     return type == 's' ? value.s : type == 'i' ? integer_text(value.i) : type == 'f' ? float_text(value.f)
-        : type == 'b' ? (value.b ? "True" : "False") : "...";
+        : type == 'b' ? (value.b ? "true" : "false") : "...";
 }
 static MiniValue variant_value(MiniVariant *v, char error_type) {
     if (v->tag == 0) fail("unwrap falhou: Nothing");

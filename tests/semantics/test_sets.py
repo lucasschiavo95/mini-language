@@ -15,7 +15,7 @@ print(add(s, 3)); print(s); print(3 in s); print(9 not in s); print(len(s)); pri
 for x in s { add(s, x + 10); remove(s, x) }; print(s); for i, x in s { print(i + x) }
 let c = copy(s); add(c, 0); print(len(c) - len(s)); print(set([true, false, true])); print(set(["b", "a'"]))""",
                            ["{3, 1}", "false", "true", "true", "false", "true", "{1, 2, 3}", "true", "true", "3", "[1, 2, 3]",
-                            "{11, 12, 13}", "11", "13", "15", "1", "{True, False}", "{'b', \"a'\"}"])
+                            "{11, 12, 13}", "11", "13", "15", "1", "{true, false}", "{'b', \"a'\"}"])
 
     def test_empty_sets(self):
         self.assert_output("""struct Turma { nomes: set[string] = set(); ids: set[int] = set([1]) }

@@ -15,8 +15,15 @@ class SourceError(ValueError):
         super().__init__(f"{prefix}Linha {token.line}, coluna {token.col}: {message}")
 
 
+def counted(count, noun):
+    return f"{count} {noun}{'s' * (count != 1)}"
+
+
 def suggestion(name, candidates):
-    matches = get_close_matches(name, candidates, n=1, cutoff=0.65)
+    words = sorted(name.split("_"))
+    # The same words in another order, as in text_split, or else the most similar name.
+    matches = sorted(item for item in candidates if len(words) > 1 and sorted(item.split("_")) == words) \
+        or get_close_matches(name, candidates, n=1, cutoff=0.65)
     return f"; você quis dizer '{matches[0]}'?" if matches else ""
 
 

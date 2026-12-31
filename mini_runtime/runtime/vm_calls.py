@@ -3,6 +3,7 @@ from collections import namedtuple
 
 from mini_runtime.frontend.callargs import COPY_FORM, argument_order, changed_fields
 from mini_runtime.frontend.defaults import missing_arguments
+from mini_runtime.frontend.diagnostics import counted
 from mini_runtime.frontend.methods import default_function
 from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import add, append, insert
@@ -10,7 +11,7 @@ from mini_runtime.runtime.json_reader import JsonReader
 from mini_runtime.runtime.order import arranged, order_keys
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.stdlib.collections import SORTABLE
-from mini_runtime.runtime.environment import TypedEnvironment
+from mini_runtime.runtime.environment import TypedEnvironment, learn_type
 from mini_runtime.semantics.builtin_catalog import COMPARE, COPY, FORMAT, JSON_READ, JSON_VALUE, ZIP
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, Set, bind_type, complete_bindings, generic, substitute, tuple_name,
@@ -142,7 +143,7 @@ class CallDispatcher:
     def create_record(self, name, values):
         type_name, variant, fields, *type_params = self.structures[name]
         if len(values) != len(fields):
-            raise ValueError(f"{name} espera {len(fields)} campos")
+            raise ValueError(f"{name} espera {counted(len(fields), 'campo')}")
         if type_params:
             return self.create_generic(name, type_name, variant, dict(fields), type_params[0], values)
         for (field, annotation), value in zip(fields, values):
@@ -250,17 +251,31 @@ class CallDispatcher:
         """Run a function with the values that it keeps and the types that the function around it already knows."""
         expected = len(function.params) - len(captures)
         if len(values) != expected:
-            raise ValueError(f"'{name}' espera {expected} argumentos, recebeu {len(values)}")
-        basic = function.basic
-        if basic and [*map(type, values)] == basic.kinds:
-            local = self.scope_class(self.globals)
-            local.values, local.types = dict(zip(basic.types, values)), basic.types.copy()
-            result = self.run(function.code, local, depth + 1, {})
-            if type(result) is not basic.result:
-                self.check(f"retorno de {name}", result, function.result_type)
-            return result
-        values, bindings = [*captures, *values], dict(outer or ())
-        local = self.scope_class(self.globals)
+            raise ValueError(f"'{name}' espera {counted(expected, 'argumento')}, recebeu {len(values)}")
+        values, kind = [*captures, *values], function.result_type
+        if self.scope_class is TypedEnvironment and not function.type_params and not outer:
+            local, bindings = self.proven_scope(function, values), {}
+        else:
+            local, bindings = self.checked_scope(function, values, dict(outer or ()))
+            kind = substitute(kind, bindings)
+        result = self.run(function.code, local, depth + 1, bindings)
+        if type(result) is not PRIMITIVES.get(kind):
+            self.check(f"retorno de {name}", result, kind)
+        return result
+
+    def proven_scope(self, function, values):
+        """Return the scope of a function whose arguments the type checker already proved."""
+        local = TypedEnvironment(self.globals)
+        local.types = dict(function.params)
+        local.values = dict(zip(local.types, values))
+        for name, value in local.values.items():
+            if type(value) is Record:
+                learn_type(name, value, local.types[name])
+        return local
+
+    def checked_scope(self, function, values, bindings):
+        """Return the scope of a function and the types that its arguments give to its type parameters."""
+        local, outer = self.scope_class(self.globals), dict(bindings)
         for (param, annotation), value in zip(function.params, values):
             if type(value) is PRIMITIVES.get(annotation):
                 local.values[param], local.types[param] = value, annotation
@@ -272,8 +287,4 @@ class CallDispatcher:
         for (param, annotation), value in zip(function.params, values):
             if param not in local.values:
                 local.declare(param, value, substitute(annotation, bindings))
-        result = self.run(function.code, local, depth + 1, bindings)
-        kind = substitute(function.result_type, bindings)
-        if type(result) is not PRIMITIVES.get(kind):
-            self.check(f"retorno de {name}", result, kind)
-        return result
+        return local, bindings

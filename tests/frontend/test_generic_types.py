@@ -34,11 +34,11 @@ class GenericTypeTests(MiniTestCase):
         cases = {
             "let p: Pilha[int] = Pilha(); p.mais(1).mais(2); print(p); print(p.topo())": ["Pilha(itens=[1, 2])", "Some(2)"],
             "print(uma(\"a\").leva(fn(x) => len(x) + 1)); print(Pilha([1.5]).topo())": ["Pilha(itens=[2])", "Some(1.5)"],
-            "print(Par(1, \"x\").vira()); let q = Par(b: true, a: [1]); q.a = []; print(q)": ["Par(a=x, b=1)", "Par(a=[], b=True)"],
+            "print(Par(1, \"x\").vira()); let q = Par(b: true, a: [1]); q.a = []; print(q)": ["Par(a=x, b=1)", "Par(a=[], b=true)"],
             "let a = Arvore.No(Arvore.Folha, 3, Arvore.No(Arvore.Folha, 4, Arvore.Folha)); print(a.todos())": ["[3, 4]"],
             "let v: Arvore[string] = Arvore.Folha; print(v); print(v.todos())": ["Folha", "[]"],
             "let m: Mapa[string] = Mapa(); m.d[\"k\"] = [\"v\"]; print(m)": ["Mapa(d={'k': ['v']})"],
-            "let r: Regra[int] = Regra(fn(x) => x > 1); print(map([1, 2], r.f)); print(r.f(3))": ["[False, True]", "true"],
+            "let r: Regra[int] = Regra(fn(x) => x > 1); print(map([1, 2], r.f)); print(r.f(3))": ["[false, true]", "true"],
             "let ps: list[Pilha[int]] = [Pilha(), nova(), uma(1)]; append(ps[0].itens, 5); print(ps)":
                 ["[Pilha(itens=[5]), Pilha(itens=[]), Pilha(itens=[1])]"],
             "let p: Pilha[Par[int, Pilha[string]]] = Pilha([Par(1, Pilha())]); print(p.itens[0].b == Pilha())": ["true"],

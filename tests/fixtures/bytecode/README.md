@@ -115,3 +115,6 @@ da versão 2.52.0 publicada. O formato gerado é a versão 23, com leitura de JS
 
 `mini-2.53.0.mbc` foi gerado de `mini-2.53.0.mini` pelo comando `mini build`
 da versão 2.53.0 publicada. O formato gerado é a versão 23, com laços e funções que se repetem.
+
+`mini-2.54.0.mbc` foi gerado de `mini-2.54.0.mini` pelo comando `mini build`
+da versão 2.54.0 publicada. O formato gerado é a versão 23, com `try` em um laço e valores `bool` dentro de outros.

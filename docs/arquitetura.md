@@ -77,6 +77,7 @@ A VM delega instruções de coleções a `collections_ops.py` e operadores a `op
 Em `collections_ops.py`, `COLLECTION_OPS` associa cada instrução à sua função.
 Escopos ficam em `environment.py`, a validação de mutações em `mutations.py`
 e os erros com posição e pilha de chamadas em `errors.py`.
+O texto de um valor, em `print`, nos erros e no depurador, vem de `display.py`.
 
 O verificador recusa tipos incompletos e parâmetros sem tipo, então um programa aprovado por ele não precisa de outra
 conferência em execução. `Code.typed` guarda essa aprovação, e a VM usa `TypedEnvironment`, que não percorre os elementos de
@@ -89,7 +90,7 @@ O verificador em `semantics/checker.py` coordena os módulos
 `checker_statements.py` e `checker_declarations.py`. Escopos estáticos e sugestões ficam em
 `checker_scope.py`. A VM delega chamadas a `runtime/vm_calls.py`.
 
-O interpretador em `runtime/vm.py` define o que cada instrução faz. Um laço ou uma função que se repete `HOT` vezes em um
+O interpretador, a classe `Machine` em `runtime/vm.py`, define o que cada instrução faz. Um laço ou uma função que se repete `HOT` vezes em um
 programa aprovado pelo verificador é traduzido por `runtime/translator.py` para uma função Python, que roda no lugar dele.
 `translated_operations.py` tem a tradução de cada operação, com o caso comum escrito no lugar e o resto em uma chamada às
 mesmas funções do interpretador. `hot_code.py` conta as repetições e guarda as traduções, uma para cada combinação de tipos.

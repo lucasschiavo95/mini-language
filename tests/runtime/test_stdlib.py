@@ -85,7 +85,7 @@ let lista = le("[1]"); let itens = unwrap(json_as_list(lista)); append(itens, li
 print(json_as_float(le(repeat("9", 400)))); print(json_as_int(le("9223372036854775808"))); print(json_as_int(le("-9223372036854775808")))"""
         self.assertEqual(run_typed(source), [
             "(Some([1, null]), Nothing, Nothing, Nothing)", "(Nothing, Some(8.0), Nothing, Nothing)", "(Nothing, Some(2.5), Nothing, Nothing)",
-            "(Nothing, Nothing, Some(True), Nothing)", "(Nothing, Nothing, Nothing, Nothing)", "(Nothing, Nothing, Nothing, Nothing)",
+            "(Nothing, Nothing, Some(true), Nothing)", "(Nothing, Nothing, Nothing, Nothing)", "(Nothing, Nothing, Nothing, Nothing)",
             "(Nothing, Nothing, Nothing, Some(['b', 'a']))", "(Nothing, Some(1e+300), Nothing, Nothing)",
             "[1, [1]]", "[1]", "Nothing", "Nothing", "Some(-9223372036854775808)"])
         self.assertEqual(run_typed("fn json_keys(x: int) -> int { return x + 1 }; print(json_keys(1))"), ["2"])
@@ -146,7 +146,7 @@ let f: fn(string) -> Result[list[Option[int]], string] = fn(t) => from_json(t); 
 let g: fn(json) -> Result[int, string] = from_json; print(g(to_json(5))); print(g(to_json("5")))
 let j: Result[json, string] = from_json("[1, {}]"); print(j)"""
         self.assertEqual(run_typed(source), [
-            'Ok(Pedido(itens=[Item(nome=chá, preco=8.0, extra=Some([1, null])), Item(nome=, preco=0.5, extra=Nothing)], prazo=Nothing, pago=False, tags=[\'x\'], livre={"a": 1, "b": "c"}))',
+            'Ok(Pedido(itens=[Item(nome=chá, preco=8.0, extra=Some([1, null])), Item(nome=, preco=0.5, extra=Nothing)], prazo=Nothing, pago=false, tags=[\'x\'], livre={"a": 1, "b": "c"}))',
             "Ok(8.5)", "['x']", "true", "Caixa(v=[1], xs=[[2]], o=Nothing)", "Ok([Some(1), Nothing])", "[Ok([Some(2)])]", "Ok(5)", "Err(esperado int, recebido string)", "Ok([1, {}])"])
         self.assertEqual(run_typed("fn from_json(x: int) -> int { return x + 1 }; print(from_json(1))"), ["2"])
 

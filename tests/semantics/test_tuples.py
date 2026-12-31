@@ -19,7 +19,7 @@ print(dividir(17, 5)); print(dividir(17, 5)[1]); let p = ("Ana", 30); print(p); 
 let t: (string, list[int], Option[int]) = ("x", [], Nothing(),); append(t[1], 4); print(t); print(t == ("x", [4], Nothing()))
 print((1, (2, ("a", true)))[1][1][0]); print({"k": (1.5, false)}); print(Some((1, "a"))); print([(1, 2)] == [(1, 3)])
 print((1, 2) in [(1, 2)]); print(find([(1, 2), (3, 4)], (3, 4))); let c = copy(p); print(c == p); print((1 + 2) * 2)""",
-                           ["(3, 2)", "2", "('Ana', 30)", "Ana", "31", "('x', [4], Nothing)", "true", "a", "{'k': (1.5, False)}",
+                           ["(3, 2)", "2", "('Ana', 30)", "Ana", "31", "('x', [4], Nothing)", "true", "a", "{'k': (1.5, false)}",
                             "Some((1, 'a'))", "false", "true", "Some(1)", "true", "6"])
 
     def test_taking_apart(self):
@@ -65,7 +65,7 @@ fn junta(p: (Ponto, Ponto)) -> Ponto { let (a, b) = p; return soma(a, b) }
 print(troca((1, "a"))); print(troca((("n", 2), [true]))); print(soma((1, 2))); print(soma((1, 2), d: (5, 5)))
 print(reduce([(1, 2), (3, 4)], (0, 0), fn(a, b) => soma(a, b))); let c = Caixa(("x", 1)); print(c.v); print(c.f(c.v))
 print(join_task(spawn("junta", ((1, 2), (3, 4))))); print(parallel_map("troca", [(1, 2)])); print(map([1, 2], fn(k) => (k, k * k)))""",
-                           ["('a', 1)", "([True], ('n', 2))", "(2, 3)", "(6, 7)", "(4, 6)", "('x', 1)", "x", "(4, 6)", "[(2, 1)]",
+                           ["('a', 1)", "([true], ('n', 2))", "(2, 3)", "(6, 7)", "(4, 6)", "('x', 1)", "x", "(4, 6)", "[(2, 1)]",
                             "[(1, 1), (2, 4)]"])
 
     def test_constants_in_defaults(self):

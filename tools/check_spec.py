@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.36 specification."""
+"""Executable examples for the Mini 2.37 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.36"
+SPEC_VERSION = "2.37"
 CASES = [
     (r'struct P { x: float, o: Option[int], ys: list[int] = [7] }; let r: Result[list[P], string] = from_json("[{\"x\": 1, \"z\": 0}, {\"x\": 2.5, \"o\": 3, \"ys\": []}]"); print(r)',
      ["Ok([P(x=1.0, o=Nothing, ys=[7]), P(x=2.5, o=Some(3), ys=[])])"], None),
@@ -19,7 +19,7 @@ CASES = [
      ['{"p": {"x": 1, "y": null}, "b": [true, 2.5, "z"]}', '{"a": 1, "b": "c"}'], None),
     ('let xs: list[json] = [1, "a"]; append(xs, {"b": 1, "c": "d"}); print(xs); print(to_json(5) == xs[0])', ['[1, "a", {"b": 1, "c": "d"}]', "false"], None),
     ("let j: json = 5", None, "use to_json"),
-    ('let d = {"a": 1, "b": "x"}', None, "valores exige tipos iguais"),
+    ('let d = {"a": 1, "b": "x"}', None, "os valores exigem tipos iguais"),
     ("print(to_json([set([1])]))", None, "Tipo não pode ser convertido para JSON: set[int]"),
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -170,7 +170,9 @@ CASES = [
     ("let s = set()", None, "declare o tipo da coleção"),
     ("let s = set([1]); print(s[0])", None, "índice exige"),
     ("let t = (\"a\", (1, true)); print(t); print(t[1][0]); print(t == (\"a\", (1, true))); let (a, _) = t; print(a)",
-     ["('a', (1, True))", "1", "true", "a"], None),
+     ["('a', (1, true))", "1", "true", "a"], None),
+    ('struct P { a: bool, s: string }; print([true, false]); print({"a": true}); print(Some([true])); print(P(false, "x")); print(["a", "b"])',
+     ["[true, false]", "{'a': true}", "Some([true])", "P(a=false, s=x)", "['a', 'b']"], None),
     ("let a = 1; let b = 2; (a, b) = (b, a); print((a, b)); for (x, y) in [(1, \"u\")] { print(x); print(y) }", ["(2, 1)", "1", "u"], None),
     ("print(zip([1, 2, 3], [\"a\", \"b\"])); for i, (n, _) in zip([5], [6]) { print(i + n) }", ["[(1, 'a'), (2, 'b')]", "5"], None),
     ("match (3, false) { (0, _) { print(0) } (n, true) { print(n) } (1..5, _), (_, false) { print(\"b\") } }", ["b"], None),

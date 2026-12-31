@@ -1,7 +1,5 @@
 """Compile the syntax tree to stack bytecode."""
-from collections import namedtuple
 from dataclasses import dataclass, field
-from functools import cached_property
 
 from mini_runtime.frontend.ast_nodes import (
     DECLARATIONS, Break, Enum, Extern, For, Function, Index, Member, NodeVisitor, Return, SetField, SetIndex, Struct, Variable,
@@ -18,7 +16,7 @@ from mini_runtime.frontend.parser import Parser
 from mini_runtime.frontend.source import MAX_SOURCE_BYTES, validate_tree
 from mini_runtime.runtime.operations import OPERATIONS
 from mini_runtime.semantics.builtin_catalog import JSON_VALUE
-from mini_runtime.semantics.typesystem import PRIMITIVES, RESERVED_BUILTINS
+from mini_runtime.semantics.typesystem import RESERVED_BUILTINS
 
 
 class Code(list):
@@ -38,23 +36,12 @@ class Loop:
     breaks: list = field(default_factory=list)
 
 
-BasicTypes = namedtuple("BasicTypes", "types kinds result")
-
-
 @dataclass
 class FunctionCode:
     params: list
     result_type: str | None
     code: list
     type_params: list = field(default_factory=list)
-
-    @cached_property
-    def basic(self):
-        """Return the types of a function that only has basic ones, which a call compares at once, or None."""
-        types, results = dict(self.params), {**PRIMITIVES, None: type(None)}
-        if self.type_params or not PRIMITIVES.keys() >= {*types.values()} or self.result_type not in results:
-            return None
-        return BasicTypes(types, [PRIMITIVES[kind] for kind in types.values()], results[self.result_type])
 
 
 class Compiler(NodeVisitor):

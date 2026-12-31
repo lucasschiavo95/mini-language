@@ -1,6 +1,7 @@
 """Runtime errors with position and call stack."""
 import re
 
+from mini_runtime.runtime.display import shown
 from mini_runtime.semantics.builtin_catalog import FROM_JSON, JSON_READ
 
 FAILURES = ValueError, ArithmeticError, IndexError, RecursionError  # What a program can catch.
@@ -29,7 +30,7 @@ class FailedComparison(ValueError):
 
 def brief(value):
     """Return a value as part of a message, without the middle of a very long text."""
-    text = str(value).lower() if type(value) is bool else repr(value)
+    text = shown(value)
     return text if len(text) <= MAX_VALUE else f"{text[:MAX_VALUE // 2]} … {text[-MAX_VALUE // 2:]}"
 
 

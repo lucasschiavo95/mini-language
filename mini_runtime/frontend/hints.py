@@ -22,6 +22,10 @@ FUNCTIONS = {
     **dict.fromkeys(("loads", "json_loads", "json_decode", "parse_json", "json_read"), "use from_json(texto) para ler uma estrutura, ou json_parse(texto)"),
     "ord": "use char_code(texto)", "chr": "use char_from_code(codigo)",
     "hex": 'use $"{numero:x}"', "bin": 'use $"{numero:b}"', "oct": 'use $"{numero:o}"',
+    **dict.fromkeys(("date_parse", "parse_date", "strptime", "date_format", "format_date", "strftime"),
+                    "uma data é um texto como 2026-01-31; veja date_add_days e date_diff_seconds"),
+    **dict.fromkeys(("read_file", "file_read", "open"), "use read_text(caminho), ou try_read_text(caminho) para tratar o erro"),
+    **dict.fromkeys(("write_file", "file_write"), "use write_text(caminho, texto)"),
     "distinct": "use unique(lista) para tirar os repetidos", "Set": "use set(lista)",
     "discard": "use remove(colecao, valor)", "delete": "use remove(colecao, valor) ou, para um arquivo, delete_file(caminho)",
     **dict.fromkeys(("unlink", "remove_file", "rm", "erase_file"), "use delete_file(caminho)"),
@@ -77,6 +81,12 @@ def syntax_advice(tokens, index, wanted=""):
         return "; escreva Nome(...), sem new"
     if token == "if" and before.line == tokens[index].line:
         return "; use if condicao { a } else { b }"
+    if before.value == "?" and any(item.value == ":" and item.line == before.line for item in tokens[index:]):
+        return "; use if condicao { a } else { b }"
+    if token == "let" and before.value == "(":
+        return "; para contar, use for i in range(fim)"
+    if token == "{" and before.value == "let":
+        return "; para separar uma estrutura, leia cada campo, como em let nome = pessoa.nome"
     if token == "," and wanted == "'='":
         return "; para vários nomes, use let [a, b] = lista ou let (a, b) = tupla"
     if token == "{" and before.kind == "NAME" and wanted != "'{'":

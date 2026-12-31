@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from mini_runtime.frontend.ast_nodes import DECLARATIONS, Assign, Extern, FunctionName, Lambda, NodeVisitor, Unpack
+from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.semantics.checker import Checker, Scope
 from mini_runtime.semantics.typesystem import bind_type, split_type, substitute, type_variables
 from mini_runtime.native.build import build  # noqa: F401 (part of this module's interface)
@@ -53,6 +54,17 @@ FALLIBLE = failing_functions(PRELUDE + REGEX_SOURCE + CASE_SOURCE + DATE_SOURCE 
 def position(token):
     """Return the text that comes before an error, without the folder of the module."""
     return f"{Path(token.source).name + ': ' if token.source else ''}Linha {token.line}, coluna {token.col}: "
+
+
+@contextmanager
+def located(token):
+    """Tell the position of what C cannot do."""
+    try:
+        yield
+    except SourceError:
+        raise
+    except ValueError as error:
+        raise SourceError(str(error), token) if token else error
 
 
 def substitute_annotations(value, bindings):
@@ -177,7 +189,8 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         """Tell the position of what is emitted next, which its errors show."""
         previous, self.token = self.token, token
         try:
-            yield
+            with located(token):
+                yield
         finally:
             self.token = previous
 
@@ -237,14 +250,15 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
 
     def emit(self):
         header = self.capture(self.emit_header)
-        storage = self.capture(self.emit_globals)
         # Specializations of generic functions are found while code is emitted.
         main = self.capture(self.emit_main)
+        storage = self.capture(self.emit_globals)
         functions = []
         for name, fn in self.pending:
             emit = {Extern: self.emit_extern, Reference: self.emit_reference}.get(type(fn), self.emit_function)
             self.building = getattr(fn, "name", None) in self.field_defaults
-            functions += self.capture(emit, name, fn)
+            with located(getattr(fn, "token", None)):
+                functions += self.capture(emit, name, fn)
         self.building = False
         prototypes = [f"static {signature(name, fn)};" for name, fn in self.pending]
         prototypes += [reference_object(name, fn) for name, fn in self.pending if isinstance(fn, Reference)]

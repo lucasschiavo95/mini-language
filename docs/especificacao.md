@@ -1,4 +1,4 @@
-# Especificação do Mini 2.36
+# Especificação do Mini 2.37
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -60,6 +60,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   ser outro `if` ou `match`. O `if` exige `else`. Os blocos devem ter valores de um mesmo tipo, fora os que
   terminam com `fail` ou `exit`. `return`, e `break` ou `continue` de um laço externo, são recusados neles;
   `?` retorna da função como em qualquer expressão.
+- `print` mostra um valor como ele é escrito, como `[true, 1.5]` e `Some(3)`. Um texto sozinho, em um campo ou em `Some`,
+  `Ok` e `Err` sai sem aspas, e dentro de lista, dicionário, conjunto ou tupla sai entre aspas simples.
 - No começo de um comando, `if` e `match` são comandos, e o valor dos blocos é ignorado.
 - Um valor de `enum` tem uma única variante e não muda depois de criado. Dois
   valores são iguais se têm a mesma variante e campos iguais. Variáveis não

@@ -1,5 +1,17 @@
 # Alterações do Mini
 
+## 2.55.0
+
+- `true` e `false` saem sempre em minúsculas: `print([true])` mostra `[true]`, `print(Some(true))` mostra `Some(true)`, e o
+  mesmo vale para campos, tuplas, erros e o depurador, na VM e em C. Antes, dentro de outro valor saía `True` ou `False`,
+  e só o valor sozinho saía certo. Um programa que lê esse texto precisa ser ajustado.
+- Chamadas de métodos, funções anônimas e funções que recebem estruturas, enums, listas ou tuplas são de 10 a 25% mais rápidas na VM.
+- As sugestões reconhecem palavras trocadas: `text_split` sugere `split_text`. Também há dicas para `file_read`, `parse_date`
+  e outros nomes de datas e arquivos, para `cond ? a : b`, para `for (let i = 0; ...)` e para `let {a, b} = valor`.
+- O erro de uma chave que não pode ser usada em dicionário ou conjunto diz qual é o tipo e, para uma tupla, o que escrever no lugar.
+- O que o backend C não aceita, como `parallel_map` e `spawn`, é indicado com a linha e a coluna.
+- As mensagens concordam com o número, como em `P espera 1 campo`.
+
 ## 2.54.0
 
 - Os laços e as funções que se repetem rodam de 2 a 20 vezes mais rápido na VM. Um laço de um milhão de voltas, que

@@ -1,8 +1,10 @@
 """Deep immutable snapshots of lists and dictionaries."""
 from dataclasses import dataclass, field
 
+from mini_runtime.runtime.display import shown, text_of
 
-@dataclass(frozen=True, eq=False)
+
+@dataclass(frozen=True, eq=False, repr=False)
 class Frozen:
     kind: str
     items: tuple
@@ -24,10 +26,12 @@ class Frozen:
         for k, value in self.items:
             if type(k) is type(key) and k == key:
                 return value
-        raise ValueError(f"Chave não encontrada: {key}")
+        raise ValueError(f"Chave não encontrada: {text_of(key)}")
 
     def __str__(self):
-        return f"Frozen({thaw(self)})"
+        return f"Frozen({shown(thaw(self))})"
+
+    __repr__ = __str__
 
     def __eq__(self, other):
         if not isinstance(other, Frozen) or self.kind != other.kind:

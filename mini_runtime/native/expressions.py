@@ -37,7 +37,7 @@ class NativeExpressions:
         elif kind == "float":
             self.line(f"print_float_inline({value});")
         elif kind == "bool":
-            self.line(f'fputs({value} ? "True" : "False", stdout);')
+            self.line(f'fputs({value} ? "true" : "false", stdout);')
         elif kind == "string":
             self.line(f"print_repr_text({value});" if quoted else f"fputs({value}, stdout);")
         elif kind == "json":

@@ -1,12 +1,11 @@
 """Find the loops and functions that run the most, and run their translation in the place of the interpreter."""
 from mini_runtime.runtime.builtin_runtime import builtin_call
-from mini_runtime.runtime.collections_ops import COLLECTION_OPS, Pairs
+from mini_runtime.runtime.collections_ops import COLLECTION_OPS, Pairs, iterate
+from mini_runtime.runtime.display import text_of
 from mini_runtime.runtime.environment import boolean, learn_type
 from mini_runtime.runtime.errors import FAILURES, explained
-from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.mutations import SCALARS
 from mini_runtime.runtime.operations import direct, execute_operator
-from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.translated_operations import KINDS, Refused
 from mini_runtime.runtime.translator import Translator
 from mini_runtime.runtime.vm_calls import closure
@@ -50,12 +49,6 @@ def refuse():
     raise ValueError("? exige Result ou Option")
 
 
-def iterate(value, pairs=False):
-    if type(value) not in (list, dict, str, Set, Frozen):
-        raise ValueError("for exige lista, dicionário, conjunto ou string")
-    return Pairs(value) if pairs else iter(list(value))
-
-
 class HotCode:
     def __init__(self, calls, budget, globals_, context, cancel_event):
         self.calls, self.budget, self.globals = calls, budget, globals_
@@ -87,7 +80,7 @@ class HotCode:
         self.names = {
             **COLLECTION_OPS, "operate": operate, "alone": alone, "join": join, "check": check_value, "boolean": boolean,
             "learn": learn_type, "substitute": substitute, "Record": Record, "Variant": Variant, "refuse": refuse, "iterate": iterate,
-            "SCALARS": SCALARS, "SIZED": frozenset((list, dict, str)), "builtin": builtin_call, "context": context, "closure": closure,
+            "SCALARS": SCALARS, "SIZED": frozenset((list, dict, str)), "builtin": builtin_call, "context": context, "closure": closure, "text_of": text_of,
             "invoke": calls.invoke, "function": calls.run_function, "functions": calls.functions, "record": calls.create_record,
             "value": calls.call_value, "named": calls.function_value, "held": calls.call_held,
             "pay": lambda steps: budget.pay(steps, cancel_event), "add": budget.add,

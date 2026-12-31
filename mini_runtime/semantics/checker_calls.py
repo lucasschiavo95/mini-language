@@ -2,7 +2,7 @@
 from mini_runtime.frontend.ast_nodes import CallValue, Function, FunctionName, Lambda, Literal, Member, dotted
 from mini_runtime.frontend.callargs import argument_order, changed_fields
 from mini_runtime.frontend.defaults import missing_arguments
-from mini_runtime.frontend.diagnostics import SourceError, suggestion
+from mini_runtime.frontend.diagnostics import SourceError, counted, suggestion
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.hints import FUNCTIONS, advice
 from mini_runtime.frontend.lowering import at
@@ -12,7 +12,7 @@ from mini_runtime.semantics.builtin_catalog import COPY, FORMAT, FROM_JSON, JSON
 from mini_runtime.semantics.builtin_signatures import JSON_WRITERS, builtin_type
 from mini_runtime.semantics.checker_functions import is_function
 from mini_runtime.semantics.checker_json import literal_type
-from mini_runtime.semantics.checker_types import KEY_PROBLEMS
+from mini_runtime.semantics.checker_types import key_problem
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, KEY_TYPES, bind_type, complete_bindings, described_type, element_type, generic, is_list, list_type,
     split_type, substitute, type_variables, unwrapping,
@@ -71,7 +71,7 @@ class CallChecks:
         except ValueError as error:
             self.error(node, str(error))
         if node.name == "set" and split_type(kind)[1][0] not in (*KEY_TYPES, "?", *self.type_vars):
-            self.error(node, KEY_PROBLEMS["set"])
+            self.error(node, key_problem("set", split_type(kind)[1][0]))
         if node.name == "sum" and len(types) == 1 and kind == "float":
             # An empty list does not tell its type at run time.
             node.args.append(at(node.token, Literal(0.0)))
@@ -129,7 +129,7 @@ class CallChecks:
     def unknown_method(self, node, owner):
         name = node.callee.name
         if name in self.functions or name in BUILTINS:
-            hint = f"; escreva {name}({dotted(node.callee.value) or 'valor'}, ...)"
+            hint = f"; escreva {name}({dotted(node.callee.value) or 'valor'}{', ...' * bool(node.args)})"
         else:
             methods = [item.rpartition(".")[2] for item in self.functions if item.rpartition(".")[0] == owner]
             hint = suggestion(name, [*methods, *self.structs.get(owner, ())]) or unwrapping(owner) or advice(FUNCTIONS, name)
@@ -160,7 +160,7 @@ class CallChecks:
         """Check the arguments of a call by the type of the function."""
         *params, result = split_type(kind)[1]
         if len(node.args) != len(params):
-            self.error(node, f"a função espera {len(params)} argumento{'s' * (len(params) != 1)}, recebido {len(node.args)}")
+            self.error(node, f"a função espera {counted(len(params), 'argumento')}, recebido {len(node.args)}")
         for arg, expected in zip(node.args, params):
             self.require(arg, self.contextual(arg, scope, expected), expected)
         return result or None
@@ -183,7 +183,7 @@ class CallChecks:
         for label in filter(None, node.label_tokens if node.labels else ()):
             self.used(kind, (*owner, label.value), label)
         if len(node.args) != len(fields):
-            self.wrong_count(node, list(fields.items()), f"{node.name} espera {len(fields)} campos")
+            self.wrong_count(node, list(fields.items()), f"{node.name} espera {counted(len(fields), 'campo')}")
         if kind in self.type_params:
             wanted = self.type_arguments(expected_type) if self.declared_type(expected_type or "") == kind else {}
             bindings = {name: known for name, known in wanted.items() if "?" not in known}
