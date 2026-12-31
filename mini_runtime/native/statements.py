@@ -235,7 +235,7 @@ class NativeStatements:
         bounds = [self.expr(arg, scope, symbols) for arg in node.iterable.args]
         start, end = bounds if len(bounds) == 2 else ("INT64_C(0)", *bounds)
         with self.at(node.iterable.token):
-            self.line(f'if ({end} > {start} && (uint64_t){end} - (uint64_t){start} > UINT64_C(100000)) fail("range excede 100000 elementos");')
+            self.line(f'if ({end} > {start} && (uint64_t){end} - (uint64_t){start} > UINT64_C(1000000)) fail("range excede 1000000 elementos");')
         name = self.unique("v")
         with self.braces(f"for (volatile int64_t {name} = {start}; {name} < {end}; {name} = add_i({name}, 1)) {{"):
             self.collect()

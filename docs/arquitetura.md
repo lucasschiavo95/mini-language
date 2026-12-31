@@ -89,6 +89,15 @@ O verificador em `semantics/checker.py` coordena os módulos
 `checker_statements.py` e `checker_declarations.py`. Escopos estáticos e sugestões ficam em
 `checker_scope.py`. A VM delega chamadas a `runtime/vm_calls.py`.
 
+O interpretador em `runtime/vm.py` define o que cada instrução faz. Um laço ou uma função que se repete `HOT` vezes em um
+programa aprovado pelo verificador é traduzido por `runtime/translator.py` para uma função Python, que roda no lugar dele.
+`translated_operations.py` tem a tradução de cada operação, com o caso comum escrito no lugar e o resto em uma chamada às
+mesmas funções do interpretador. `hot_code.py` conta as repetições e guarda as traduções, uma para cada combinação de tipos.
+A tradução cobra as mesmas instruções e para no mesmo erro. Um laço com `try` e o que ela não conhece continuam no
+interpretador, assim como o depurador e o modo dinâmico. O código gerado não contém nenhum texto do programa: nomes e
+constantes chegam a ele como valores. Para uma instrução nova, comece pelo interpretador e só depois a acrescente à tradução,
+que até lá recusa o código que a usa.
+
 A classe `Policy` em `runtime/policy/capabilities.py` reúne permissões de arquivos,
 processos e rede nos módulos `files.py`, `access.py` e `network.py`.
 A leitura da configuração fica em `config.py`.

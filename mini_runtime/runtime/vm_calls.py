@@ -171,10 +171,12 @@ class CallDispatcher:
     def call_variable(self, env, variable, name, values, depth, token):
         """Call the function in a variable, which does not hide a declared function if it holds anything else."""
         owner = env.owner(variable)
-        value = owner.values[variable] if owner else None
+        return self.call_held(owner.values[variable] if owner else None, owner is not None, variable, name, values, depth, token)
+
+    def call_held(self, value, exists, variable, name, values, depth, token):
         if isinstance(value, FunctionValue):
             return self.run_function(value.code, value, values, depth, value.captures, value.bindings)
-        if owner is None or name in self.functions or name in BUILTINS or name in self.externals or name in self.structures:
+        if not exists or name in self.functions or name in BUILTINS or name in self.externals or name in self.structures:
             return self.invoke(name, values, None, depth, token)
         raise ValueError(f"{variable} não é uma função, é {value_type(value)}")
 
@@ -249,6 +251,14 @@ class CallDispatcher:
         expected = len(function.params) - len(captures)
         if len(values) != expected:
             raise ValueError(f"'{name}' espera {expected} argumentos, recebeu {len(values)}")
+        basic = function.basic
+        if basic and [*map(type, values)] == basic.kinds:
+            local = self.scope_class(self.globals)
+            local.values, local.types = dict(zip(basic.types, values)), basic.types.copy()
+            result = self.run(function.code, local, depth + 1, {})
+            if type(result) is not basic.result:
+                self.check(f"retorno de {name}", result, function.result_type)
+            return result
         values, bindings = [*captures, *values], dict(outer or ())
         local = self.scope_class(self.globals)
         for (param, annotation), value in zip(function.params, values):

@@ -1,5 +1,13 @@
 # Alterações do Mini
 
+## 2.54.0
+
+- Os laços e as funções que se repetem rodam de 2 a 20 vezes mais rápido na VM. Um laço de um milhão de voltas, que
+  levava de 4 a 5 segundos, leva cerca de 0,3. O resultado, os erros e a conta de instruções são os mesmos.
+- Um laço com `try` dentro continua na velocidade de antes.
+- O limite padrão de instruções passa de 10 para 50 milhões, e `range` aceita até 1 milhão de elementos, também em C.
+  Antes, eram 100.000. `--max-steps` e `--max-range` mudam os dois na VM.
+
 ## 2.53.0
 
 - As falhas de arquivos, programas e rede são explicadas em português, com o mesmo texto na VM e no C,

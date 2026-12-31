@@ -5,11 +5,13 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from unittest import mock
 
 from mini_runtime.frontend.compiler import parse_source
 from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.optimizer import fold
 from mini_runtime.native.generator import build, emit_c
+from mini_runtime.runtime import hot_code
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
@@ -281,9 +283,13 @@ CASES = {
 
 
 def compare(source):
-    expected = io.StringIO()
+    expected, translated = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(expected):
         execute(prepare(source, ".", typed=True))
+    with contextlib.redirect_stdout(translated), mock.patch.object(hot_code, "HOT", 1):
+        execute(prepare(source, ".", typed=True))
+    if translated.getvalue() != expected.getvalue():
+        raise ValueError(f"VM: {expected.getvalue()!r}; tradução: {translated.getvalue()!r}")
     with tempfile.TemporaryDirectory() as directory:
         executable = Path(directory) / ("program.exe" if os.name == "nt" else "program")
         plain = emit_c(link(parse_source(source), "."))

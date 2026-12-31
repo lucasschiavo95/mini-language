@@ -50,6 +50,7 @@ jobs:
         if: matrix.python == '3.12'
       - run: python -m tools.fuzz --cases 100 --seed 20261217
       - run: python -m tools.fuzz_semantics --cases 200 --seed 20261220
+      - run: python -m tools.fuzz_loops --cases 200 --seed 20261231
       - run: python -m tools.check_differential --cases 100 --seed 20261221
       - run: python mini.py bench --repeat 1
       - run: python -m tools.bench_vm --repeat 1
