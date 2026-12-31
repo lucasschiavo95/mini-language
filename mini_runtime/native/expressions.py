@@ -145,17 +145,17 @@ class NativeExpressions:
 
     def expr_CollectionLoop(self, node, kind, scope, symbols):
         _, types = split_type(kind)
-        result = self.temp(kind, "list_new(0)" if node.base == "list" else f"dict_new('{key_field(types[0])}')")
+        result = self.temp(kind, "list_new(0)" if node.base == "list" else f"dict_new({key_field(types[0])})")
         self.visit_node("emit_", node.loop, scope, {**symbols, COLLECTED: (result, types)})
         return result
 
     def expr_DictLiteral(self, node, kind, scope, symbols):
         _, (key_type, value_type) = split_type(kind)
-        result = self.temp(kind, f"dict_new('{key_field(key_type)}')")
+        result = self.temp(kind, f"dict_new({key_field(key_type)})")
         for key, value in node.items:
             k = self.expr(key, scope, symbols)
             v = self.expr(value, scope, symbols)
-            self.line(f"dict_put({result}, '{key_field(key_type)}', {box(key_type, k)}, {box(value_type, v)});")
+            self.line(f"dict_put({result}, {key_field(key_type)}, {box(key_type, k)}, {box(value_type, v)});")
         return result
 
     def expr_If(self, node, kind, scope, symbols):
@@ -180,7 +180,7 @@ class NativeExpressions:
         if base == "string":
             return self.temp(kind, f"text_at({value}, {index})")
         if base == "dict":
-            return self.temp(kind, unbox(kind, f"dict_get({value}, '{key_field(types[0])}', {box(types[0], index)})"))
+            return self.temp(kind, unbox(kind, f"dict_get({value}, {key_field(types[0])}, {box(types[0], index)})"))
         return self.temp(kind, unbox(kind, f"{value}->items[list_index({value}, {index})]"))
 
     def expr_Slice(self, node, kind, scope, symbols):
@@ -396,7 +396,7 @@ class NativeExpressions:
         return f"{self.constructor_symbol(base)}({', '.join(values)})"
 
     def error_info(self, kind, code, message):
-        result = self.temp(kind, "dict_new('s')")
+        result = self.temp(kind, "dict_new(\"s\")")
         for key, value in (("code", code), ("message", message)):
-            self.line(f"dict_put({result}, 's', {box('string', c_string(key))}, {box('string', value)});")
+            self.line(f"dict_put({result}, \"s\", {box('string', c_string(key))}, {box('string', value)});")
         return result

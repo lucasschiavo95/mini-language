@@ -1,4 +1,4 @@
-# Especificação do Mini 2.38
+# Especificação do Mini 2.39
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -30,7 +30,7 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   primeiro, e os destinos recebem os elementos da esquerda para a direita, cada um com seu índice ou campo
   avaliado nessa hora. `_` ignora o elemento.
 - `for [a, b] in valor { ... }` equivale a percorrer `valor` e começar cada volta com `let [a, b] = elemento`. Um nome
-  antes, como em `for i, [a, b] in valor`, recebe a posição ou a chave. Os nomes, exceto `_`, são diferentes entre si.
+  antes, como em `for i, [a, b] in valor`, recebe a posição ou a chave, que também pode ser separada, como em `for (x, y), v in valor`. Os nomes, exceto `_`, são diferentes entre si.
 - `let Nome(a, b) = valor` e `const Nome(a, b) = valor` exigem um valor da estrutura `Nome` e um nome para cada campo,
   na ordem da declaração. `for Nome(a, b) in valor` faz o mesmo em cada volta. `_` ignora o campo.
 - `round`, `floor` e `ceil` exigem `float` e retornam `int`. `round` escolhe o par
@@ -92,7 +92,8 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Os métodos de um tipo genérico recebem os parâmetros dele e podem declarar outros, com nomes diferentes.
 - Um tipo genérico pode conter a si mesmo, mas não com argumentos cada vez maiores, como `S[list[T]]` dentro de `S[T]`.
 - `in` exige `string`, `list`, `dict`, `set` ou `Frozen` à direita e retorna `bool`.
-- `set[T]` guarda valores sem repetição, e `T` é `int`, `bool` ou `string`. Os valores ficam na ordem em que entraram, e
+- `set[T]` guarda valores sem repetição, e `T` é um tipo de chave: `int`, `bool`, `string` ou uma tupla só com tipos de chave.
+  As chaves de `dict[K, V]` seguem a mesma regra. `(1, 2)` e `(1, true)` têm tipos diferentes, e por isso não se misturam. Os valores ficam na ordem em que entraram, e
   um valor retirado que volta vai para o final. Dois conjuntos são iguais se têm os mesmos valores, em qualquer ordem.
 - `set(lista)` cria um conjunto, `set()` cria um vazio, `add` acrescenta um valor e retorna `true` se ele não estava lá, e
   `remove` retira um valor e retorna `true` se ele estava.
@@ -100,7 +101,7 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
 - Um conjunto não tem índices, não vira JSON e não é aceito por `freeze`.
 - `(a, b)` cria uma tupla, de 2 a 8 valores, com o tipo `(A, B)`. Os valores são avaliados da esquerda para a direita e não
   podem ser trocados depois. `t[0]` lê um valor, e a posição é um inteiro escrito no código, a partir de zero. Duas tuplas do
-  mesmo tipo são iguais se os valores são iguais. Uma tupla não é aceita à direita de `in` nem em `for`, `len`, chaves, conjuntos, JSON e `freeze`.
+  mesmo tipo são iguais se os valores são iguais. Uma tupla não é aceita à direita de `in` nem em `for`, `len`, JSON e `freeze`, mas a chave de um dicionário aceito por `freeze` pode ser uma tupla.
 - Têm ordem os números, as strings e as tuplas formadas só por eles ou por outras tuplas com ordem. Duas tuplas do mesmo tipo são
   comparadas pelo primeiro valor em que diferem. `<`, `<=`, `>`, `>=`, `sort`, `sort_by`, `min`, `max` e `unique` seguem essa ordem.
 - `let (a, b) = tupla`, `(a, b) = tupla` e `for (a, b) in lista` separam os valores como as formas entre colchetes fazem com

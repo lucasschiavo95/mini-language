@@ -14,7 +14,7 @@ from mini_runtime.semantics.checker_functions import is_function
 from mini_runtime.semantics.checker_json import literal_type
 from mini_runtime.semantics.checker_types import key_problem
 from mini_runtime.semantics.typesystem import (
-    BUILTINS, FUNCTIONAL, KEY_TYPES, bind_type, complete_bindings, described_type, element_type, generic, is_list, list_type,
+    BUILTINS, FUNCTIONAL, bind_type, complete_bindings, described_type, element_type, generic, is_key, is_list, list_type,
     split_type, substitute, type_variables, unwrapping,
 )
 
@@ -70,7 +70,7 @@ class CallChecks:
             kind = builtin_type(node.name, types)
         except ValueError as error:
             self.error(node, str(error))
-        if node.name == "set" and split_type(kind)[1][0] not in (*KEY_TYPES, "?", *self.type_vars):
+        if node.name == "set" and not is_key(split_type(kind)[1][0], "?", *self.type_vars):
             self.error(node, key_problem("set", split_type(kind)[1][0]))
         if node.name == "sum" and len(types) == 1 and kind == "float":
             # An empty list does not tell its type at run time.

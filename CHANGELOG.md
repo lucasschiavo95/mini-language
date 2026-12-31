@@ -1,5 +1,10 @@
 # Alterações do Mini
 
+## 2.57.0
+
+- Uma tupla de `int`, `bool`, `string` ou outras tuplas assim serve de chave de dicionário e de valor de conjunto, como em
+  `dict[(int, int), string]` e `set[(string, int)]`, na VM e em C.
+
 ## 2.56.0
 
 - Uma falha ignorada gera um aviso. Em `delete_file("nada.txt")`, um `Err` que ninguém olha passava em silêncio. Agora

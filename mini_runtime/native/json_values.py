@@ -48,15 +48,15 @@ class JsonHelpers:
                           f"        value.p = {self.convert(args[0], unbox(args[0], 'a->items[i]'), 'level + 1')};",
                           "        b->items[i] = value;", "    }", "    return json_list(b);", "}"]
             else:
-                lines.append("    MiniDict *b = dict_new('s');")
+                lines.append("    MiniDict *b = dict_new(\"s\");")
                 if base == "dict":
                     lines += ["    dict_pack(a);", "    for (size_t i = 0; i < a->len; ++i) {",
                               f"        value.p = {self.convert(args[1], unbox(args[1], 'a->items[i].value'), 'level + 1')};",
-                              "        dict_put(b, 's', a->items[i].key, value);", "    }"]
+                              "        dict_put(b, \"s\", a->items[i].key, value);", "    }"]
                 else:
                     for field, inner in self.checker.fields_of(kind).items():
                         lines += [f"    value.p = {self.convert(inner, self.read_field(kind, inner, f'a->f_{field}'), 'level + 1')};",
-                                  f"    dict_put(b, 's', {box('string', c_string(field))}, value);"]
+                                  f"    dict_put(b, \"s\", {box('string', c_string(field))}, value);"]
                 lines += ["    return json_dict(b);", "}"]
             definitions += lines
         return [*(f"static MiniJson *{name}({ctype(kind)} a, int level);" for kind, name in self.names.items()), *definitions]
@@ -108,10 +108,10 @@ class JsonReaders:
                     f"    if (!{self.reader(args[0])}(from->items[i].p, &item, fault)) return json_inside_item(fault, i);",
                     f"    b->items[i] = {box(args[0], 'item')};", "}", "*out = b;", "return true;"]
         if base == "dict":
-            return [f"if (a->type != 'd') return json_refuse(fault, {expected}, a);", "MiniDict *from = a->value.p, *b = dict_new('s');", "dict_pack(from);",
+            return [f"if (a->type != 'd') return json_refuse(fault, {expected}, a);", "MiniDict *from = a->value.p, *b = dict_new(\"s\");", "dict_pack(from);",
                     "for (size_t i = 0; i < from->len; ++i) {", f"    {ctype(args[1])} item = 0;",
                     f"    if (!{self.reader(args[1])}(from->items[i].value.p, &item, fault)) return json_inside_key(fault, from->items[i].key.s);",
-                    f"    dict_put(b, 's', from->items[i].key, {box(args[1], 'item')});", "}", "*out = b;", "return true;"]
+                    f"    dict_put(b, \"s\", from->items[i].key, {box(args[1], 'item')});", "}", "*out = b;", "return true;"]
         return self.structure(kind, base, expected)
 
     def structure(self, kind, base, expected):

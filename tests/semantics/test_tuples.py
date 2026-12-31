@@ -104,7 +104,7 @@ match geo.move((1, 2), d: (4, 5)) { ((x, _), geo.Caixa((_, y))) { print(x + y) }
             "fn f[T](a: T) -> list[(T, int)] { return sort([(a, 1)]) }": "sort exige lista de", "print((1, 2) + (3, 4))": r"\+ não aceita",
             'print((1, 2) == (1, "a"))': "não é possível comparar",
             "for (a, b) in [1, 2] { }": "esperado uma tupla de 2 valores, recebido int", "for x in (1, 2) { }": "for exige lista",
-            "print(len((1, 2)))": "len exige", "let d = {(1, 2): 3}": "chaves devem ser", "let d = set([(1, 2)])": "de um conjunto devem ser",
+            "print(len((1, 2)))": "len exige", "let d = {(1, 2.5): 3}": "chaves de dicionário devem ser", "let d = set([(1, 2.5)])": "de um conjunto devem ser",
             "match (1, 2) { (1, _) { } }": "match incompleto", "match (1, true) { (_, true) { } }": r"falta \(_, false\)",
             "match (1, 2) { (1, _, _) { } else { } }": r"esperado uma tupla de 2 valores, recebido o caso \(1, _, _\)",
             "match 3 { (a, b) { } }": "os casos são de uma tupla de 2 valores, recebido int",
@@ -123,6 +123,29 @@ print(sort([((1, "b"), 2.0), ((1, "a"), 9.5), ((0, "z"), -0.5)])); let v: list[(
                             "(1, 1)", "true", "true", "true", "false", "['aa', 'bb', 'a', 'c']", "[0, 2, 4, 1, 3, 5]", "(2, 'b')",
                             "[((0, 'z'), -0.5), ((1, 'a'), 9.5), ((1, 'b'), 2.0)]", "[]", "[]"])
         self.assert_refused({"let v: list[(int, int)] = []; max(v)": "max exige uma lista com elementos"})
+
+    def test_keys(self):
+        self.assert_output("""let d: dict[(int, string), int] = {}; d[(1, "a")] = 1; d[(1, "b")] = 2; d[(1, "a")] += 5; print(d)
+print((1, "a") in d); print((2, "a") in d); print(get(d, (1, "b"))); print(remove(d, (1, "b"))); print(len(d))
+let s = set([(1, true), (1, false), (1, true)]); print(s); print(add(s, (2, true))); for (a, b) in s { print(b) }
+print({(i, (i, "x")): i for i in range(2)}); print(set([(1, 2)]) == set([(1, 2)]))
+for (a, b), v in d { print($"{a}{b}{v}") }; for (a, _), [x, y] in {(1, 2): [3, 4]} { print(a + x + y) }; print([a + v for (a, _), v in d])""",
+                           ["{(1, 'a'): 6, (1, 'b'): 2}", "true", "false", "Some(2)", "2", "1", "{(1, true), (1, false)}", "true",
+                            "true", "false", "true", "{(0, (0, 'x')): 0, (1, (1, 'x')): 1}", "true", "1a6", "8", "[7]"])
+        self.assert_refused({"let d: dict[(int, float), int] = {}": r"tupla deles, e não \(int, float\)", "set([(1, [2])])": r"e não \(int, list\[int\]\)",
+                             'let d = {(1, 2): 1}; d[(1, "a")] = 2': r"esperado \(int, int\)", "let d = {(1, 2): 1}; json_stringify(d)": "os nomes precisam ser string",
+                             "fn f[T](x: T) -> dict[(T, int), int] { return {} }; f(1.5)": "tupla deles",
+                             "for (a, b), a in {(1, 2): 1} { }": "nome repetido no for: a", "for (a, b), (c, d), e in [1] { }": "esperado 'in'",
+                             "let d = {(1, 2): 1}; print(d[(3, 4)])": r"Chave não encontrada: \(3, 4\)"})
+
+    def test_keys_in_untyped_programs(self):
+        # Python takes 1 and true, and so (1, 2) and (true, 2), for the same key.
+        self.assert_refused({"let d = {(1, 2): 1}; d[(true, 2)] = 3": "Tipo de chave inválido", "let d = {(1, 2): 1, (true, 2): 3}": "mesmo tipo",
+                             "let d = {(1, 2): 1}; print(d[(true, 2)])": "Tipo de chave inválido", "let d = {(1, 1.5): 1}": "mesmo tipo",
+                             "let s = set([(1, 2), (true, 2)])": "todos string", "let s = set([(1, 2)]); add(s, (true, 2))": "todos string",
+                             "let d = {(1, 2): 1}; d[(1, [2])] = 3": "Tipo de chave inválido"}, typed=False)
+        self.assertEqual(output(prepare("let d = {(1, 2): 1}; print((true, 2) in d); print((true, 2) in set([(1, 2)])); print(get(d, (true, 2)))", ".")),
+                         ["false", "false", "Nothing"])
 
     def test_untyped_programs(self):
         self.assert_refused({

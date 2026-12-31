@@ -3,10 +3,11 @@ import json
 import re
 from copy import deepcopy
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cached_property, lru_cache
 
 from mini_runtime.runtime.display import shown, text_of
 from mini_runtime.runtime.frozen import Frozen, thaw
+from mini_runtime.runtime.keys import key_kind
 from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.tasks import Task
 
@@ -19,7 +20,7 @@ RESERVED_TYPES = {"int", "float", "bool", "string", "json", "any", *TYPE_ARITIES
 MAX_TUPLE = 8
 
 PRIMITIVES = {"int": int, "float": float, "bool": bool, "string": str}
-KEY_TYPES = ("int", "bool", "string")  # What the keys of a dictionary and the values of a set can be.
+KEY_TYPES = ("int", "bool", "string")  # What the keys of a dictionary and the values of a set can be, besides tuples of them.
 PRIMITIVE_NAMES = {kind: name for name, kind in PRIMITIVES.items()}
 
 
@@ -50,6 +51,15 @@ class Record:
         for (name, known), arg in zip(list(self.bindings.items()), split_type(annotation)[1]):
             if "?" in known:
                 self.bindings[name] = merge_types(known, arg) or known
+
+    @cached_property
+    def key_kind(self):
+        """What a tuple must share with the other keys of a dictionary, or None if it cannot be a key."""
+        kinds = tuple(map(key_kind, self.values.values())) if is_tuple(self.type_name) else (None,)
+        return None if None in kinds else kinds
+
+    def __hash__(self):
+        return hash(tuple(self.values.values()))  # Only tuples of keys get here, and they never change.
 
     def __str__(self):
         if is_tuple(self.type_name):
@@ -142,6 +152,11 @@ def is_tuple(name):
     return name.startswith("(")
 
 
+def is_key(kind, *others):
+    """Tell whether the values of a type, or of one of the others, can be keys of a dictionary and values of a set."""
+    return kind in KEY_TYPES or kind in others or is_tuple(kind) and all(is_key(arg, *others) for arg in split_type(kind)[1])
+
+
 def is_ordered(kind):
     """Tell whether the values of a type can be compared with < and sorted."""
     return kind in ("int", "float", "string", "?") or is_tuple(kind) and all(map(is_ordered, split_type(kind)[1]))
@@ -214,7 +229,7 @@ def freezable(name):
         return True
     base, args = split_type(name)
     return ((base == "list" and len(args) == 1 and freezable(args[0]))
-            or (base == "dict" and len(args) == 2 and args[0] in (*KEY_TYPES, "?")
+            or (base == "dict" and len(args) == 2 and is_key(args[0], "?")
                 and freezable(args[1])))
 
 

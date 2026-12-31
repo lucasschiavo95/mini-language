@@ -14,7 +14,7 @@ from mini_runtime.semantics.checker_json import JsonChecks, literal_type
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
 from mini_runtime.semantics.checker_types import KEY_PROBLEMS, DeclaredTypes, key_problem
-from mini_runtime.semantics.typesystem import KEY_TYPES, TYPE_ARITIES, compatible, split_type, merge_types, freezable, unwrapping
+from mini_runtime.semantics.typesystem import TYPE_ARITIES, compatible, is_key, split_type, merge_types, freezable, unwrapping
 
 # The type argument that says what each variant holds.
 VARIANT_TYPES = {"Some": 0, "Ok": 0, "Err": -1}
@@ -88,7 +88,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         elif base in TYPE_ARITIES:
             if len(args) != TYPE_ARITIES[base]:
                 self.error(node, f"quantidade incorreta de tipos em {name}")
-            if base in KEY_PROBLEMS and args[0] not in {*KEY_TYPES, *variables}:
+            if base in KEY_PROBLEMS and not is_key(args[0], *variables):
                 self.error(node, key_problem(base, args[0]))
             if base == "Frozen" and (split_type(args[0])[0] not in ("list", "dict") or not freezable(args[0])):
                 self.error(node, "Frozen exige lista ou dicionário de valores primitivos")

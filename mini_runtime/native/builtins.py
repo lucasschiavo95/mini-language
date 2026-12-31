@@ -130,7 +130,7 @@ def remove(kind, types, args):
         return unbox(kind, f"list_remove({args[0]}, {args[1]})")
     if base == "set":
         return f"set_remove({args[0]}, {box(inner[0], args[1])})"
-    return unbox(kind, f"dict_remove({args[0]}, '{key_field(inner[0])}', {box(inner[0], args[1])})")
+    return unbox(kind, f"dict_remove({args[0]}, {key_field(inner[0])}, {box(inner[0], args[1])})")
 
 
 def insert(kind, types, args):
@@ -140,17 +140,17 @@ def insert(kind, types, args):
 
 def make_set(kind, types, args):
     field = key_field(split_type(kind)[1][0])
-    return f"set_from_list('{field}', {args[0]})" if args else f"dict_new('{field}')"
+    return f"set_from_list({field}, {args[0]})" if args else f"dict_new({field})"
 
 
 def add(kind, types, args):
     item_type = types[1]
-    return f"set_add({args[0]}, '{key_field(item_type)}', {box(item_type, args[1])})"
+    return f"set_add({args[0]}, {key_field(item_type)}, {box(item_type, args[1])})"
 
 
 def combine(name, *extra):
     """Call a C function that makes a set from two others."""
-    return lambda kind, types, args: f"{name}('{key_field(split_type(kind)[1][0])}', {', '.join([*args, *extra])})"
+    return lambda kind, types, args: f"{name}({key_field(split_type(kind)[1][0])}, {', '.join([*args, *extra])})"
 
 
 def total(kind, types, args):

@@ -9,6 +9,7 @@ from mini_runtime.semantics.builtin_catalog import FORMAT
 SUBJECT, CONTAINER, POSITION, ITEM, BLOCK_VALUE = "(match)", "(container)", "(position)", "(item)", "(value)"
 COLLECTED = "(list)"  # The list or dictionary that a value like [x for x in xs] builds.
 ELEMENT = "(element)"  # That of a loop like for [a, b] in lists.
+PAIR = "(pair)"  # What the second name of a loop receives, when it is taken apart too.
 
 
 def at(token, node):

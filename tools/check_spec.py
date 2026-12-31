@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.38 specification."""
+"""Executable examples for the Mini 2.39 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.38"
+SPEC_VERSION = "2.39"
 CASES = [
     (r'struct P { x: float, o: Option[int], ys: list[int] = [7] }; let r: Result[list[P], string] = from_json("[{\"x\": 1, \"z\": 0}, {\"x\": 2.5, \"o\": 3, \"ys\": []}]"); print(r)',
      ["Ok([P(x=1.0, o=Nothing, ys=[7]), P(x=2.5, o=Some(3), ys=[])])"], None),
@@ -166,12 +166,15 @@ CASES = [
     ('test "a" { fail("x") }; test "b" { let n: int = "a" }; let test = 1; print(test)', ["1"], None),
     ('fn f() { test "a" { } }', None, "nível principal"),
     ('test "a" { }; test "a" { }', None, "já existe um teste"),
-    ("let s = set([1.5])", None, "devem ser string, int ou bool"),
+    ("let s = set([1.5])", None, "devem ser string, int, bool ou uma tupla deles"),
     ("let s = set()", None, "declare o tipo da coleção"),
     ("let s = set([1]); print(s[0])", None, "índice exige"),
     ("let t = (\"a\", (1, true)); print(t); print(t[1][0]); print(t == (\"a\", (1, true))); let (a, _) = t; print(a)",
      ["('a', (1, true))", "1", "true", "a"], None),
     ('fn f() -> Result[int, string] { return Err("x") }; f(); let _ = f(); let _ = 2; _ = "a"; print("fim")', ["fim"], None),
+    ('let d = {(1, "a"): 2}; d[(1, "b")] = 3; print(d[(1, "a")]); print((2, "a") in d); print(d); print(set([(1, 2), (1, 2)]))',
+     ["2", "false", "{(1, 'a'): 2, (1, 'b'): 3}", "{(1, 2)}"], None),
+    ("let d: dict[(int, float), int] = {}", None, "devem ser string, int, bool ou uma tupla deles"),
     ("let _ = 1; print(_)", None, "não guarda o valor"),
     ('struct P { a: bool, s: string }; print([true, false]); print({"a": true}); print(Some([true])); print(P(false, "x")); print(["a", "b"])',
      ["[true, false]", "{'a': true}", "Some([true])", "P(a=false, s=x)", "['a', 'b']"], None),
@@ -190,7 +193,7 @@ CASES = [
     ("print((1, true) < (1, false))", None, "não aceita"),
     ("print((1, 2) < (1, \"a\"))", None, "não aceita"),
     ("print(sort([(1, [2])]))", None, "sort exige lista"),
-    ("let d = {(1, 2): 3}", None, "chaves devem ser"),
+    ("let d = {(1, 2.5): 3}", None, "chaves de dicionário devem ser"),
     ("a: for i in range(3) { for j in range(3) { if j == 1 { continue a }; if i == 2 { break a }; print(i * 10 + j) } }", ["0", "10"], None),
     ("a: for i in range(3) { try { for j in [1] { try { break a } finally { print(j) } } } finally { print(2) } }; print(3)",
      ["1", "2", "3"], None),

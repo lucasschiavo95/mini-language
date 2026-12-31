@@ -8,7 +8,7 @@ from mini_runtime.frontend.declarations import DeclarationParser, tuple_structur
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.expressions import ExpressionParser
 from mini_runtime.frontend.hints import STATEMENTS as STATEMENTS_ELSEWHERE, advice, syntax_advice
-from mini_runtime.frontend.lowering import ELEMENT
+from mini_runtime.frontend.lowering import ELEMENT, PAIR
 from mini_runtime.frontend.matching import VARIANTS, literal
 from mini_runtime.semantics.type_algebra import RESERVED_TYPES, collection, described_type, is_tuple, split_type
 
@@ -468,29 +468,29 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
         return self.mark(node, token)
 
     def for_loop(self, parse_iterable, parse_body):
-        names, start = [], self.current
-        parts, structure = self.pattern()
-        if not parts:
-            names.append(self.identifier())
-            if self.accept(","):
-                start = self.current
-                parts, structure = self.pattern()
-                if not parts:
-                    names.append(self.identifier())
-        seen = set()
-        for name in [*names, *(name for name in parts if name.value != "_")]:
-            if name.value in seen:
-                raise SourceError(f"nome repetido no for: {name.value}", name)
-            seen.add(name.value)
+        names, variables, apart, seen = [], [], [], set()
+        for hidden in (ELEMENT, PAIR):
+            start = self.current
+            parts, structure = self.pattern()
+            if parts:
+                # The body starts by taking apart what the loop gives, as let [a, b] does.
+                apart.append((self.mark(Variable(hidden), start), parts, structure))
+                variables.append(hidden)
+            else:
+                names.append(self.identifier())
+                variables.append(names[-1].value)
+            for name in parts or names[-1:]:
+                if name.value in seen:
+                    raise SourceError(f"nome repetido no for: {name.value}", name)
+                if name.value != "_" or not parts:
+                    seen.add(name.value)
+            if hidden == PAIR or not self.accept(","):
+                break
         self.expect("in")
         iterable = parse_iterable()
         body = parse_body()
-        variables = [name.value for name in names]
-        if parts:
-            # The body starts by taking apart the element, as let [a, b] does.
-            variables.append(ELEMENT)
-            element = self.mark(Variable(ELEMENT), start)
-            body.insert(0, self.mark(Unpack(element, self.declared_targets(parts), structure=structure), start))
+        body[:0] = [self.mark(Unpack(value, self.declared_targets(parts), structure=structure), value.token)
+                    for value, parts, structure in apart]
         node = For(variables[0], iterable, body, variables[1] if len(variables) == 2 else None)
         node.name_tokens = names
         return node

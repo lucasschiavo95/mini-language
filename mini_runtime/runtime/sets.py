@@ -1,6 +1,6 @@
-"""Sets of int, bool or string, which keep the order in which the values came."""
+"""Sets of keys, which keep the order in which the values came."""
 from mini_runtime.runtime.display import shown
-from mini_runtime.runtime.keys import KEY_TYPES
+from mini_runtime.runtime.keys import ALLOWED_KEYS, key_kind, shared_kind
 
 
 class Set:
@@ -8,7 +8,7 @@ class Set:
 
     def __init__(self, items=()):
         self.items = dict.fromkeys(items)
-        self.kind = type(next(iter(self.items))) if self.items else None  # The type of the values.
+        self.kind = key_kind(next(iter(self.items))) if self.items else None  # The type of the values.
 
     def __len__(self):
         return len(self.items)
@@ -18,7 +18,7 @@ class Set:
 
     def __contains__(self, item):
         """Tell whether a value is in the set, where 1 and true are different."""
-        return type(item) is self.kind and item in self.items
+        return (type(item) is self.kind or self.kind is not None and key_kind(item) == self.kind) and item in self.items
 
     def __eq__(self, other):
         return isinstance(other, Set) and self.items == other.items
@@ -35,10 +35,11 @@ class Set:
 
     def accepts(self, item):
         """Tell whether a value has the type of the others."""
-        return type(item) is self.kind if self.items else type(item) in KEY_TYPES
+        kind = key_kind(item)
+        return kind == self.kind if self.items else kind is not None
 
     def add(self, item):
-        self.kind = type(item)
+        self.kind = key_kind(item)
         self.items[item] = None
 
     def remove(self, item):
@@ -54,9 +55,8 @@ def make_set(values):
     if len(values) > 1 or values and type(values[0]) is not list:
         raise ValueError("set exige uma lista, ou nada para um conjunto vazio")
     items = values[0] if values else ()
-    kinds = set(map(type, items))
-    if len(kinds) > 1 or not kinds.issubset(KEY_TYPES):
-        raise ValueError("os valores de um conjunto devem ser todos string, int ou bool")
+    if items and shared_kind(items) is None:
+        raise ValueError(f"os valores de um conjunto devem ser todos {ALLOWED_KEYS}")
     return Set(items)
 
 
@@ -64,7 +64,7 @@ def two_sets(name, values):
     if len(values) != 2 or not all(type(value) is Set for value in values):
         raise ValueError(f"{name} exige dois conjuntos")
     first, second = values
-    if first and second and first.kind is not second.kind:
+    if first and second and first.kind != second.kind:
         raise ValueError(f"{name} exige dois conjuntos do mesmo tipo")
     return first, second
 

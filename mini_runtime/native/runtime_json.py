@@ -214,7 +214,7 @@ static MiniJson *json_read(JsonReader *in) {
         }
     }
     if (*in->at == '{') {
-        MiniDict *dict = dict_new('s');
+        MiniDict *dict = dict_new("s");
         ++in->at; json_space(in);
         if (*in->at == '}') { ++in->at; return json_dict(dict); }
         for (;;) {
@@ -224,7 +224,7 @@ static MiniJson *json_read(JsonReader *in) {
             if (*in->at != ':') { json_wrong(in, in->at, "esperado ':' depois do nome"); return NULL; }
             ++in->at; json_space(in);
             if (!(value.p = json_read(in))) return NULL;
-            dict_put(dict, 's', key, value);
+            dict_put(dict, "s", key, value);
             json_space(in);
             if (*in->at == '}') { ++in->at; return json_dict(dict); }
             if (*in->at != ',') { json_wrong(in, in->at, "esperado ',' ou o fechamento"); return NULL; }

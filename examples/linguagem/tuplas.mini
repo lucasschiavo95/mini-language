@@ -46,3 +46,11 @@ for _ in range(10) {
     (anterior, atual) = (atual, anterior + atual)
 }
 print(anterior)
+
+# Uma tupla também serve de chave, como a posição em um tabuleiro.
+let tabuleiro = {(0, 0): "torre", (0, 4): "rei"}
+tabuleiro[(1, 4)] = "peão"
+for (linha, coluna), peca in tabuleiro {
+    print($"{peca} em {linha},{coluna}")
+}
+print((0, 4) in tabuleiro)

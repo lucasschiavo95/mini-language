@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 
 from mini_runtime.runtime.display import shown, text_of
+from mini_runtime.runtime.keys import key_kind
 
 
 @dataclass(frozen=True, eq=False, repr=False)
@@ -21,10 +22,10 @@ class Frozen:
             if type(key) is not int:
                 raise ValueError("Índice de lista exige int")
             return self.items[key]
-        if type(key) not in (str, int, bool):
+        if key_kind(key) is None:
             raise ValueError("Chave inválida")
         for k, value in self.items:
-            if type(k) is type(key) and k == key:
+            if k == key and key_kind(k) == key_kind(key):
                 return value
         raise ValueError(f"Chave não encontrada: {text_of(key)}")
 

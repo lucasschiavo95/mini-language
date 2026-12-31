@@ -79,7 +79,7 @@ class NativeStatements:
         self.refuse_cycle(kind, container, value)
         base, types = split_type(kind)
         if base == "dict":
-            self.line(f"dict_put({container}, '{key_field(types[0])}', {box(types[0], index)}, {box(types[1], value)});")
+            self.line(f"dict_put({container}, {key_field(types[0])}, {box(types[0], index)}, {box(types[1], value)});")
         else:
             field = member_field(self.kind(node.value, scope))
             self.line(f"{container}->items[list_index({container}, {index})].{field} = {value};")
@@ -143,7 +143,7 @@ class NativeStatements:
         result, types = symbols[COLLECTED]
         key = node.key and box(types[0], self.expr(node.key, scope, symbols))
         value = box(types[-1], self.expr(node.value, scope, symbols))
-        self.line(f"dict_put({result}, '{key_field(types[0])}', {key}, {value});" if key else f"list_append({result}, {value});")
+        self.line(f"dict_put({result}, {key_field(types[0])}, {key}, {value});" if key else f"list_append({result}, {value});")
 
     def emit_Match(self, node, scope, symbols):
         inner, symbols = Scope(scope), symbols.copy()

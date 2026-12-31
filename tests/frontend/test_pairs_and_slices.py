@@ -44,7 +44,7 @@ print(find([[1, 2], [5, 5]]))
             "for [a, a] in [[1, 2]] { }": "Linha 1, coluna 9: nome repetido no for: a",
             "for i, [i, b] in [[1, 2]] { }": "Linha 1, coluna 9: nome repetido no for: i",
             "for [] in [[1]] { }": "ao menos um nome",
-            "for [a], b in [[1]] { }": "esperado 'in'",
+            "for [a], b in [[1]] { }": "exige lista, recebido int",
             "for [a] in [[]] { }": "declare o tipo da coleção",
             "for [a] in [[1]] { let a = 2 }": "variável já declarada: a",
             "enum E { A }; for [E] in [[1]] { }": "E já é o nome de um enum",
