@@ -1,7 +1,5 @@
 """Rules for enum declarations."""
-from dataclasses import fields, is_dataclass
-
-from mini_runtime.frontend.ast_nodes import Assign, Case, Enum, For, Function, Lambda, Member, Try, Variable
+from mini_runtime.frontend.ast_nodes import NODE_FIELDS, Assign, Case, Enum, For, Function, Lambda, Member, Try, Variable
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.matching import VARIANTS
 
@@ -46,11 +44,11 @@ def refuse_hidden(nodes, names, label="enum"):
         node = pending.pop()
         if isinstance(node, (list, tuple)):
             pending.extend(node)
-        elif is_dataclass(node):
+        elif names_of_fields := NODE_FIELDS[type(node)]:
             hidden = next((name for name in bound_names(node) if name in names), None)
             if hidden:
                 raise SourceError(f"{hidden} já é o nome de um {label}", node.token)
-            pending.extend(getattr(node, field.name) for field in fields(node))
+            pending.extend([getattr(node, name) for name in names_of_fields])
 
 
 def constant_variant(node, enums):

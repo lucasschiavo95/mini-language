@@ -126,11 +126,11 @@ test "passa" { assert(true != false); assert(1 in [1]) }""")
             Session(True, False, Budget(LIMITS)).run('test "a" { }')
 
     def test_editor_checks_the_blocks(self):
-        path = self.write("a.mini", 'fn soma(a: int) -> int { return a }\ntest "soma" { let total = 1; print(soma("x")) }')
+        path = self.write("a.mini", 'fn soma(a: int) -> int { return a }\ntest "soma" { let total = 1; print(total + soma("x")) }')
         source = path.read_text(encoding="utf-8")
-        self.assertEqual([item["range"]["start"] for item in diagnostics(path.as_uri(), source)], [{"line": 1, "character": 40}])
+        self.assertEqual([item["range"]["start"] for item in diagnostics(path.as_uri(), source)], [{"line": 1, "character": 48}])
         symbols = Symbols(source)
-        self.assertEqual(symbols.at((2, 36)).name, "soma")
+        self.assertEqual(symbols.at((2, 44)).name, "soma")
         self.assertNotIn('"soma"', symbols.visible((1, 1)))
         self.assertIn("total", [symbol.name for symbol in symbols.references.values()])
 

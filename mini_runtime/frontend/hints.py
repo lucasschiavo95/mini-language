@@ -59,6 +59,9 @@ STATEMENTS = {
 OPERATORS = {("*", "*"): "use pow(base, expoente)", ("+", "+"): "use nome += 1", ("-", "-"): "use nome -= 1"}
 
 
+COMPARISONS = {"==", "!=", "<", "<=", ">", ">="}
+
+
 def advice(table, name):
     return f"; {table[name]}" if name in table else ""
 
@@ -72,6 +75,22 @@ def syntax_advice(tokens, index, wanted=""):
         return "; o bloco de um caso vem logo depois dele, sem =>" if wanted == "'{'" else "; use fn(x) => valor"
     if before is None:
         return ""
+    if token in COMPARISONS and compared(tokens, index):
+        return "; compare duas vezes, como em 1 < x and x < 3"
+    if token == "=" and wanted == "'{'":
+        return "; para comparar, use =="
+    if token == "=" and before.value == "for" or token == "=" and index > 1 and tokens[index - 2].value == "for":
+        return "; para contar, use for i in range(fim)"
+    if token == ":" and before.kind == "NAME" and index + 1 < len(tokens) and tokens[index + 1].value == "=":
+        return f"; use let {before.value} = valor"
+    if before.value == "f" and tokens[index].kind == "STRING":
+        return '; use $"{valor}"'
+    if token == "as":
+        return "; use as_float(numero), floor(numero) ou $\"{valor}\""
+    if before.value == ")" and wanted == "'{'":
+        return "; os comandos ficam sempre entre chaves"
+    if before.value == "print":
+        return "; use print(valor)"
     if token == "for" and wanted.endswith("')'"):
         return "; um for dentro de um valor cria uma lista, entre colchetes, como em [x * 2 for x in xs]"
     if before.value == "." and tokens[index].kind == "NUMBER":
@@ -92,5 +111,22 @@ def syntax_advice(tokens, index, wanted=""):
         return "; para vários nomes, use let [a, b] = lista ou let (a, b) = tupla"
     if token == "{" and before.kind == "NAME" and wanted != "'{'":
         return f"; para criar uma estrutura, use {before.value}(campo: valor)"
+    if before.value == "[" and token == "]" and index > 1 and tokens[index - 2].kind == "NAME":
+        return f"; use list[{tokens[index - 2].value}]" if "tipo" in wanted else ""
     # The parser refuses the second + of i++, but only what comes after i--.
     return advice(OPERATORS, (before.value, token)) or advice(OPERATORS, (tokens[index - 2].value if index > 1 else "", before.value))
+
+
+def compared(tokens, index):
+    """Tell whether another comparison comes before this one in the same expression."""
+    depth = 0
+    for item in reversed(tokens[:index]):
+        if item.value in (")", "]"):
+            depth += 1
+        elif item.value in ("(", "["):
+            depth -= 1
+        if depth < 0 or item.kind == "NEWLINE" or not depth and item.value in ("{", "}", ";", ",", "and", "or", "not", "=", "if", "while"):
+            return False
+        if not depth and item.value in COMPARISONS:
+            return True
+    return False

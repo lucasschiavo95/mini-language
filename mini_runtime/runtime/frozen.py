@@ -1,8 +1,9 @@
 """Deep immutable snapshots of lists and dictionaries."""
 from dataclasses import dataclass, field
+from functools import cached_property
 
 from mini_runtime.runtime.display import shown, text_of
-from mini_runtime.runtime.keys import key_kind
+from mini_runtime.runtime.keys import holds, key_kind
 
 
 @dataclass(frozen=True, eq=False, repr=False)
@@ -24,10 +25,13 @@ class Frozen:
             return self.items[key]
         if key_kind(key) is None:
             raise ValueError("Chave inválida")
-        for k, value in self.items:
-            if k == key and key_kind(k) == key_kind(key):
-                return value
-        raise ValueError(f"Chave não encontrada: {text_of(key)}")
+        if not holds(self.values, key):
+            raise ValueError(f"Chave não encontrada: {text_of(key)}")
+        return self.values[key]
+
+    @cached_property
+    def values(self):
+        return dict(self.items)
 
     def __str__(self):
         return f"Frozen({shown(thaw(self))})"
@@ -38,7 +42,7 @@ class Frozen:
         if not isinstance(other, Frozen) or self.kind != other.kind:
             return False
         if self.kind == "dict":
-            return dict(self.items) == dict(other.items)
+            return self.values == other.values
         return self.items == other.items
 
     __hash__ = None

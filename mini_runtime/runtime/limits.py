@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from threading import BoundedSemaphore, Lock
 from time import monotonic
+from mini_runtime.runtime.depth import MAX_DEPTH
 from mini_runtime.runtime.numeric import INT_MAX, check_number
 from mini_runtime.runtime.policy.capabilities import Policy
 from mini_runtime.runtime.randomness import RandomNumbers
@@ -16,7 +17,7 @@ PAY_EVERY = 10_000
 @dataclass(frozen=True)
 class Limits:
     max_steps: int | None = MAX_STEPS
-    max_depth: int = 200
+    max_depth: int = MAX_DEPTH
     max_tasks: int = 32
     max_workers: int = 8
     max_range: int = 1_000_000
@@ -29,8 +30,8 @@ class Limits:
     def __post_init__(self):
         if self.max_steps is not None and self.max_steps < 1:
             raise ValueError("max_steps deve ser positivo ou None")
-        if not 1 <= self.max_depth <= 200:
-            raise ValueError("max_depth deve estar entre 1 e 200")
+        if not 1 <= self.max_depth <= MAX_DEPTH:
+            raise ValueError(f"max_depth deve estar entre 1 e {MAX_DEPTH}")
         if not 1 <= self.max_tasks <= 256 or not 1 <= self.max_workers <= 32:
             raise ValueError("Limites de tarefas ou workers inválidos")
         if self.max_range < 1 or self.shutdown_timeout < 0:
@@ -162,7 +163,7 @@ class Budget:
 
 def add_limit_options(parser):
     parser.add_argument("--max-steps", type=int, default=MAX_STEPS, help="Limite total de instruções; 0 desativa")
-    parser.add_argument("--max-depth", type=int, default=200)
+    parser.add_argument("--max-depth", type=int, default=MAX_DEPTH)
     parser.add_argument("--max-tasks", type=int, default=32)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--max-range", type=int, default=1_000_000)

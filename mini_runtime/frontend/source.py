@@ -1,9 +1,10 @@
 """Bound source input and syntax-tree complexity before compilation."""
-from dataclasses import fields, is_dataclass
+from mini_runtime.frontend.ast_nodes import NODE_FIELDS
 
 MAX_SOURCE_BYTES = 2_000_000
-MAX_TREE_DEPTH = 128
+MAX_TREE_DEPTH = 500
 MAX_TREE_NODES = 100_000
+MAX_NESTING = 128  # Brackets, or defaults of structures, one inside another.
 
 
 def read_source(path):
@@ -27,9 +28,9 @@ def validate_tree(root):
             raise ValueError("Código fonte excede a profundidade máxima")
         if isinstance(value, (list, tuple)):
             pending.extend((item, depth + 1) for item in value)
-        elif is_dataclass(value):
+        elif (names := NODE_FIELDS[type(value)]) is not None:
             count += 1
             if count > MAX_TREE_NODES:
                 raise ValueError("Código fonte excede o limite de nós")
-            pending.extend((getattr(value, field.name), depth + 1) for field in fields(value))
+            pending.extend((getattr(value, name), depth + 1) for name in names)
     return count

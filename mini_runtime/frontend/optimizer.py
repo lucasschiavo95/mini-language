@@ -1,7 +1,6 @@
 """Constant folding and removal of unreachable statements."""
-from dataclasses import fields, is_dataclass
 
-from mini_runtime.frontend.ast_nodes import Binary, Break, Case, Continue, For, Function, If, Lambda, Literal, Return, Try, Unary, While
+from mini_runtime.frontend.ast_nodes import NODE_FIELDS, Binary, Break, Case, Continue, For, Function, If, Lambda, Literal, Return, Try, Unary, While
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.runtime.operations import OPERATIONS, execute_binary
 
@@ -22,10 +21,11 @@ def fold(node):
         return [fold(item) for item in node]
     if isinstance(node, tuple):
         return tuple(fold(item) for item in node)
-    if not is_dataclass(node):
+    names = NODE_FIELDS[type(node)]
+    if names is None:
         return node
-    for field in fields(node):
-        setattr(node, field.name, fold(getattr(node, field.name)))
+    for name in names:
+        setattr(node, name, fold(getattr(node, name)))
     if isinstance(node, (Function, Lambda, If, Case, While, For, Try)):
         for name in ("body", "otherwise", "handler", "final"):
             block = getattr(node, name, None)

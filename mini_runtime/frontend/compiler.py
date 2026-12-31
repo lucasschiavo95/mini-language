@@ -14,6 +14,7 @@ from mini_runtime.frontend.matching import Cases
 from mini_runtime.frontend.methods import chosen_at_run_time, default_function, method_names, needs_defaults
 from mini_runtime.frontend.parser import Parser
 from mini_runtime.frontend.source import MAX_SOURCE_BYTES, validate_tree
+from mini_runtime.runtime.depth import allow_depth
 from mini_runtime.runtime.operations import OPERATIONS
 from mini_runtime.semantics.builtin_catalog import JSON_VALUE
 from mini_runtime.semantics.typesystem import RESERVED_BUILTINS
@@ -491,6 +492,7 @@ def parse_source(source, source_name=None, type_names=None):
     """Return the nodes of a program and add the tokens of the types that it mentions to a list, if given."""
     if len(source.encode("utf-8")) > MAX_SOURCE_BYTES:
         raise ValueError("Código fonte excede o limite de 2 MB")
+    allow_depth()
     try:
         parser = Parser(tokenize(source, source_name))
         nodes = parser.parse()

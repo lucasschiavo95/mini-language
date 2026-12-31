@@ -5,7 +5,8 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 
-from mini_runtime.runtime.display import shown, text_of
+from mini_runtime.runtime.display import separated, shown
+from mini_runtime.runtime.equality import same
 from mini_runtime.runtime.frozen import Frozen, thaw
 from mini_runtime.runtime.keys import key_kind
 from mini_runtime.runtime.sets import Set
@@ -61,12 +62,30 @@ class Record:
     def __hash__(self):
         return hash(tuple(self.values.values()))  # Only tuples of keys get here, and they never change.
 
-    def __str__(self):
+    def shape(self):
+        """Return what two equal values share besides what they hold."""
+        return self.type_name, self.variant, len(self.values)
+
+    def held(self):
+        return self.values.values()
+
+    def __eq__(self, other):
+        return same(self, other) if type(other) is Record else NotImplemented
+
+    def pieces(self):
+        """Return the texts and values, with or without quotes, that make the text of this one."""
         if is_tuple(self.type_name):
-            return f"({', '.join(map(shown, self.values.values()))})"
-        fields = ", ".join(f"{key}={text_of(value)}" for key, value in self.values.items())
+            return ["(", *separated((value, True) for value in self.values.values()), ")"]
         name = self.variant or self.type_name.rpartition(".")[2]
-        return name if self.variant and not fields else f"{name}({fields})"
+        if self.variant and not self.values:
+            return [name]
+        parts = [f"{name}("]
+        for key, value in self.values.items():
+            parts += [f"{', ' if len(parts) > 1 else ''}{key}=", (value, False)]
+        return [*parts, ")"]
+
+    def __str__(self):
+        return shown(self)
 
     __repr__ = __str__
 
@@ -97,13 +116,25 @@ class JsonValue:
         return True
 
 
-@dataclass(frozen=True, repr=False)
+@dataclass(unsafe_hash=True, repr=False, slots=True)  # Nothing changes one, and a frozen class takes twice as long to create.
 class Variant:
     tag: str
     value: object
 
+    def shape(self):
+        return self.tag
+
+    def held(self):
+        return self.value,
+
+    def __eq__(self, other):
+        return same(self, other) if type(other) is Variant else NotImplemented
+
+    def pieces(self):
+        return ["Nothing"] if self.tag == "Nothing" else [f"{self.tag}(", (self.value, False), ")"]
+
     def __str__(self):
-        return "Nothing" if self.tag == "Nothing" else f"{self.tag}({text_of(self.value)})"
+        return shown(self)
 
     __repr__ = __str__
 

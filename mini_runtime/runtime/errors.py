@@ -69,7 +69,7 @@ def explained(error, code, index, called="fn"):
 def located(error, token):
     """Convert a Python error raised by an instruction to a Mini runtime error."""
     if isinstance(error, RecursionError):
-        message = "Limite de recursão atingido"
+        message = "Limite de chamadas atingido"
     elif isinstance(error, IndexError):
         message = "Índice fora do intervalo"
     else:

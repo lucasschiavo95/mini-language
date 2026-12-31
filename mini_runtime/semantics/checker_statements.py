@@ -1,7 +1,7 @@
 """Static checks for statements and control flow."""
 from dataclasses import dataclass
 
-from mini_runtime.frontend.ast_nodes import Break, Call, CallValue, For, Function, Lambda, ListLiteral, Literal, While
+from mini_runtime.frontend.ast_nodes import Break, Call, CallValue, Continue, For, Function, Lambda, ListLiteral, Literal, Return, While
 from mini_runtime.frontend.block_values import LABELS
 from mini_runtime.frontend.defaults import children
 from mini_runtime.frontend.diagnostics import SourceError
@@ -36,18 +36,30 @@ def has_break(node, loops=0):
     return any(has_break(child, inner) for child in children(node))
 
 
+def returns_value(node):
+    """Tell whether a function has a return with a value."""
+    if isinstance(node, Return):
+        return node.value is not None
+    return not isinstance(node, Lambda) and any(map(returns_value, children(node)))
+
+
 class StatementChecks:
     def statements(self, nodes, scope, result_type=None):
         """Check statements in order and tell whether they always return."""
-        returns = False
+        returns, last = False, None
         for node in nodes:
+            # A return may only be there to show that the function always gives a value.
+            if (returns is True or isinstance(last, (Break, Continue))) and (isinstance(last, Return) or not isinstance(node, Return)):
+                self.warn(node, "este comando nunca é executado, porque o anterior sempre sai antes dele")
+                returns = "warned"
+            last = node
             try:
                 returns = bool(self.visit_node("check_", node, scope, result_type)) or returns
             except SourceError as error:
                 if not self.collect_errors:
                     raise
                 self.errors.append(error)
-        return returns
+        return bool(returns)
 
     def check_Assign(self, node, scope, result_type):
         if node.declared:
@@ -67,6 +79,8 @@ class StatementChecks:
             actual = self.contextual(node.value, scope, node.type_name)
         finally:
             self.declaring = outer
+        if getattr(node, "unused", False):
+            self.warn(node, f"{node.name} nunca é usada; apague-a ou, se só importa executar o valor, escreva let _ = ...")
         if node.name in scope.types:
             self.error(node, f"variável já declarada: {node.name}")
         if node.type_name:
@@ -256,7 +270,7 @@ class StatementChecks:
         if iterable == "string":
             return "string"
         if base not in ("list", "dict", "set"):
-            self.error(node, f"for exige lista, dicionário, conjunto ou string, recebido {iterable}{unwrapping(iterable)}")
+            self.error(node.iterable, f"for exige lista, dicionário, conjunto ou string, recebido {iterable}{unwrapping(iterable)}")
         if args[0] == "?":
             self.error(node, "declare o tipo da coleção antes de iterar")
         return args[0]

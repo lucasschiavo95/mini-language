@@ -1,11 +1,10 @@
 """Coordinate C backend generation and specialization."""
 from contextlib import contextmanager
 from copy import deepcopy
-from dataclasses import fields as dataclass_fields, is_dataclass
 from pathlib import Path
 import re
 
-from mini_runtime.frontend.ast_nodes import DECLARATIONS, Assign, Extern, FunctionName, Lambda, NodeVisitor, Unpack
+from mini_runtime.frontend.ast_nodes import DECLARATIONS, NODE_FIELDS, Assign, Extern, FunctionName, Lambda, NodeVisitor, Unpack
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.semantics.checker import Checker, Scope
 from mini_runtime.semantics.typesystem import bind_type, split_type, substitute, type_variables
@@ -35,6 +34,8 @@ MAX_TYPE_LENGTH = 1000
 
 
 CALLED = re.compile(r"\w+(?=\()")
+VOLATILE_NUMBER = re.compile(r"\b(int64_t|double|bool) volatile(?= \w+(?:;| =|,|\)))")
+RECURSIVE = re.compile(r"\b(?:fn|show|mini_equal)_\d+\(|->code\)\(")  # Calls that may take all of the stack.
 
 
 def failing_functions(source):
@@ -79,9 +80,9 @@ def substitute_annotations(value, bindings):
     if isinstance(value, (list, tuple)):
         for item in value:
             substitute_annotations(item, bindings)
-    elif is_dataclass(value):
-        for field in dataclass_fields(value):
-            substitute_annotations(getattr(value, field.name), bindings)
+    else:
+        for name in NODE_FIELDS[type(value)] or ():
+            substitute_annotations(getattr(value, name), bindings)
 
 
 class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeStatements):
@@ -174,6 +175,10 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         indent = "    " * self.indent
         self.lines[self.root_header] = (indent + f"void * volatile root_slots[{size}] = {{0}}; "
             f"MiniRoots root_frame = {{mini_roots, root_slots, {len(self.root_slots)}}}; mini_roots = &root_frame;")
+        start = self.root_header - 2  # The line that declares the function and its parameters.
+        if not any("setjmp(" in line for line in self.lines[start:]):
+            # Only a catch needs the numbers in memory. C runs a loop much faster with them in registers.
+            self.lines[start:] = [VOLATILE_NUMBER.sub(r"\1", line) for line in self.lines[start:]]
 
     def root_pointer(self, name, kind):
         if kind in ("int", "float", "bool"):
@@ -195,7 +200,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             self.token = previous
 
     def line(self, text):
-        if self.token and not self.fallible.isdisjoint(CALLED.findall(text)):
+        if self.token and (not self.fallible.isdisjoint(CALLED.findall(text)) or RECURSIVE.search(text)):
             self.lines.append("    " * self.indent + f"mini_place = {c_string(position(self.token))};")
         self.lines.append("    " * self.indent + text)
 
@@ -317,6 +322,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
 
     def emit_printer(self, name, kind):
         with self.braces(f"static void {name}({ctype(kind)} value) {{"):
+            self.line("need_stack();")
             self.begin_roots()
             owner = self.checker.declared_type(kind)
             if owner in self.checker.structs:
@@ -336,7 +342,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
     def emit_main(self):
         with self.braces("int main(int argc, char **argv) {"):
             self.begin_roots()
-            self.line("mini_argc = argc; mini_argv = argv;")
+            self.line("find_stack(); mini_argc = argc; mini_argv = argv;")
             self.line(f"mini_globals = global_roots; mini_global_count = {len(self.global_slots)};")
             self.main_scope = Scope()
             self.statements([node for node in self.nodes if not isinstance(node, DECLARATIONS)],
@@ -347,6 +353,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
 
     def emit_function(self, name, fn):
         with self.braces(f"static {signature(name, fn, named=True)} {{"):
+            self.line("need_stack();")
             self.begin_roots()
             for i, (_, kind) in enumerate(fn.params):
                 self.root_pointer(f"p_{i}", kind)

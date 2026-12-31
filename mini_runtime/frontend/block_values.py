@@ -1,8 +1,7 @@
 """Rules for an if or match used as an expression, where every block ends with a value."""
-from dataclasses import fields, is_dataclass
 
 from mini_runtime.frontend.ast_nodes import (
-    Block, BlockValue, Break, Continue, ExpressionStatement, For, Function, If, Lambda, Match, Return, While,
+    NODE_FIELDS, Block, BlockValue, Break, Continue, ExpressionStatement, For, Function, If, Lambda, Match, Return, While,
 )
 from mini_runtime.frontend.diagnostics import SourceError
 
@@ -41,6 +40,6 @@ def refuse_exits(node, loops=0):
         word = "return" if isinstance(node, Return) else "break" if isinstance(node, Break) else "continue"
         raise SourceError(f"{word} não pode sair de um if ou match usado como valor", node.token)
     # Functions have exits of their own, and an inner value was already checked.
-    elif is_dataclass(node) and not isinstance(node, (Function, Lambda)) and not getattr(node, "gives_value", False):
-        for field in fields(node):
-            refuse_exits(getattr(node, field.name), loops + isinstance(node, (While, For)))
+    elif NODE_FIELDS[type(node)] and not isinstance(node, (Function, Lambda)) and not getattr(node, "gives_value", False):
+        for name in NODE_FIELDS[type(node)]:
+            refuse_exits(getattr(node, name), loops + isinstance(node, (While, For)))

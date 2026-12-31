@@ -54,6 +54,38 @@ class NativeParityTests(unittest.TestCase):
 let d = if len(l) > 0 { {} } else { {"a": 1} }; d["c" + trim("y ")] = 3; print(d["cy"]); print(remove(d, "cy")); print(d)
 try { print(l[0]["nada"]) } catch e { print("sem") }""")
 
+    def test_deep_calls_and_data(self):
+        source = """struct No { v: int, resto: Option[No] }
+fn monta(n: int) -> Option[No] { let l: Option[No] = Nothing(); for i in range(n) { l = Some(No(i, l)) }; return l }
+fn soma(n: int) -> int { if n == 0 { return 0 }; return n + soma(n - 1) }
+fn sem_fim(n: int) -> int { return 1 + sem_fim(n + 1) }
+print(soma(900)); let a = monta(2000); print(a == monta(2000)); print(a == monta(1999)); print(monta(3))
+try { print(sem_fim(0)) } catch e { print("fundo") }"""
+        if sys.version_info >= (3, 11):
+            self.compare(source)
+        with tempfile.TemporaryDirectory() as directory:
+            program = Path(directory, "fundo.exe")
+            build(emit_c(parse_source(source + "\nprint(sem_fim(0))")), program)
+            result = subprocess.run([program], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Limite de chamadas atingido", result.stderr)
+
+    def test_values_that_a_catch_reads(self):
+        """The C compiler may not keep in registers what changes inside a try."""
+        self.compare("""fn risco(n: int) -> int { if n % 3 == 0 { fail("x") }; return n }
+fn f(n: int) -> int {
+    let a = 0; let b = 1.5; let t = ""; let ok = true
+    for i in range(n) {
+        let c = i
+        try { a += 1; c += 10; t = t + "a"; b = b + 1.0; ok = not ok; let _ = risco(i); a += 100 } catch e { a += c; t = t + "e" } finally { a += 1 }
+    }
+    print(b); print(t); print(ok)
+    return a
+}
+print(f(10))
+fn g(n: int) -> int { let k = n; try { k = k * 2; n = n + 1; let _ = risco(3) } catch e { return k + n }; return 0 }
+print(g(5))""")
+
     def test_exits_that_leave_other_loops(self):
         self.compare("""fn f() -> int { for i in range(3) { try { for x in ["a", "b"] { return 1 } } finally { print(i); if i < 1 { continue }; break } }; return 9 }
 print(f())

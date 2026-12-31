@@ -1,10 +1,10 @@
 """Resolve imports and join module functions into one program."""
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
 
 from mini_runtime.frontend.ast_nodes import (
-    DECLARATIONS, Assign, Enum, Extern, Function, FunctionName, Import, Literal, Member, Struct, TypeAlias, Unpack, Variable,
+    DECLARATIONS, NODE_FIELDS, Assign, Enum, Extern, Function, FunctionName, Import, Literal, Member, Struct, TypeAlias, Unpack, Variable,
     dotted, without_tests,
 )
 from mini_runtime.frontend.closures import member_call, resolve
@@ -140,13 +140,14 @@ class Linker:
             value[:] = [self.rewrite(item, names) for item in value]
         elif isinstance(value, tuple):
             return tuple(self.rewrite(item, names) for item in value)
-        if not is_dataclass(value):
+        parts = NODE_FIELDS[type(value)]
+        if parts is None:
             return value
         replacement = getattr(self, f"rewrite_{type(value).__name__}", self.unchanged)(value, names)
         if replacement is not None:
             return replacement
-        for item in fields(value):
-            setattr(value, item.name, self.rewrite(getattr(value, item.name), names))
+        for part in parts:
+            setattr(value, part, self.rewrite(getattr(value, part), names))
         return value
 
     # Each method below changes the names that a node has, or returns another one to take its place.

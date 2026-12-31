@@ -1,9 +1,11 @@
 """Process, library and environment permissions of a policy."""
 import os
-import shutil
 from pathlib import Path
 
+from mini_runtime.lazy import LazyModule
 from mini_runtime.runtime.policy.denial import PermissionDenied
+
+shutil = LazyModule("shutil")
 
 
 class AccessPermissions:

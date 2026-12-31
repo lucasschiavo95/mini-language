@@ -57,7 +57,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
 
     def statement(self):
         name = self.loop_name()
-        token = self.current
+        token, types = self.current, len(self.type_names)
         if self.current.value in STATEMENTS and self.starts_statement():
             if self.depth and token.value in DECLARATIONS:
                 self.error(DECLARATIONS[token.value] + " no nível principal")
@@ -69,6 +69,7 @@ class Parser(TokenCursor, ExpressionParser, DeclarationParser):
             node = self.assignment()
         else:
             node = self.expression_statement()
+        node.type_names = self.type_names[types:]
         return self.mark(node, token)
 
     def loop_name(self):

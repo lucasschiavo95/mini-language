@@ -2,6 +2,7 @@
 import math
 
 from mini_runtime.runtime.collections_ops import COLLECTION_OPS, current_item, iterate, take
+from mini_runtime.runtime.depth import allow_depth
 from mini_runtime.runtime.display import text_of
 from mini_runtime.runtime.environment import Environment, TypedEnvironment, boolean
 from mini_runtime.runtime.errors import FAILURES, MiniRuntimeError, explained
@@ -16,6 +17,7 @@ DECLARATIONS = {"DEF", "EXTERN", "STRUCT", "ENUM"}
 
 
 def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_event=None, trace=None, limits=None, budget=None):
+    allow_depth()
     owner = budget is None
     if owner:
         budget = Budget(limits or Limits(max_steps=None if max_steps == 0 else max_steps), local=True)
@@ -48,7 +50,7 @@ class Machine:
                                     tasks, self.run, self.active_envs)
         # The debugger stops at every instruction, and a program that was not checked needs the checks of the interpreter.
         translates = trace is None and self.scope_class is TypedEnvironment
-        self.hot = HotCode(self.calls, budget, self.globals, context, cancel_event) if translates else None
+        self.hot = self.calls.hot = HotCode(self.calls, budget, self.globals, context, cancel_event) if translates else None
 
     def prepare(self, code):
         """Return the instructions of a code, with the constants within the limits checked only once."""
@@ -84,9 +86,7 @@ class Machine:
         try:
             return unit.run(values, types, type_bindings, stack, iterators, depth)
         except FAILURES as error:
-            position, owed = unit.place(error)
-            self.budget.add(owed)
-            raise explained(error, unit.code, position) from None
+            raise unit.explained(error, self.budget) from None
 
     def run_block(self, code, env, depth, type_bindings, caught=None):
         """Run one part of a try statement in its own scope."""
@@ -108,7 +108,7 @@ class Machine:
             except MiniRuntimeError as error:
                 if name is None:
                     raise
-                signal = self.run_block(handler, env, depth, type_bindings, (name, error.reported or str(error)))
+                signal = self.run_block(handler, env, depth, type_bindings, (name, error.reported if error.reported is not None else str(error)))
         except BaseException as error:
             failure = error
         # Leaving the finally block early replaces a pending error or exit.

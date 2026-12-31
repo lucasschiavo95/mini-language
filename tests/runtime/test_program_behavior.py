@@ -60,7 +60,7 @@ class ProgramBehaviorTests(unittest.TestCase):
             run("fn f(n: int) -> int { return f(n) }; print(f(1))")
         lines = str(caught.exception).splitlines()
         self.assertEqual(len(lines), 17)
-        self.assertIn("185 chamadas omitidas", lines[11])
+        self.assertRegex(lines[11], r"\d{3,4} chamadas omitidas")
 
     def test_short_stack_is_complete(self):
         with self.assertRaises(ValueError) as caught:

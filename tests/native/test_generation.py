@@ -40,7 +40,7 @@ class GenerationTests(unittest.TestCase):
     def test_loops_and_named_arguments(self):
         code = emit_c(parse_source("fn f(a: int, b: int) -> int { return a + b }; "
                                    "for n in range(3) { if n == 1 { continue }; print(f(b: n, a: 1)) }"))
-        self.assertIn("for (volatile int64_t", code)
+        self.assertIn("for (int64_t v", code)
         self.assertIn("continue;", code)
 
     def test_what_c_cannot_do_has_a_position(self):

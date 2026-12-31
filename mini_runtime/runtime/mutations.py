@@ -126,11 +126,19 @@ def validate_scalar_update(environments, target, item, key=_NO_KEY):
 def validate_acyclic(target, item, typecheck=True):
     """Reject an item that contains its target or a cycle, checking its records."""
     visiting, visited = set(), set()
-
-    def visit(value):
+    pending = [(item, False)]  # Each value comes back after what it holds.
+    while pending:
+        value, finished = pending.pop()
         if value is target:
             raise ValueError("Coleções cíclicas não são permitidas")
-        kind = type(value)
+        kind, ident = type(value), id(value)
+        if finished:
+            if kind is Record and typecheck:
+                for name, annotation in value.types().items():
+                    check_type(name, value.values[name], annotation)
+            visiting.remove(ident)
+            visited.add(ident)
+            continue
         if kind is list:
             children = value
         elif kind is dict:
@@ -142,22 +150,14 @@ def validate_acyclic(target, item, typecheck=True):
         elif kind is FunctionValue:
             children = value.captures
         else:
-            return
-        ident = id(value)
+            continue
         if ident in visiting:
             raise ValueError("Coleções cíclicas não são permitidas")
         if ident in visited or (kind in (list, dict) and only_scalars(children)):
-            return
+            continue
         visiting.add(ident)
-        for child in children:
-            visit(child)
-        if kind is Record and typecheck:
-            for name, annotation in value.types().items():
-                check_type(name, value.values[name], annotation)
-        visiting.remove(ident)
-        visited.add(ident)
-
-    visit(item)
+        pending.append((value, True))
+        pending += [(child, False) for child in children if type(child) not in SCALARS]
 
 
 def validate_update(environments, target, item, key=_NO_KEY):

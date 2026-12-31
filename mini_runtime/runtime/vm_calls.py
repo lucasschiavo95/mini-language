@@ -12,6 +12,7 @@ from mini_runtime.runtime.order import arranged, order_keys
 from mini_runtime.runtime.runtime_tasks import task_action
 from mini_runtime.runtime.stdlib.collections import SORTABLE
 from mini_runtime.runtime.environment import TypedEnvironment, learn_type
+from mini_runtime.runtime.errors import FAILURES
 from mini_runtime.semantics.builtin_catalog import COMPARE, COPY, FORMAT, JSON_READ, JSON_VALUE, ZIP
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, PRIMITIVES, FunctionValue, Record, Set, bind_type, complete_bindings, generic, substitute, tuple_name,
@@ -43,6 +44,7 @@ class CallDispatcher:
         self.context = context
         self.tasks = tasks
         self.run = run
+        self.hot = None  # The translations, if the machine makes them.
         self.scope_class = type(globals_)
         self.check = self.scope_class.check
         # The scopes with the types that a change must respect, or none if the type checker already proved them.
@@ -253,6 +255,16 @@ class CallDispatcher:
         if len(values) != expected:
             raise ValueError(f"'{name}' espera {counted(expected, 'argumento')}, recebeu {len(values)}")
         values, kind = [*captures, *values], function.result_type
+        if not outer and self.hot and (found := self.hot.ready(function, values, depth + 1)):
+            unit, scopes, entry = found
+            try:
+                signal = unit.run(scopes, entry.types, {}, (), (), depth + 1)
+            except FAILURES as error:
+                raise unit.explained(error, self.budget) from None
+            result = signal[1] if signal[0] == "return" else None
+            if type(result) is not entry.result:
+                self.check(f"retorno de {name}", result, kind)
+            return result
         if self.scope_class is TypedEnvironment and not function.type_params and not outer:
             local, bindings = self.proven_scope(function, values), {}
         else:

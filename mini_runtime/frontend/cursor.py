@@ -2,6 +2,7 @@
 from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.hints import syntax_advice
 from mini_runtime.frontend.lexer import Token
+from mini_runtime.frontend.source import MAX_NESTING
 
 # "try", "catch" and "finally" are only reserved where a statement starts,
 # "match" only where a value to match follows it, and "enum" and "type" only before a name.
@@ -18,6 +19,7 @@ class TokenCursor:
         self.depth = 0
         self.previous = None
         self.opening = None  # The innermost open bracket.
+        self.nesting = 0  # How many are open.
         self.type_names = []  # The tokens of each type written in the source: its name, or a module and its name.
         self.joined = False  # Whether line breaks are ignored, as inside parentheses, lists and dictionaries.
         self.header = False  # Whether a block follows the expression, as in if and while.
@@ -30,9 +32,8 @@ class TokenCursor:
         return self.tokens[self.index]
 
     def advance(self):
-        token = self.current
+        token = self.previous = self.tokens[self.index]
         self.index += 1
-        self.previous = token
         if self.joined:
             self.skip_breaks()
         return token
@@ -51,6 +52,9 @@ class TokenCursor:
     def open(self, joined=True):
         """Enter the bracket that was just read and return the state that close restores."""
         outer = self.opening, self.joined, self.header
+        self.nesting += 1
+        if self.nesting > MAX_NESTING:
+            raise SourceError(f"profundidade máxima atingida: há mais de {MAX_NESTING} parênteses, colchetes e chaves abertos aqui", self.previous)
         self.opening, self.joined, self.header = self.previous, joined, False
         if joined:
             self.skip_breaks()
@@ -61,6 +65,7 @@ class TokenCursor:
             self.expected(repr(closing))
         # A line break after the bracket counts again if it does outside it.
         self.opening, self.joined, self.header = outer
+        self.nesting -= 1
         self.advance()
 
     def expected(self, what):
@@ -81,7 +86,8 @@ class TokenCursor:
         return node
 
     def accept(self, value):
-        if self.current.value == value and self.current.kind != "EOF":
+        token = self.tokens[self.index]
+        if token.value == value and token.kind != "EOF":
             self.advance()
             return True
         return False

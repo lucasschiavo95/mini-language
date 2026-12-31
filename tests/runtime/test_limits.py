@@ -3,6 +3,7 @@ import contextlib
 import io
 import unittest
 
+from mini_runtime.runtime.depth import MAX_DEPTH
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import guarded, prepare
@@ -34,7 +35,7 @@ class LimitTests(unittest.TestCase):
         source = "fn f(n: int) -> int { if n == 0 { return 0 }; return f(n - 1) }; print(f(8))"
         with self.assertRaisesRegex(ValueError, "Limite de chamadas"):
             execute(prepare(source, ".", typed=True), limits=Limits(max_depth=3))
-        for options in ({"max_steps": 0}, {"max_depth": 201}, {"max_tasks": 0},
+        for options in ({"max_steps": 0}, {"max_depth": MAX_DEPTH + 1}, {"max_tasks": 0},
                         {"max_workers": 0}, {"max_range": 0}, {"shutdown_timeout": -1}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 Limits(**options)

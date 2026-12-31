@@ -5,9 +5,17 @@ import tempfile
 from pathlib import Path
 from shutil import which
 
+STACK_SIZE = 8 * 1024 * 1024  # What the other systems give to a program, for its recursive functions.
+
 
 def is_msvc(compiler):
     return Path(compiler).stem.lower() == "cl"
+
+
+def links_like_msvc(compiler):
+    """Tell whether clang uses the linker of Visual Studio, which has other options."""
+    result = subprocess.run([compiler, "-dumpmachine"], capture_output=True, text=True, errors="replace", timeout=60)
+    return "msvc" in result.stdout
 
 
 def find_compiler(names=("clang", "gcc", "cc", "cl")):
@@ -16,11 +24,13 @@ def find_compiler(names=("clang", "gcc", "cc", "cl")):
 
 def compiler_command(compiler, source, output, options=()):
     if is_msvc(compiler):
-        return [compiler, "/nologo", "/std:c11", *options, str(source), f"/Fe:{output}"]
+        return [compiler, "/nologo", "/std:c11", "/O2", *options, str(source), f"/Fe:{output}", "/link", f"/STACK:{STACK_SIZE}"]
     libraries = [] if sys.platform == "win32" else ["-lm"]
     if sys.platform.startswith("linux"):
         libraries.append("-ldl")
-    return [compiler, "-std=c11", *options, str(source), "-o", str(output), *libraries]
+    if sys.platform == "win32":
+        libraries.append(f"-Wl,{'/STACK:' if links_like_msvc(compiler) else '--stack,'}{STACK_SIZE}")
+    return [compiler, "-std=c11", "-O2", "-fno-strict-aliasing", *options, str(source), "-o", str(output), *libraries]
 
 
 def build(c_source, output):

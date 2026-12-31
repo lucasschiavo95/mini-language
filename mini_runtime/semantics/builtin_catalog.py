@@ -85,10 +85,14 @@ def value_arity(name):
     return CORE_ARITIES.get(name, OTHER_ARITIES.get(name))
 
 
+def takes(name, count):
+    return count == CORE_ARITIES.get(name) or (name, count) in OTHER_COUNTS
+
+
 def check_arity(name, count):
     if name not in CORE_ARITIES:
         raise ValueError(f"Função embutida desconhecida: {name}")
-    if count != CORE_ARITIES[name] and (name, count) not in OTHER_COUNTS:
+    if not takes(name, count):
         raise ValueError(f"Quantidade incorreta de argumentos em {name}")
 
 

@@ -1,5 +1,6 @@
 """The Python source of each operation of a translated code, with the common case written in place and the others in a helper."""
 from mini_runtime.bytecode.verifier import stack_effect
+from mini_runtime.runtime.builtin_runtime import direct_handler
 from mini_runtime.runtime.numeric import INT_MAX
 from mini_runtime.runtime.operations import ARITHMETIC, BITS, COMPARISONS
 from mini_runtime.semantics.builtin_catalog import BUILTINS, COMPARE, FORMAT, FUNCTIONAL, JSON_VALUE, TASK_ACTIONS, TASK_STARTERS
@@ -290,7 +291,22 @@ class Operations:
         if name == "len" and count == 1:
             state.stack.append(self.length(values[0], texts))
             return
-        result = self.temp(f"builtin({shown}, {texts}, context)", RESULTS.get(name))
+        if name == "to_string" and self.pc + 1 not in self.targets and self.code[self.pc + 1:self.pc + 2] == [("CALL", "unwrap", 1)]:
+            # A value in the middle of a text. Only unwrap can fail.
+            self.skip, self.pc, self.owed = True, self.pc + 1, self.owed + 1
+            text = f"str({values[0].text})" if values[0].kind == "int" and self.accepts("0" * 20) else f"written({values[0].text})"
+            state.stack.append(self.temp(text, "str"))
+            return
+        direct = direct_handler(name, count)
+        call = f"builtin({shown}, {texts}, context)" if direct is None else f"{self.constant(direct)}({shown}, {texts}, context)"
+        shortcut = self.variant_case(name, count, values, call)
+        if shortcut:
+            result = self.temp(shortcut, RESULTS.get(name))
+            if name in ("unwrap", "value_or"):
+                self.line(f"if type({result.text}) is not int or not -{self.limit} <= {result.text} <= {self.limit}: check({result.text})")
+            state.stack.append(result)
+            return
+        result = self.temp(call, RESULTS.get(name))
         if result.kind not in ("bool", "float"):
             self.line(f"check({result.text})")
         if name == "range":
@@ -298,6 +314,23 @@ class Operations:
         if name.startswith("regex"):
             self.line("room = -1")
         state.stack.append(result)
+
+    def variant_case(self, name, count, values, call):
+        """Return an expression that makes or reads an Option or Result without the call that does the same."""
+        if (name, count) in (("Some", 1), ("Ok", 1), ("Err", 1)):
+            return f'Variant("{name}", {values[0].text})'
+        if (name, count) == ("get", 2) and values[1].kind in (None, "str"):
+            values_, key = values
+            test = self.both((values_, "dict"), (key, "str"))
+            found = f'Variant("Some", {values_.text}[{key.text}]) if {key.text} in {values_.text} else Variant("Nothing", None)'
+            return f"({found}) if {test} else {call}"
+        if (name, count) in (("unwrap", 1), ("value_or", 2)):
+            given = values[0].text
+            return f'{given}.value if type({given}) is Variant and ({given}.tag == "Some" or {given}.tag == "Ok") else {call}'
+        if (name, count) in (("is_some", 1), ("is_ok", 1)):
+            given = values[0].text
+            return f'True if type({given}) is Variant and {given}.tag == "{"Some" if name == "is_some" else "Ok"}" else {call}'
+        return None
 
     def length(self, value, texts):
         result = Value(self.name(), "int")

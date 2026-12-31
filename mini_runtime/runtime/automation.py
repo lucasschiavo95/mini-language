@@ -2,14 +2,13 @@
 import errno
 import glob
 import os
-import shutil
 import stat
-import subprocess
 import sys
 import threading
 from pathlib import Path
 
 from mini_runtime.frontend.diagnostics import counted
+from mini_runtime.lazy import LazyModule
 from mini_runtime.runtime.builtin_runtime import CallContext
 from mini_runtime.runtime.files.atomic import write_atomic
 from mini_runtime.runtime.files.directories import exists_scoped, list_scoped, make_scoped
@@ -20,6 +19,9 @@ from mini_runtime.runtime.stdlib.data import lexical_path
 from mini_runtime.runtime.system_errors import explain, explain_program
 from mini_runtime.semantics.builtin_catalog import AUTOMATION_SIGNATURES
 from mini_runtime.semantics.type_algebra import Variant, matches
+
+shutil = LazyModule("shutil")
+subprocess = LazyModule("subprocess")
 
 READING = threading.Lock()  # Two tasks cannot read the input at the same time.
 

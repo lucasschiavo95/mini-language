@@ -58,8 +58,13 @@ registradas. As alocações restantes são liberadas ao encerrar.
 Os erros têm os textos e as posições da VM, também em `catch`. O programa em C
 não mostra a sequência de chamadas nem o trecho do código, e indica um módulo só
 pelo nome do arquivo.
-Exceções usam `setjmp` e `longjmp` com variáveis automáticas voláteis
-quando necessário.
+Exceções usam `setjmp` e `longjmp`, e só nas funções com `try` os números ficam em variáveis voláteis.
+O executável é gerado com `-O2` (`/O2` no Visual Studio). Ao compilar por conta própria o arquivo de `--emit-c`, use também
+`-fno-strict-aliasing` no gcc e no clang.
+
+Uma recursão sem fim para o programa com `Limite de chamadas atingido`, como na VM, antes de esgotar a pilha do sistema. O
+limite depende do tamanho da pilha, de 8 MB no executável do Windows e do que o sistema der nos outros. Mostrar ou comparar
+uma estrutura com dezenas de milhares de níveis, um dentro do outro, também pode atingi-lo.
 
 Com `--optimize`, o compilador simplifica a AST e o bytecode, combina
 constantes e remove código inalcançável. Erros em operações constantes

@@ -256,8 +256,25 @@ static const char *format_text(const char *text, const char *align, int64_t widt
     result[size + missing] = 0;
     return result;
 }
+/* Print a text, or keep it for the message that is being written. */
+static void put(const char *text) {
+    if (!mini_put.on) { fputs(text, stdout); return; }
+    size_t size = strlen(text) + 1;
+    if (size > mini_put.room - mini_put.used) {
+        size_t room = (mini_put.used + size) * 2;
+        char *grown = realloc(mini_put.text, room);
+        if (!grown) no_memory();
+        mini_put.text = grown; mini_put.room = room;
+    }
+    memcpy(mini_put.text + mini_put.used, text, size); mini_put.used += size - 1;
+}
+static void put_start(const char *text) { mini_put.on = true; mini_put.used = 0; put(text); }
+static void put_fail(const char *text) { put(text); mini_put.on = false; fail(mini_put.text); }
+static void print_int_inline(int64_t value) {
+    char buffer[24]; snprintf(buffer, sizeof buffer, "%" PRId64, value); put(buffer);
+}
 static void print_float_inline(double value) {
-    char buffer[64]; format_float(value, buffer); fputs(buffer, stdout);
+    char buffer[64]; format_float(value, buffer); put(buffer);
 }
 static void print_float(double value) { print_float_inline(value); putchar('\n'); }
 /* The text between quotes, as in a list. */
@@ -279,6 +296,6 @@ static const char *text_repr(const char *s) {
 }
 static void print_repr_text(const char *s) {
     char *text = (char *)text_repr(s);
-    fputs(text, stdout); mini_free(text);
+    put(text); mini_free(text);
 }
 """

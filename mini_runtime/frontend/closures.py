@@ -1,8 +1,8 @@
 """Tell variables from functions and find the variables that each anonymous function keeps."""
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field
 
 from mini_runtime.frontend.ast_nodes import (
-    Assign, Call, CallValue, Enum, Function, FunctionName, Lambda, Literal, Member, Return, Struct, TypeAlias, Unpack,
+    NODE_FIELDS, Assign, Call, CallValue, Enum, Function, FunctionName, Item, Lambda, Literal, Member, Return, Struct, TypeAlias, Unpack,
     Variable,
 )
 from mini_runtime.frontend.defaults import children
@@ -35,6 +35,8 @@ class Binding:
     local: bool = True
     function: bool = False  # Its declaration already shows that it holds a function.
     changed: bool = False
+    read: bool = False
+    node: Assign | None = None  # The let that declares it, if it is local.
 
 
 @dataclass
@@ -73,6 +75,8 @@ class Resolver:
                 binding = self.globals.setdefault(node.name, Binding(local=False))
                 binding.function = binding.function or holds_function(node)
         self.kept = []
+        self.declared = []  # The local variables that a let declares.
+        self.called = set()  # The functions that something calls or keeps.
 
     def lookup(self, name, frame):
         """Return the variable with this name, which the anonymous functions between it and its use keep."""
@@ -94,8 +98,12 @@ class Resolver:
             if binding.changed:
                 raise SourceError(f"a função guarda o valor de {name}, que muda em outro ponto; "
                                   f"copie o valor antes, como em const copia = {name}", node.token)
+        for binding in self.declared:
+            binding.node.unused = not binding.read
         for node in nodes:
             node.resolved = True
+            if isinstance(node, Function):
+                node.called = node.name in self.called
 
     def visit(self, node, frame):
         """Return the node that takes the place of this one."""
@@ -103,13 +111,13 @@ class Resolver:
             node[:] = [self.visit(item, frame) for item in node]
         elif isinstance(node, tuple):
             return tuple(self.visit(item, frame) for item in node)
-        if not is_dataclass(node):
+        if NODE_FIELDS[type(node)] is None:
             return node
         return getattr(self, f"visit_{type(node).__name__}", self.children)(node, frame)
 
     def children(self, node, frame):
-        for item in fields(node):
-            setattr(node, item.name, self.visit(getattr(node, item.name), frame))
+        for name in NODE_FIELDS[type(node)]:
+            setattr(node, name, self.visit(getattr(node, name), frame))
         return node
 
     def case(self, node, frame):
@@ -126,10 +134,11 @@ class Resolver:
 
     def visit_Variable(self, node, frame):
         name = node.name
-        self.locate(node, name, frame)
+        self.read(node, name, frame)
         if node.bound or name in self.modules or name in self.types:
             return node
         if name in self.functions:
+            self.called.add(name)
             return at(node.token, FunctionName(name))
         return node if value_arity(name) is None else builtin_function(name, node.token)
 
@@ -139,10 +148,17 @@ class Resolver:
         node.bound, node.top_level = binding is not None, binding is not None and not binding.local
         return binding
 
+    def read(self, node, name, frame):
+        binding = self.locate(node, name, frame)
+        if binding:
+            binding.read = True
+        return binding
+
     def visit_Call(self, node, frame):
+        self.called.add(node.name)
         self.visit(node.args, frame)
         head, *members = node.name.split(".")
-        binding = None if members and head in self.modules else self.locate(node, head, frame)
+        binding = None if members and head in self.modules else self.read(node, head, frame)
         if members and binding or len(members) > 1 and head in self.enums:  # As in Color.Red.name().
             return member_call(node)
         if binding:
@@ -158,7 +174,9 @@ class Resolver:
         if binding:
             binding.changed = True
         elif frame.scopes[-1] is not self.globals:
-            frame.scopes[-1][node.name] = Binding(function=holds_function(node))
+            binding = frame.scopes[-1][node.name] = Binding(function=holds_function(node), node=node)
+            if node.declared and node.name != "_" and not isinstance(node.value, Item):  # What is taken apart gives a name to every part.
+                self.declared.append(binding)
         return node
 
     def visit_Update(self, node, frame):
