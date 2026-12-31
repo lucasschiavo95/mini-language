@@ -13,9 +13,9 @@ SCRIPT = ROOT / "examples/integracao/pedidos.mini"
 CASES = [
     ('{"pedidos": [{"cliente": "Ana", "total": 12.5, "pago": true}, {"cliente": "José", "total": 8},\n'
      ' {"cliente": "Ana", "total": 0.25, "pago": false}, {"cliente": 3, "total": 1}, 7]}', 0, "Ana: 12.75\nJosé: 8.00\nA receber: 8.25\n",
-     'Pedido incompleto: {"cliente": 3, "total": 1}\nPedido incompleto: 7\n'),
+     'Pedido 4 ignorado: cliente: esperado string, recebido int\nPedido 5 ignorado: esperado Pedido, recebido int\n'),
     ('{"pedidos": []}', 0, "A receber: 0.00\n", ""),
-    ('{"pedidos": {}}', 1, "", "O arquivo não tem uma lista de pedidos\n"),
+    ('{"pedidos": {}}', 1, "", "pedidos: esperado list[json], recebido objeto\n"),
     ('{"pedidos": [\n1,]}', 1, "", "JSON inválido na linha 2, coluna 2: vírgula sobrando antes do fechamento\n"),
 ]
 

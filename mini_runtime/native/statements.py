@@ -223,7 +223,7 @@ class NativeStatements:
         elif second:
             names = {node.name: (first, f"(int64_t){index}"), node.value_name: (second, item)}
         with self.braces(f"for (size_t {index} = 0; {index} < {items}->len; ++{index}) {{"):
-            self.line("mini_collect();")
+            self.collect()
             names = {name: (kind, self.temp(kind, value)) for name, (kind, value) in names.items()}
             with self.loop(copies) as loop:
                 self.with_names(node.body, scope, symbols, names)
@@ -238,7 +238,7 @@ class NativeStatements:
             self.line(f'if ({end} > {start} && (uint64_t){end} - (uint64_t){start} > UINT64_C(100000)) fail("range excede 100000 elementos");')
         name = self.unique("v")
         with self.braces(f"for (volatile int64_t {name} = {start}; {name} < {end}; {name} = add_i({name}, 1)) {{"):
-            self.line("mini_collect();")
+            self.collect()
             with self.loop() as loop:
                 self.with_names(node.body, scope, symbols, {node.name: ("int", name)})
         self.loop_end(loop)
@@ -261,7 +261,7 @@ class NativeStatements:
 
     def emit_While(self, node, scope, symbols):
         with self.braces("while (true) {"):
-            self.line("mini_collect();")
+            self.collect()
             condition = self.expr(node.condition, scope, symbols)
             self.line(f"if (!{condition}) break;")
             with self.loop() as loop:

@@ -1,5 +1,13 @@
 # Alterações do Mini
 
+## 2.52.0
+
+- `from_json(texto)` lê um JSON direto para uma estrutura, como em `let lido: Result[Pedido, string] = from_json(texto)`. Também aceita um valor `json` e lê listas, dicionários e tipos básicos.
+- O tipo vem do contexto, inclusive em `unwrap(from_json(texto))`, `value_or(from_json(texto), padrao)` e `from_json(texto)?`.
+- Um campo que falta usa o valor padrão da estrutura, ou `Nothing` se for `Option`. O erro diz o caminho, como em `itens[2].preco: esperado float, recebido string`.
+- Uma função anônima com `=>` passa o tipo esperado do resultado para a chamada que ela faz.
+- O exemplo `examples/integracao/pedidos.mini` usa `from_json`.
+
 ## 2.51.0
 
 - `json_stringify` aceita estruturas e `Option`. Uma estrutura vira um objeto, e `Nothing` vira `null`.

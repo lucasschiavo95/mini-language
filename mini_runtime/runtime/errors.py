@@ -1,8 +1,11 @@
 """Runtime errors with position and call stack."""
 import re
 
+from mini_runtime.semantics.builtin_catalog import FROM_JSON, JSON_READ
+
 FIRST_FRAMES, LAST_FRAMES = 10, 5
 MAX_VALUE = 200
+SHOWN_NAMES = {JSON_READ: FROM_JSON}
 # The functions of modules had this prefix in the bytecode of versions before 2.18.
 OLD_MODULE_PREFIX = re.compile(r"__m[0-9a-f]{16}\.")
 
@@ -39,7 +42,7 @@ class MiniRuntimeError(ValueError):
 
     def add_frame(self, name, token):
         if token:
-            self.frames.append(f"em {hide_module_prefix(name)} (linha {token.line}, coluna {token.col})")
+            self.frames.append(f"em {SHOWN_NAMES.get(name) or hide_module_prefix(name)} (linha {token.line}, coluna {token.col})")
 
     def __str__(self):
         frames = self.frames

@@ -53,6 +53,9 @@ CASES = {
     "json": r'let t = "{\"a\": [1, 2.50, true, null, \"é\\n\\ud83d\\ude00\"], \"g\": 12345678901234567890, \"n\": -0, \"a\": {\"b\": 1e5}}"; let j = unwrap(json_parse(t)); '
             r'print(j); print([j]); print(json_stringify({"x": [j, j]})); for k in ["a", "g", "n", "z"] { print(json_get(j, k)) }; print(json_as_int(unwrap(json_get(j, "g")))); '
             r'print(j == unwrap(json_parse(json_stringify(j)))); for i in range(len(t)) { print(json_parse(slice(t, 0, i))) }; for e in ["[1,]", "{\"a\":1 ,}", "[1 2]", "\n nul", "NaN", "1e999", "[[]", "01", "\"\\ud800\"", "\"\\x\""] { print(json_parse(e)) }',
+    "json into structures": r'struct A { x: int, d: dict[string, float], n: Option[string], xs: list[int] = [1], j: json = {"a": [1, "b"]} }; struct B[T] { a: list[A], v: T, w: list[T] = [] }; '
+                            r'for t in ["{\"a\": [{\"x\": 1, \"d\": {\"k\": 2}}], \"v\": [\"é\"]}", "{\"a\": [{\"x\": 1, \"d\": {\"k\": \"2\"}}]}", "{\"a\": [{}]}", "{\"a\": []}", "[]", "{"] { '
+                            r'let b: Result[B[list[string]], string] = from_json(t); print(b); if let Ok(c) = b { append(c.a[0].xs, 2); append(c.w, []); print(c); print(json_stringify(c)) } }',
     "json readers": r'for t in ["{\"a\": 1, \"é\": [2], \"a\": 3}", "{}", "[]", "[1, [true], {\"b\": null}]", "8", "-0", "2.50", "9007199254740993", "18014398509481985", "false", "null", "\"1\""] { '
                     r'let v = unwrap(json_parse(t)); print(json_keys(v)); print(json_as_list(v)); print(json_as_float(v)); print(json_as_bool(v)); print(json_as_int(v)) }; '
                     r'let j = unwrap(json_parse("[1, 2]")); let xs = unwrap(json_as_list(j)); append(xs, j); print(xs); print(j); print(map(xs, json_as_float)); print(json_as_float(unwrap(json_parse(repeat("9", 400)))))',

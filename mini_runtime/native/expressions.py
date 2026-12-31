@@ -9,7 +9,7 @@ from mini_runtime.native.builtins import BUILTIN_CALLS, OPTIONAL, VARIANT_TAGS
 from mini_runtime.native.types import box, c_name, c_string, ctype, key_field, member_field, order_text, unbox
 from mini_runtime.runtime.errors import hide_module_prefix
 from mini_runtime.runtime.numeric import INT_MAX, INT_MIN
-from mini_runtime.semantics.builtin_catalog import COPY, ZIP
+from mini_runtime.semantics.builtin_catalog import COPY, JSON_READ, ZIP
 from mini_runtime.semantics.builtin_signatures import JSON_WRITERS
 from mini_runtime.semantics.checker_json import literal_type
 from mini_runtime.semantics.typesystem import FUNCTIONAL, collection, is_list, is_tuple, merge_types, split_type, tuple_name
@@ -323,6 +323,10 @@ class NativeExpressions:
             return self.temp(kind, call)
         if name in self.checker.functions or self.checker.constructor(node, name):
             return self.temp(kind, self.function_call(node, scope, symbols))
+        if name == JSON_READ:
+            source, wanted = node.args
+            self.parts.update(dict.fromkeys(OPTIONAL[name]))
+            return self.temp(kind, self.json_readers.result(wanted.value, self.kind(source, scope), self.expr(source, scope, symbols)))
         args = [self.expr(arg, scope, symbols) for arg in node.args]
         types = [self.kind(arg, scope) for arg in node.args]
         if name == "error_info":

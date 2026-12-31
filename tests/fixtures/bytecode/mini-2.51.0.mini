@@ -1,0 +1,7 @@
+struct Item { nome: string, preco: float, nota: Option[string] }
+
+let itens = [Item("café", 1.5, Nothing()), Item("chá", 2.0, Some("quente"))]
+print(json_stringify(itens))
+let misto: json = {"total": len(itens), "ok": true, "itens": itens, "xs": [1, "a"]}
+print(misto)
+print(to_json(5))

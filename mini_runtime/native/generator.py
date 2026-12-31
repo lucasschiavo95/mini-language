@@ -14,7 +14,7 @@ from mini_runtime.native.builtins import OPTIONAL
 from mini_runtime.native.equality import EqualityHelpers
 from mini_runtime.native.expressions import NativeExpressions
 from mini_runtime.native.functions import Closure, NativeFunctions, Reference, parameters, reference_object, signature
-from mini_runtime.native.json_values import JsonHelpers
+from mini_runtime.native.json_values import JsonHelpers, JsonReaders
 from mini_runtime.native.runtime import PRELUDE, FFI_PRELUDE
 from mini_runtime.native.runtime_case import SOURCE as CASE_SOURCE
 from mini_runtime.native.runtime_dates import SOURCE as DATE_SOURCE
@@ -83,6 +83,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         self.pending = [(self.functions[name], fn) for name, fn in self.checker.functions.items()
                         if name in self.functions]
         self.specializations = {}
+        self.field_defaults = {fn.name for fn in self.checker.field_defaults}
         self.references = {}  # Objects of the functions of the program used as values.
         self.globals = {name: (f"g_{i}", f"init_{i}")
                         for i, name in enumerate(self.checker.global_scope.types)}
@@ -97,6 +98,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         self.loops = []  # Those around the statement in the source.
         self.open_loops = []  # Those around it in the C code, which a finally copied to an exit may not see.
         self.text_temporaries = None
+        self.building = False
         self.printers = {}  # Functions that print each structure or enum.
         self.main_scope = None
         self.global_slots = {symbol: i for i, (symbol, _) in enumerate(
@@ -107,6 +109,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         self.equality = EqualityHelpers(self.checker, self.read_field, ctype, unbox)
         self.clones = CloneHelpers(ctype, box, unbox)
         self.json = JsonHelpers(self.checker, self.read_field, self.fallible)
+        self.json_readers = JsonReaders(self)
 
     def specialize(self, name, arg_types, result_type=None):
         fn = self.checker.functions[name]
@@ -183,6 +186,11 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             self.lines.append("    " * self.indent + f"mini_place = {c_string(position(self.token))};")
         self.lines.append("    " * self.indent + text)
 
+    def collect(self):
+        """Free what is out of reach, except while a value that only C knows is being built."""
+        if not self.building:
+            self.line("mini_collect();")
+
     def temp(self, kind, expression):
         name = self.unique("t")
         self.line(f"{ctype(kind)} volatile {name} = {expression};")
@@ -235,12 +243,15 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
         functions = []
         for name, fn in self.pending:
             emit = {Extern: self.emit_extern, Reference: self.emit_reference}.get(type(fn), self.emit_function)
+            self.building = getattr(fn, "name", None) in self.field_defaults
             functions += self.capture(emit, name, fn)
+        self.building = False
         prototypes = [f"static {signature(name, fn)};" for name, fn in self.pending]
         prototypes += [reference_object(name, fn) for name, fn in self.pending if isinstance(fn, Reference)]
         for kind, name in each_pending(self.printers):
             functions += self.capture(self.emit_printer, name, kind)
         prototypes += [f"static void {name}({ctype(kind)} value);" for kind, name in self.printers.items()]
+        prototypes += self.json_readers.definitions
         helpers = self.equality.emit() + self.clones.emit() + self.json.emit()
         if self.equality.uses_json:
             self.parts.update(dict.fromkeys(OPTIONAL["json"]))
@@ -325,7 +336,7 @@ class NativeEmitter(NodeVisitor, NativeExpressions, NativeFunctions, NativeState
             self.begin_roots()
             for i, (_, kind) in enumerate(fn.params):
                 self.root_pointer(f"p_{i}", kind)
-            self.line("mini_collect();")
+            self.collect()
             scope, symbols = Scope(self.checker.global_scope), dict(self.globals)
             if isinstance(fn, Closure):
                 scope.types.update(fn.captures)

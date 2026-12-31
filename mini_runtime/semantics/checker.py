@@ -31,6 +31,9 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         self.global_scope = Scope()
         self.branches = None  # What the blocks of the if or match used as a value have in common.
         self.collected = ()  # The types that a list or dictionary built by a for has or is expected to have.
+        self.struct_nodes = {}
+        self.read_types = {}  # The structures that from_json creates, in order.
+        self.field_defaults = []  # The functions that give their fields that the text lacks.
         self.modules = {}  # What comes before the names of each module, by its file.
         self.type_vars = set()
         self.loop_depth = 0
@@ -126,6 +129,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
             value, inner = node.args[0], args[VARIANT_TYPES[node.name]]
             if isinstance(value, (FunctionName, Lambda)) or literal_type(value) and inner in ("json", literal_type(value)):
                 self.contextual(value, scope, inner)
+        self.reading_context(node, scope, expected)
         if isinstance(node, ListLiteral) and base == "list":
             for item in node.items:
                 self.require(item, self.contextual(item, scope, args[0]), args[0])
@@ -155,7 +159,9 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
 
 
 def check(nodes):
-    Checker().check(nodes)
+    checker = Checker()
+    checker.check(nodes)
+    nodes += checker.field_defaults
 
 
 def diagnose(nodes):

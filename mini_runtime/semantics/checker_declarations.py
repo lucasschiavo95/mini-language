@@ -41,6 +41,7 @@ class DeclarationChecks:
         if len(fields) != len(node.fields):
             self.error(node, "campo duplicado")
         self.structs[node.name] = fields
+        self.struct_nodes[node.name] = node
         if node.type_params:
             self.type_params[node.name] = node.type_params
         self.defaults[node.name] = {name for name, _ in node.defaults}
@@ -109,6 +110,7 @@ class DeclarationChecks:
         for function in self.functions.values():
             if not isinstance(function, Extern):
                 self.check_body(function)
+        self.declare_field_defaults()
 
     def check_body(self, function):
         self.type_vars, self.return_type = set(function.type_params), function.result_type

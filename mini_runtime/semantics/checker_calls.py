@@ -8,7 +8,7 @@ from mini_runtime.frontend.hints import FUNCTIONS, advice
 from mini_runtime.frontend.lowering import at
 from mini_runtime.runtime.regex import compile_pattern
 from mini_runtime.runtime.stdlib.patterns import NAMES as PATTERNS
-from mini_runtime.semantics.builtin_catalog import COPY, FORMAT, JSON_VALUE
+from mini_runtime.semantics.builtin_catalog import COPY, FORMAT, FROM_JSON, JSON_READ, JSON_VALUE
 from mini_runtime.semantics.builtin_signatures import JSON_WRITERS, builtin_type
 from mini_runtime.semantics.checker_functions import is_function
 from mini_runtime.semantics.checker_json import literal_type
@@ -39,6 +39,8 @@ class CallChecks:
         """
         if isinstance(node, CallValue):
             return self.callee_type(node, scope)
+        if node.name == JSON_READ:
+            return generic("Result", node.args[1].value, "string")
         kind = self.called_variable(node, scope)
         if kind:
             return self.value_call_type(node, kind, scope)
@@ -48,6 +50,8 @@ class CallChecks:
             return self.copy_type(node, scope)
         if node.labels and builtin:
             self.error(node, "argumentos nomeados exigem função ou estrutura declarada")
+        if builtin and node.name == FROM_JSON:
+            return self.from_json_type(node, scope, expected)
         if node.name == "spawn":
             return self.spawn_type(node, scope)
         if node.name == "parallel_map":

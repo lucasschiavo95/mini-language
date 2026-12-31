@@ -306,6 +306,63 @@ static MiniVariant *json_keys(MiniJson *json) {
     value.p = dict_key_list(json->value.p);
     return variant_new(1, value);
 }
+/* What from_json found wrong, and the names and positions that lead to it. */
+typedef struct { const char *path, *problem; } JsonFault;
+static bool json_refuse(JsonFault *fault, const char *expected, MiniJson *json) {
+    char type = json->type;
+    const char *found = type == 'n' ? "null" : type == 'b' ? "bool" : type == 'i' ? "int" : type == 'f' ? "float"
+        : type == 's' ? "string" : type == 'l' ? "lista" : "objeto";
+    fault->problem = text_add(text_add("esperado ", expected), text_add(", recebido ", found));
+    return false;
+}
+static bool json_missing(JsonFault *fault, const char *name) { fault->problem = text_add("falta o campo ", name); return false; }
+static bool json_inside(JsonFault *fault, const char *place) {
+    fault->path = text_add(place, *fault->path && *fault->path != '[' ? text_add(".", fault->path) : fault->path);
+    return false;
+}
+static bool json_inside_item(JsonFault *fault, size_t i) { return json_inside(fault, text_add("[", text_add(integer_text((int64_t)i), "]"))); }
+static bool json_inside_key(JsonFault *fault, const char *key) {
+    JsonOut out = {0};
+    json_put(&out, "[", 1); json_quote(&out, key); json_put(&out, "]", 1);
+    return json_inside(fault, json_done(&out));
+}
+static MiniVariant *json_fault(JsonFault *fault) {
+    MiniValue value = {0};
+    value.s = *fault->path ? text_add(text_add(fault->path, ": "), fault->problem) : fault->problem;
+    return variant_new(3, value);
+}
+static MiniVariant *json_whole(MiniJson *json) { MiniValue value = {0}; value.p = json; return variant_new(2, value); }
+static MiniJson *json_field(MiniJson *json, const char *name) {
+    MiniValue key = {0}; key.s = name;
+    size_t i = dict_find(json->value.p, key);
+    return i == NO_ENTRY ? NULL : ((MiniDict *)json->value.p)->items[i].value.p;
+}
+static bool json_to_json(MiniJson *json, MiniJson **out, JsonFault *fault) { (void)fault; *out = json; return true; }
+static bool json_to_string(MiniJson *json, const char **out, JsonFault *fault) {
+    if (json->type != 's') return json_refuse(fault, "string", json);
+    *out = json->value.s;
+    return true;
+}
+static bool json_to_bool(MiniJson *json, bool *out, JsonFault *fault) {
+    if (json->type != 'b') return json_refuse(fault, "bool", json);
+    *out = json->value.b;
+    return true;
+}
+static bool json_to_int(MiniJson *json, int64_t *out, JsonFault *fault) {
+    if (json->type != 'i') return json_refuse(fault, "int", json);
+    errno = 0;
+    *out = strtoll(json->value.s, NULL, 10);
+    if (errno != ERANGE) return true;
+    fault->problem = "inteiro fora de 64 bits";
+    return false;
+}
+static bool json_to_float(MiniJson *json, double *out, JsonFault *fault) {
+    if (json->type != 'i' && json->type != 'f') return json_refuse(fault, "float", json);
+    *out = json->type == 'i' ? strtod(json->value.s, NULL) : json->value.f;
+    if (isfinite(*out)) return true;
+    fault->problem = "número fora do intervalo de float";
+    return false;
+}
 /* An integer of any size and a float are equal when they are exactly the same number. */
 static bool json_same_number(const char *integer, double real) {
     char text[400];

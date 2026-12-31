@@ -881,7 +881,7 @@ Conversões numéricas rejeitam booleanos e valores não finitos.
 `round(valor, casas)` mantém de 0 a 15 casas e retorna `float`. No meio exato, `round`
 escolhe o par: `round(2.5)` é `2` e `round(3.5)` é `4`.
 `len`, `keys`, `upper`, `lower`, `trim`, `sqrt`, `abs`, `min` e `max` oferecem
-operações básicas. `json_parse` lê um texto e retorna `Result`, e `json_stringify` faz o contrário.
+operações básicas. `json_parse` e `from_json` leem JSON e retornam `Result`, e `json_stringify` faz o contrário.
 
 `json_stringify` escreve texto, número, `bool`, lista, dicionário com chaves `string`, `Option`, `json` e estrutura, inclusive uns dentro dos outros.
 Uma estrutura vira um objeto com os campos na ordem da declaração, e `Nothing` vira `null`. Conjunto, tupla e enum não viram JSON.
@@ -909,7 +909,36 @@ print(json_stringify({"id": 7, "nome": "Ana", "notas": [9.5, "faltou"]}))
 
 Fora de um literal, a conversão é escrita: `let n: json = to_json(5)`.
 
-As funções abaixo leem um valor `json` e retornam `Option`, que é `Nothing` quando ele é de outro tipo:
+#### Ler uma estrutura
+
+`from_json(texto)` lê um JSON para o tipo que o programa espera e retorna `Result`. O tipo vem da declaração, do retorno da função ou do parâmetro:
+
+```mini
+struct Produto {
+    nome: string
+    preco: float
+    estoque: Option[int]
+    ativo: bool = true
+}
+
+let lidos: Result[list[Produto], string] = from_json("[{\"nome\": \"café\", \"preco\": 12}, {\"nome\": \"chá\", \"preco\": \"8\"}]")
+match lidos {
+    Ok(produtos) { print(len(produtos)) }
+    Err(erro) { print(erro) }  # [1].preco: esperado float, recebido string
+}
+```
+
+- Um campo que falta no texto usa o valor padrão da estrutura. Sem valor padrão, um campo `Option` fica `Nothing`, e qualquer outro dá erro.
+- `null` só é aceito em `Option` e em `json`. Nomes que a estrutura não tem são ignorados.
+- Um `float` aceita um número sem casas decimais, como `12`. Um `int` não aceita `12.0`, e nenhum texto vira número.
+- O tipo pode ter `int`, `float`, `bool`, `string`, `json`, listas, dicionários com chaves `string`, `Option` e estruturas.
+
+`unwrap`, `value_or` e `?` passam adiante o tipo esperado, como em `let p: Produto = from_json(texto)?`.
+`from_json` também aceita um valor `json`, para ler só uma parte dele. Veja `examples/integracao/pedidos.mini`.
+
+#### Ler valor por valor
+
+Para um JSON sem formato fixo, as funções abaixo leem um valor `json` e retornam `Option`, que é `Nothing` quando ele é de outro tipo:
 
 | Função | Resultado |
 | --- | --- |
@@ -1137,7 +1166,7 @@ Veja `examples/linguagem/testes.mini`.
 
 Um programa não pode declarar funções com os nomes das funções da linguagem.
 A exceção são as que chegaram depois da versão 2.9: `add`, `all`, `any`, `as_float`, `ceil`, `char_code`, `char_from_code`, `copy`, `count`, `delete_file`, `difference`, `fail`, `filter`,
-`find`, `floor`, `insert`, `intersection`, `json_as_bool`, `json_as_float`, `json_as_list`, `json_keys`, `map`, `max`, `min`, `move_file`, `pow`, `random_float`, `random_int`, `random_item`,
+`find`, `floor`, `from_json`, `insert`, `intersection`, `json_as_bool`, `json_as_float`, `json_as_list`, `json_keys`, `map`, `max`, `min`, `move_file`, `pow`, `random_float`, `random_int`, `random_item`,
 `random_seed`, `read_line`, `reduce`, `regex_find`, `regex_find_all`, `regex_replace`, `regex_test`, `remove`, `repeat`, `replace`,
 `reverse`, `round`, `set`, `shuffle`, `slice`, `sort`, `sort_by`,
 `sum`, `to_json`, `union`, `unique`, `values` e `zip`. Se o programa declarar uma delas, vale a dele.

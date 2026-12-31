@@ -106,3 +106,6 @@ da versão 2.49.1 publicada. O formato gerado é a versão 23, com um método e 
 
 `mini-2.50.0.mbc` foi gerado de `mini-2.50.0.mini` pelo comando `mini build`
 da versão 2.50.0 publicada. O formato gerado é a versão 23, com leitura e escrita de JSON.
+
+`mini-2.51.0.mbc` foi gerado de `mini-2.51.0.mini` pelo comando `mini build`
+da versão 2.51.0 publicada. O formato gerado é a versão 23, com estruturas e valores misturados em JSON.

@@ -1,12 +1,20 @@
-"""Executable examples for the Mini 2.34 specification."""
+"""Executable examples for the Mini 2.35 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.34"
+SPEC_VERSION = "2.35"
 CASES = [
+    (r'struct P { x: float, o: Option[int], ys: list[int] = [7] }; let r: Result[list[P], string] = from_json("[{\"x\": 1, \"z\": 0}, {\"x\": 2.5, \"o\": 3, \"ys\": []}]"); print(r)',
+     ["Ok([P(x=1.0, o=Nothing, ys=[7]), P(x=2.5, o=Some(3), ys=[])])"], None),
+    (r'struct P { x: int }; struct Q { ps: list[P] }; for t in ["{\"ps\": [{\"x\": 1}, {\"x\": 1.0}]}", "{\"ps\": [{}]}", "{}", "[]"] { let q: Result[Q, string] = from_json(t); print(q) }',
+     ["Err(ps[1].x: esperado int, recebido float)", "Err(ps[0]: falta o campo x)", "Err(falta o campo ps)", "Err(esperado Q, recebido lista)"], None),
+    (r'fn f(t: string) -> Result[int, string] { let n: int = from_json(t)?; return Ok(n + 1) }; print(f("1")); print(f("null")); let n: int = value_or(from_json("x"), 5); print(n)',
+     ["Ok(2)", "Err(esperado int, recebido null)", "5"], None),
+    (r'let a = from_json("1")', None, "precisa do tipo que vai ler"),
+    (r'let a: Result[set[int], string] = from_json("1")', None, "Tipo não pode ser lido de JSON"),
     ('struct P { x: int, y: Option[string] }; let j: json = {"p": P(1, Nothing()), "b": [true, 2.5, "z"]}; print(j); print(json_stringify({"a": 1, "b": "c"}))',
      ['{"p": {"x": 1, "y": null}, "b": [true, 2.5, "z"]}', '{"a": 1, "b": "c"}'], None),
     ('let xs: list[json] = [1, "a"]; append(xs, {"b": 1, "c": "d"}); print(xs); print(to_json(5) == xs[0])', ['[1, "a", {"b": 1, "c": "d"}]', "false"], None),

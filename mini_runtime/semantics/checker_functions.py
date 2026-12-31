@@ -112,7 +112,7 @@ class FunctionChecks:
         """Return the type of the expression after =>. A function without result only runs it."""
         value = node.body[0].value
         if isinstance(value, (Call, CallValue)):
-            actual = self.call_type(value, scope) or ""
+            actual = self.call_type(value, scope, wanted) or ""
         else:
             actual = self.contextual(value, scope, wanted)
         if wanted == "" or (wanted is None and not actual):
