@@ -71,7 +71,7 @@ static void program_exit(int64_t code) {
 static void stop(const char *message) { mini_raise("", message); }
 /* The end of the stack, less the room that the runtime itself may need. */
 static uintptr_t mini_stack_floor = 0;
-#if defined(__GNUC__)
+#if defined(__GNUC__) || defined(__clang__)
 #define STACK_HERE() ((uintptr_t)__builtin_frame_address(0))
 #else
 #define STACK_HERE() ((uintptr_t)_AddressOfReturnAddress())
