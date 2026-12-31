@@ -52,7 +52,7 @@ print(remove(d, "a")); print(d)
     def test_text_and_numbers(self):
         self.assertEqual(run_typed('print(replace("banana", "an", "-")); print(replace("a", "b", "c")); '
                                    "print(min(2, 1)); print(max(1.5, 2.5))"), ["b--a", "a", "1", "2.5"])
-        self.assert_fails({'replace("a", "", "b")': "exige um texto", "min(1, 2.0)": "mesmo tipo"})
+        self.assert_fails({'replace("a", "", "b")': "exige um texto", "min(1 + 0, 2.0)": "mesmo tipo"})
         with self.assertRaisesRegex(ValueError, "tamanho de string"):
             output(compile_typed('print(replace("aaaa", "a", "bbbb"))'), limits=Limits(max_string_length=8))
 
@@ -83,7 +83,7 @@ print(values({"a": 1, "b": 2})); print(find([], 1)); print(find([[1], [2]], [2])
             run_typed("print(round(2.5)); print(round(3.5)); print(round(-2.6)); print(floor(-2.1)); print(ceil(2.1)); "
                       "print(round(3.14159, 2)); print(round(1234.5, 0)); print(as_float(7) / 2.0)"),
             ["2", "4", "-3", "-3", "3", "3.14", "1234.0", "3.5"])
-        self.assert_fails({"round(1)": "round exige float", "floor(1)": "floor", "as_float(1.0)": "as_float",
+        self.assert_fails({"round(1 + 0)": "round exige float", "floor(1 + 0)": "floor", "as_float(1.0)": "as_float",
                            "round(1.0, 16)": "de 0 a 15 casas", "round(1.0, -1)": "de 0 a 15 casas", "floor(1.0e300)": "64 bits"})
         self.assert_fails({"round(1)": "round exige float", "ceil(1)": "ceil exige float", "as_float(true)": "as_float exige int",
                            "round()": "round exige float"}, run)

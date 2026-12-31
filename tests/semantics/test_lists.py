@@ -29,7 +29,7 @@ print(map(fs, fn(f) => f(10)))""", ["[20, 11, 9]"])
 print(max(2, 5)); print(reduce([4, 9, 2], 0, max)); print(map([[1, 5], [2]], fn(x) => max(x)))""",
                            ["1", "3.5", "ã", "a", "5", "9", "[5, 2]"])
         kinds = "exige uma lista ou dois valores do mesmo tipo, que pode ser int, float ou string"
-        self.assert_refused({"min([true])": kinds, "max(1, 2.0)": kinds, "min(1)": kinds, "min(1, 2, 3)": kinds, "min()": kinds,
+        self.assert_refused({"min([true])": kinds, "max(1 + 0, 2.0)": kinds, "min(1)": kinds, "min(1, 2, 3)": kinds, "min()": kinds,
                              "let v: list[int] = []; max(v)": "max exige uma lista com elementos"})
         self.assert_refused({"min([true])": kinds, "max([1, 2.0])": kinds, "min(1)": kinds, "min([])": "com elementos"}, typed=False)
 

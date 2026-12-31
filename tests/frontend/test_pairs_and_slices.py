@@ -116,7 +116,7 @@ let copy = xs[:]; copy[0] = 9; print(xs[0])
         self.assertEqual(run_typed(source), ["3", "-4", "-4", "3", "14", *["true"] * 4])
         for source, message in {
             "print(1 // 0)": "divisão por zero", "let m = -9223372036854775808; print(m // -1)": "64 bits",
-            "print(1.0 // 2.0)": r"// exige int; use floor\(a / b\)", "print(1 // 2.0)": "conversão explícita",
+            "print(1.0 // 2.0)": r"// exige int; use floor\(a / b\)", "print(1 // 2.0)": "// exige int", "print((1 + 0) // 2.0)": "conversão explícita",
         }.items():
             with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
                 run_typed(source)

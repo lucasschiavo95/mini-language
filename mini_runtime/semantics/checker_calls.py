@@ -1,4 +1,6 @@
 """Static checks for calls of functions, constructors, built-ins and function values."""
+from functools import partial
+
 from mini_runtime.frontend.ast_nodes import CallValue, Function, FunctionName, Lambda, Literal, Member, dotted
 from mini_runtime.frontend.callargs import argument_order, changed_fields
 from mini_runtime.frontend.defaults import missing_arguments
@@ -12,6 +14,7 @@ from mini_runtime.semantics.builtin_catalog import COPY, FORMAT
 from mini_runtime.semantics.builtin_signatures import builtin_type
 from mini_runtime.semantics.checker_functions import is_function
 from mini_runtime.semantics.checker_types import KEY_PROBLEMS
+from mini_runtime.semantics.decimals import fit_call
 from mini_runtime.semantics.typesystem import (
     BUILTINS, FUNCTIONAL, KEY_TYPES, bind_type, complete_bindings, described_type, element_type, generic, is_list, list_type,
     split_type, substitute, type_variables, unwrapping,
@@ -64,7 +67,9 @@ class CallChecks:
                 compile_pattern(node.args[1].value)
             kind = builtin_type(node.name, types)
         except ValueError as error:
-            self.error(node, str(error))
+            kind = fit_call(node.args, types, partial(builtin_type, node.name))
+            if kind is None:
+                self.error(node, str(error))
         if node.name == "set" and split_type(kind)[1][0] not in (*KEY_TYPES, "?", *self.type_vars):
             self.error(node, KEY_PROBLEMS["set"])
         if node.name == "sum" and len(types) == 1 and kind == "float":

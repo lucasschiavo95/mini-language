@@ -1,11 +1,11 @@
-"""Executable examples for the Mini 2.33 specification."""
+"""Executable examples for the Mini 2.34 specification."""
 import contextlib
 import io
 
 from mini_runtime.runtime.vm import execute
 from mini_runtime.tooling.runner import prepare
 
-SPEC_VERSION = "2.33"
+SPEC_VERSION = "2.34"
 CASES = [
     ("match 5 { 1..5 { print(1) } else { print(2) } }; match -3 { -4..-2, 0 { print(3) } else { } }", ["1", "3"], None),
     ("match 5 { 1..5 { } 2..3 { } else { } }", None, "2..3 nunca é escolhido"),
@@ -58,7 +58,7 @@ CASES = [
      ["[3, 1, 2]", "-3", "[2]"], None),
     ('const n = 4; print(n + 1)', ["5"], None),
     ('const n = 4; n = 5', None, "constante"),
-    ('print(1 + 2.0)', None, "conversão explícita"),
+    ('print(1 + 0 + 2.0)', None, "conversão explícita"),
     ('try { print(9223372036854775807 + 1) } catch e { print("overflow") }', ["overflow"], None),
     ('print(-7 % 3); print(7 % -3); print(-7.5 % 2.0)', ["2", "-2", "0.5"], None),
     ('print(1 % 0)', None, "divisão por zero"),
@@ -71,6 +71,12 @@ CASES = [
     ("let a = 1; let b = 2; [a, b] = [b, a]; print([a, b])", ["[2, 1]"], None),
     ("let xs = [1]; let [a, b] = xs", None, "esperado 2, recebido 1"),
     ('print($"{2.5:.2}|{-7:05}|{"a":3}|{1:3}|{"é":^3}")', ["2.50|-0007|a  |  1| é "], None),
+    ('let x: float = 1; let xs: list[Option[float]] = [Some(-2)]; print(x); print(xs); print(x * 2 - 1); print(1 == x); print(pow(2, 0.5) > 1)',
+     ["1.0", "[Some(-2.0)]", "1.0", "true", "true"], None),
+    ("let n = 1; print(n * 2.5)", None, "números de tipos diferentes"),
+    ("const N = 1; fn f(x: float = N) { print(x) }; f()", None, "esperado float, recebido int"),
+    ("let x: float = 9007199254740993", None, "esperado float, recebido int"),
+    ("print([1, 2.5])", None, "tipos iguais"),
     ('print($"{1:.2}")', None, "casas decimais exigem float"),
     ('print($"{1234567.5:.,2}|{1234567.5:,.2}|{1234.5:,2}|{-1234:.}|{999:,}|{1234.5:.}|{1000:7,}")',
      ["1.234.567,50|1,234,567.50|1234,50|-1.234|999|1.234,5|  1,000"], None),

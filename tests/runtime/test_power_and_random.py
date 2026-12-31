@@ -17,7 +17,7 @@ class PowerTests(unittest.TestCase):
     def test_errors(self):
         for source, message in {"pow(2, 63)": "64 bits", "pow(3, 9223372036854775807)": "64 bits", "pow(2, -1)": "a partir de 0",
                                 "pow(1.0e200, 2.0)": "finito", "pow(-1.0, 0.5)": "não tem resultado", "pow(0.0, -1.0)": "não tem resultado",
-                                "pow(2, 1.0)": "dois valores int ou dois float", "pow(true, 1)": "dois valores"}.items():
+                                "pow(2 + 0, 1.0)": "dois valores int ou dois float", "pow(true, 1)": "dois valores"}.items():
             for runner in (run, run_typed):
                 with self.subTest(source=source), self.assertRaisesRegex(ValueError, message):
                     runner(f"print({source})")

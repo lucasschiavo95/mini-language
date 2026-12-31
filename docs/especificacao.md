@@ -1,4 +1,4 @@
-# Especificação do Mini 2.33
+# Especificação do Mini 2.34
 
 Este contrato descreve a linguagem fonte e a VM. O [backend C](backend-c.md)
 implementa um subconjunto. Alterações incompatíveis exigem uma nova versão
@@ -30,6 +30,11 @@ da especificação e testes de regressão. O bytecode tem versionamento próprio
   antes, como em `for i, [a, b] in valor`, recebe a posição ou a chave. Os nomes, exceto `_`, são diferentes entre si.
 - `let Nome(a, b) = valor` e `const Nome(a, b) = valor` exigem um valor da estrutura `Nome` e um nome para cada campo,
   na ordem da declaração. `for Nome(a, b) in valor` faz o mesmo em cada volta. `_` ignora o campo.
+- Não há conversão implícita entre `int` e `float`. Um literal `int`, com ou sem `-`, é um literal `float` quando o tipo esperado é
+  `float` ou quando o outro lado de um operador aritmético, de comparação ou de `in` é `float`. O tipo esperado vem de uma anotação,
+  parâmetro, campo, retorno, variável ou elemento, também dentro de listas, dicionários, tuplas, `Some`, `Ok` e `Err`. Em uma função
+  embutida que recusa os tipos recebidos, o menor número de literais vira `float`. Um literal sem valor exato em `float` e o valor
+  de uma constante continuam `int`.
 - `round`, `floor` e `ceil` exigem `float` e retornam `int`. `round` escolhe o par
   mais próximo no meio exato. `round(valor, casas)` retorna `float`.
 - `pow` exige dois `int` ou dois `float`. Com `int`, o expoente não pode ser negativo e `pow(0, 0)` é `1`.

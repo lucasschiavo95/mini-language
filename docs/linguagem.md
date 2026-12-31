@@ -23,6 +23,20 @@ print(max(
 ))
 ```
 
+Um `int` escrito direto no programa, com ou sem sinal, vale como `float` onde se espera um: em um tipo declarado, em um
+argumento, em um campo, em um `return` ou do outro lado de uma operação com `float`.
+
+```mini
+let preco: float = 20
+print(preco * 2)  # 40.0
+let precos: list[float] = [1, 2.5]
+append(precos, 3)
+print(precos)  # [1.0, 2.5, 3.0]
+```
+
+Só o número escrito muda. Uma variável, uma constante ou uma conta `int`, como `1 + 2`, exige `as_float(valor)`, e uma lista
+sem tipo declarado, como `[1, 2.5]`, é recusada.
+
 Operadores lógicos usam curto-circuito. `/` divide e sempre retorna `float`; `//` divide inteiros e
 arredonda para baixo; `%` retorna o resto, com o sinal do divisor, o que serve para testar múltiplos e percorrer listas
 em círculo. Consulte a [especificação](especificacao.md) para as

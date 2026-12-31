@@ -46,7 +46,7 @@ try { print(9223372036854775807 + 1) } catch e { print("overflow") }
 try { print(-(-9223372036854775808)) } catch e { print("overflow") }
 try { print(1 / 0) } catch e { print("zero") }
 """, ".", typed=True)), ["-9223372036854775808", "9223372036854775807", "overflow", "overflow", "zero"])
-        for source in ("print(9223372036854775808)", "print(1 + 2.0)", "print(1 == 1.0)"):
+        for source in ("print(9223372036854775808)", "print(1 + 0 + 2.0)", "print(1 + 0 == 1.0)"):
             with self.subTest(source=source), self.assertRaises(ValueError):
                 check(parse_source(source))
 
@@ -71,7 +71,7 @@ print(first([4, 5], 0)); print(first(["a"], "b")); print(size({"a": 1}))
         for expression in ("7 % 0", "7.0 % 0.0"):
             with self.subTest(expression=expression), self.assertRaisesRegex(ValueError, "divisão por zero"):
                 output(prepare(f"print({expression})", ".", typed=True))
-        for expression in ("7 % 2.0", '"a" % 2', "true % 2"):
+        for expression in ("(7 + 0) % 2.0", '"a" % 2', "true % 2"):
             with self.subTest(expression=expression), self.assertRaises(ValueError):
                 check(parse_source(f"print({expression})"))
 

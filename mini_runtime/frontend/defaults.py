@@ -9,6 +9,7 @@ from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.matching import VARIANTS
 from mini_runtime.frontend.source import MAX_TREE_DEPTH, MAX_TREE_NODES, validate_tree
+from mini_runtime.semantics.decimals import fit
 from mini_runtime.semantics.type_algebra import is_tuple
 
 
@@ -58,8 +59,18 @@ def fill(call, target, copy=lambda value: value):
 
 
 def copied(value):
-    """Copy a default that is not a literal, since each call may use a generic function or type with other types."""
-    return value if isinstance(value, Literal) else deepcopy(value)
+    """Copy a default, since each call may use a generic function or type with other types."""
+    return deepcopy(value)
+
+
+def keep_types(value):
+    """Mark the numbers of a constant, whose type does not depend on where the constant is used."""
+    pending = [value]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, Literal):
+            node.constant = True
+        pending.extend(children(node))
 
 
 class Constants:
@@ -118,6 +129,9 @@ class Constants:
                 raise SourceError(f"valor padrão não pode usar a constante {name}, que depende dela mesma", token)
             self.open.add(name)
             value = self.replace(deepcopy(declaration.value), name, token, depth + 1)
+            if declaration.type_name:
+                fit(value, declaration.type_name)
+            keep_types(value)
             self.values[name] = value, validate_tree(value)
             self.open.remove(name)
         value, size = self.values[name]

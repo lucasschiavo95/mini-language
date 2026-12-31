@@ -47,7 +47,9 @@ class HintTests(unittest.TestCase):
             "fn f() -> int { }": "todos os caminhos$",
             'print(parse_int("1") + 1)': "use match ou unwrap",
             'let x = if true { 1 } else { parse_int("1") }': "use match ou unwrap",
-            "print(1 == 1.5)": "use as_float",
+            "print(1 + 1 == 1.5)": "use as_float",
+            "let x: float = 1 + 1": "use as_float",
+            "let x: int = 1.5": "use to_int e trate o Result",
         }.items():
             with self.subTest(source=source), self.assertRaisesRegex(SourceError, message):
                 check(parse_source(source))

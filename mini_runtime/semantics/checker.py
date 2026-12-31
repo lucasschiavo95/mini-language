@@ -13,10 +13,8 @@ from mini_runtime.semantics.checker_functions import FunctionChecks
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
 from mini_runtime.semantics.checker_types import KEY_PROBLEMS, DeclaredTypes
+from mini_runtime.semantics.decimals import VARIANT_TYPES, fit, make_float
 from mini_runtime.semantics.typesystem import KEY_TYPES, TYPE_ARITIES, compatible, split_type, merge_types, freezable, unwrapping
-
-# The type argument that says what each variant holds.
-VARIANT_TYPES = {"Some": 0, "Ok": 0, "Err": -1}
 
 
 class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, StatementChecks, DeclarationChecks, DeclaredTypes):
@@ -58,7 +56,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         if not compatible(actual, expected):
             hint = ""
             if (actual, expected) in (("int", "float"), ("float", "int")):
-                hint = f"; use to_{expected} e trate o Result"
+                hint = "; use as_float(...)" if expected == "float" else "; use to_int e trate o Result"
             elif actual == "string" and expected in ("int", "float"):
                 hint = f"; use parse_{expected} e trate o Result"
             elif expected == "string" and actual in ("int", "float", "bool"):
@@ -111,12 +109,15 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
         if isinstance(node, (If, Match)):
             return self.branches_type(node, scope, expected)
         base, args = split_type(expected) if expected else ("", ())
+        if expected == "float":
+            make_float(node)
         if base != "fn" and len(args) != self.arity(base):
             # The declaration already reported this annotation.
             return self.expression(node, scope)
         if isinstance(node, Call) and node.name in VARIANT_TYPES and base in ("Option", "Result") and len(node.args) == 1:
             if isinstance(node.args[0], (FunctionName, Lambda)):
                 self.function_literal(node.args[0], scope, args[VARIANT_TYPES[node.name]])
+            fit(node, expected)
         if isinstance(node, ListLiteral) and base == "list":
             for item in node.items:
                 self.require(item, self.contextual(item, scope, args[0]), args[0])

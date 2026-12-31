@@ -6,6 +6,7 @@ from mini_runtime.frontend.hints import FUNCTIONS, VALUES, advice
 from mini_runtime.frontend.lowering import ITEM
 from mini_runtime.runtime.conversions import format_problem
 from mini_runtime.runtime.numeric import check_number
+from mini_runtime.semantics.decimals import make_float
 from mini_runtime.semantics.typesystem import (
     BUILTINS, KEY_TYPES, PRIMITIVES, collection, compatible, generic, is_list, is_ordered, is_tuple, list_type, split_type, unwrapping,
     value_type,
@@ -173,6 +174,10 @@ class ExpressionChecks:
     def type_of_Binary(self, node, scope):
         left = self.expression(node.left, scope)
         right = self.expression(node.right, scope)
+        if (left, right) == ("float", "int") and node.op != "in" and make_float(node.right):
+            right = "float"
+        elif (left, right) == ("int", "float") and node.op != "in" and make_float(node.left):
+            left = "float"
         if node.op in ("and", "or"):
             self.require(node.left, left, "bool")
             self.require(node.right, right, "bool")
@@ -233,6 +238,8 @@ class ExpressionChecks:
         if container != "string" and base not in ("list", "dict", "set"):
             self.error(node, f"in exige string, lista, dicionário ou conjunto, recebido {container}")
         expected = "string" if container == "string" else args[0]
+        if (item, expected) == ("int", "float") and make_float(node.left):
+            item = "float"
         if not (compatible(item, expected) or compatible(expected, item)):
             self.error(node, f"{container} não contém {item}")
         self.refuse_functions(node, item)

@@ -1,5 +1,11 @@
 # Alterações do Mini
 
+## 2.50.0
+
+- Um `int` escrito direto no programa vale como `float` onde se espera um `float`: `let preco: float = 1`, `preco * 2`, `preco > 0`,
+  `append(precos, 3)`. Variáveis, constantes e resultados `int` continuam exigindo `as_float`.
+- A mensagem de um `int` no lugar de um `float` sugere `as_float`, que não exige tratar um `Result`.
+
 ## 2.49.0
 
 - `run_process` também funciona no backend C, com os resultados, os limites e as mensagens de erro da VM. Como na VM, o programa
