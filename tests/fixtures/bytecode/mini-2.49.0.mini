@@ -1,0 +1,2 @@
+let precos: list[float] = [1.0, 2.5]
+append(precos, 3.0); print(precos); print(sum(precos) / 2.0); print(precos[0] == 1.0); print(run_process([]))

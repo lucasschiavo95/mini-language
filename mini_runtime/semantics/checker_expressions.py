@@ -1,5 +1,5 @@
 """Static checks for expressions."""
-from mini_runtime.frontend.ast_nodes import Formatted, Literal, Variable
+from mini_runtime.frontend.ast_nodes import Formatted, Literal, Unary, Variable
 from mini_runtime.frontend.diagnostics import SourceError, suggestion
 from mini_runtime.frontend.enums import constant_variant
 from mini_runtime.frontend.hints import FUNCTIONS, VALUES, advice
@@ -19,6 +19,15 @@ BIT_HINTS = {
     "&": {"bool": "and", "set": "intersection(a, b)"}, "|": {"bool": "or", "set": "union(a, b)"},
     "^": {"bool": "!=", "float": "pow(base, expoente) para potências"}, "<<": {"list": "append(lista, valor)"}, ">>": {},
 }
+
+
+def float_advice(node, place=""):
+    """Tell how to turn an int into a float. A number written in the program only needs its decimal part."""
+    sign, number = ("-", node.operand) if isinstance(node, Unary) and node.token.value == "-" else ("", node)
+    # The value of a constant stands at the name of the constant.
+    if isinstance(number, Literal) and number.token.kind == "NUMBER":
+        return f"escreva {sign}{number.value}.0"
+    return f"use as_float(...){place}"
 
 
 class ExpressionChecks:
@@ -199,7 +208,8 @@ class ExpressionChecks:
         """Tell whether both sides are numbers, which must have the same type."""
         numeric = left in NUMBERS and right in NUMBERS
         if numeric and left != right:
-            self.error(node, "números de tipos diferentes exigem conversão explícita; use as_float(...) no valor int")
+            hint = float_advice(node.left if left == "int" else node.right, " no valor int")
+            self.error(node, f"números de tipos diferentes exigem conversão explícita; {hint}")
         return numeric
 
     def equality(self, node, left, right):
