@@ -1,2 +1,2 @@
 """Mini language runtime."""
-__version__ = "2.49.1"
+__version__ = "2.50.0"
