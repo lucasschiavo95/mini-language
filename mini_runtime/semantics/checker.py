@@ -13,7 +13,7 @@ from mini_runtime.semantics.checker_functions import FunctionChecks
 from mini_runtime.semantics.checker_json import JsonChecks, literal_type
 from mini_runtime.semantics.checker_scope import Scope
 from mini_runtime.semantics.checker_statements import StatementChecks
-from mini_runtime.semantics.checker_types import KEY_PROBLEMS, DeclaredTypes
+from mini_runtime.semantics.checker_types import KEY_PROBLEMS, DeclaredTypes, key_problem
 from mini_runtime.semantics.typesystem import KEY_TYPES, TYPE_ARITIES, compatible, split_type, merge_types, freezable, unwrapping
 
 # The type argument that says what each variant holds.
@@ -84,7 +84,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
             if len(args) != TYPE_ARITIES[base]:
                 self.error(node, f"quantidade incorreta de tipos em {name}")
             if base in KEY_PROBLEMS and args[0] not in {*KEY_TYPES, *variables}:
-                self.error(node, KEY_PROBLEMS[base])
+                self.error(node, key_problem(base, args[0]))
             if base == "Frozen" and (split_type(args[0])[0] not in ("list", "dict") or not freezable(args[0])):
                 self.error(node, "Frozen exige lista ou dicionário de valores primitivos")
             for arg in args:
@@ -108,7 +108,7 @@ class Checker(NodeVisitor, ExpressionChecks, CallChecks, FunctionChecks, Stateme
             if merged is None:
                 mixed = literal_type(node) and not (self.json_problem(result) or self.json_problem(actual))
                 hint = "; para misturar tipos, use uma estrutura ou o tipo json" if mixed else ""
-                self.error(node, f"{label} exige tipos iguais: {result} e {actual}{hint}")
+                self.error(node, f"{label} tipos iguais: {result} e {actual}{hint}")
             result = merged
         return result
 

@@ -107,8 +107,8 @@ let b = B(diga); print(b.m(troca(b)))
         cases = {
             "c.maiss()": r"Linha 14, coluna 3: Conta não tem o método maiss; você quis dizer 'mais'",
             "c.saldos()": "você quis dizer 'saldo'",
-            "c.dobro()": r"escreva dobro\(c, \.\.\.\)",
-            "\"a\".len()": r"string não tem o método len; escreva len\(valor, \.\.\.\)",
+            "c.dobro()": r"escreva dobro\(c\)",
+            "\"a\".len()": r"string não tem o método len; escreva len\(valor\)",
             "c.mais(1, \"a\", 2)": r"quantidade incorreta de argumentos em Conta\.mais",
             "c.aplicar()": "falta f",
             "c.mais(\"a\")": "esperado int, recebido string",

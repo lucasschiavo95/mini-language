@@ -9,6 +9,7 @@ import sys
 import threading
 from pathlib import Path
 
+from mini_runtime.frontend.diagnostics import counted
 from mini_runtime.runtime.builtin_runtime import CallContext
 from mini_runtime.runtime.files.atomic import write_atomic
 from mini_runtime.runtime.files.directories import exists_scoped, list_scoped, make_scoped
@@ -180,7 +181,7 @@ FALLIBLE = {
 def call(name, values, context):
     params, _ = AUTOMATION_SIGNATURES[name]
     if len(values) != len(params):
-        raise ValueError(f"{name} espera {len(params)} argumentos")
+        raise ValueError(f"{name} espera {counted(len(params), 'argumento')}")
     if not all(map(matches, values, params)):
         raise ValueError(f"Argumentos inválidos para {name}")
     context = CallContext(name, values, context)

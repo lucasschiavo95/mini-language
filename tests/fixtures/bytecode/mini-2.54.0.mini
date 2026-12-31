@@ -1,0 +1,21 @@
+struct Conta { nome: string, ativa: bool, itens: list[int] = [] }
+
+fn ler(texto: string) -> int {
+    let lidos = 0
+    for parte in unwrap(split_text(texto, ",")) {
+        try {
+            lidos += unwrap(parse_int(parte))
+        } catch erro {
+            continue
+        } finally {
+            lidos += 1
+        }
+    }
+    return lidos
+}
+
+print(ler("1,x,3"))
+let conta = Conta("Ana", true)
+append(conta.itens, 5)
+print(conta)
+print(map([1, 2, 3], fn(x) => x > 1))

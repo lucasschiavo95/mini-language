@@ -1,4 +1,5 @@
 """Collection built-ins."""
+from mini_runtime.runtime.display import text_of
 from mini_runtime.runtime.keys import holds
 from mini_runtime.runtime.numeric import check_number
 from mini_runtime.runtime.order import arranged, order_keys
@@ -229,7 +230,7 @@ def remove(values, budget):
             raise ValueError("Índice de lista exige int")
         return container.pop(key)
     if not holds(container, key):
-        raise ValueError(f"Chave não encontrada: {key}")
+        raise ValueError(f"Chave não encontrada: {text_of(key)}")
     return container.pop(key)
 
 

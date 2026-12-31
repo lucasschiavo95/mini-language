@@ -62,7 +62,7 @@ class ExpressionChecks:
         return advice(VALUES, name) or self.suggestion(node, name, scope.visible().union(self.functions))
 
     def type_of_ListLiteral(self, node, scope):
-        return list_type(self.common(node, [self.expression(item, scope) for item in node.items], "lista"))
+        return list_type(self.common(node, [self.expression(item, scope) for item in node.items], "lista exige"))
 
     def type_of_CollectionLoop(self, node, scope, expected=()):
         outer = self.collected, self.collect_errors
@@ -76,10 +76,10 @@ class ExpressionChecks:
     def type_of_DictLiteral(self, node, scope):
         keys = [self.expression(key, scope) for key, _ in node.items]
         values = [self.expression(value, scope) for _, value in node.items]
-        key = self.common(node, keys, "chaves")
+        key = self.common(node, keys, "as chaves exigem")
         if key not in (*KEY_TYPES, "?"):
             self.error(node, "chaves devem ser string, int ou bool")
-        return generic("dict", key, self.common(node, values, "valores"))
+        return generic("dict", key, self.common(node, values, "os valores exigem"))
 
     def type_of_IsVariant(self, node, scope):
         return "bool"
@@ -222,7 +222,7 @@ class ExpressionChecks:
         if left == right == "string" and node.op in ("+", *ORDER) or left == right and node.op in ORDER and is_tuple(left) and is_ordered(left):
             return left
         if node.op == "+" and is_list(left) and is_list(right):
-            return self.common(node, (left, right), "+")
+            return self.common(node, (left, right), "+ exige")
         if not self.numbers(node, left, right):
             self.error(node, f"{node.op} não aceita {left} e {right}{self.operand_hint(node.op, left, right)}")
         if node.op == "//" and left != "int":

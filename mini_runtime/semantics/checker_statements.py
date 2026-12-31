@@ -9,7 +9,7 @@ from mini_runtime.frontend.lowering import ITEM, branches, structure_problem, su
 from mini_runtime.frontend.matching import Cases
 from mini_runtime.runtime.collections_ops import NOT_A_LIST, TUPLE_CHANGE, wrong_size
 from mini_runtime.semantics.checker_scope import Scope
-from mini_runtime.semantics.checker_types import KEY_PROBLEMS
+from mini_runtime.semantics.checker_types import key_problem
 from mini_runtime.semantics.typesystem import ENDING_BUILTINS, KEY_TYPES, collection, described_type, is_tuple, merge_types, split_type, unwrapping
 
 # The result type of a function that only runs its statements. Outside functions it is None.
@@ -178,7 +178,7 @@ class StatementChecks:
         if key and expected:
             self.require(node.key, key[0], expected[0])
         elif key and key[0] not in KEY_TYPES:
-            self.error(node.key, KEY_PROBLEMS["dict"])
+            self.error(node.key, key_problem("dict", key[0]))
         if expected and expected[-1] == "json":
             node.value = self.json_item(node.value, scope)
         value = self.contextual(node.value, scope, expected[-1] if expected else None)

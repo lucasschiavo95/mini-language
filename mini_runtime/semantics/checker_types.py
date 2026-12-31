@@ -1,8 +1,14 @@
 """Structures and enums as types, whose type parameters stand for the arguments between brackets."""
-from mini_runtime.semantics.typesystem import TYPE_ARITIES, generic, split_type, substitute, type_variables
+from mini_runtime.semantics.typesystem import TYPE_ARITIES, generic, is_tuple, split_type, substitute, type_variables
 
 KEY_PROBLEMS = {"dict": "chaves de dicionário devem ser string, int ou bool",
                 "set": "os valores de um conjunto devem ser string, int ou bool"}
+
+
+def key_problem(base, kind):
+    """Say which type cannot be a key, and what to write in place of a tuple."""
+    hint = '; para uma tupla, use um texto, como $"{x},{y}"' if is_tuple(kind) else ""
+    return f"{KEY_PROBLEMS[base]}, e não {kind}{hint}"
 
 
 def replaced(fields, arguments):

@@ -97,7 +97,7 @@ print(len(itens))
             "print(Forma)": "é um enum, escreva Forma.Circulo",
             "print(Forma(1.0))": "é um enum, escreva Forma.Circulo",
             "print(Forma.Circulo(1))": "esperado float, recebido int",
-            "print(Forma.Circulo())": "espera 1 campos",
+            "print(Forma.Circulo())": "espera 1 campo; falta raio",
             "print(Forma.Circulo(x: 1.0))": "x",
             "let f = Forma.Circulo(1.0); print(f.raio)": "use match para ler",
             "let f = Forma.Circulo(1.0); f.raio = 2.0": "use match para ler",

@@ -2,6 +2,7 @@
 import unittest
 
 from mini_runtime.frontend.compiler import parse_source
+from mini_runtime.frontend.diagnostics import SourceError
 from mini_runtime.native.generator import emit_c
 
 
@@ -41,6 +42,14 @@ class GenerationTests(unittest.TestCase):
                                    "for n in range(3) { if n == 1 { continue }; print(f(b: n, a: 1)) }"))
         self.assertIn("for (volatile int64_t", code)
         self.assertIn("continue;", code)
+
+    def test_what_c_cannot_do_has_a_position(self):
+        task = "fn f(x: int) -> int { return x }\n"
+        for source, place in {task + 'print(parallel_map("f", [1]))': "Linha 2, coluna 7: Função não suportada",
+                              task + 'let t = spawn("f", 1)': "Linha 2, coluna 1: Tipo não suportado",
+                              "print(1)\nfn g(t: Task[int]) { print(1) }": "Linha 2, coluna 1: Tipo não suportado"}.items():
+            with self.subTest(source=source), self.assertRaisesRegex(SourceError, place):
+                emit_c(parse_source(source))
 
     def test_optional_parts_of_the_runtime(self):
         plain = emit_c(parse_source("print(1)"))

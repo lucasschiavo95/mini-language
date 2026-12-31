@@ -5,6 +5,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import lru_cache
 
+from mini_runtime.runtime.display import shown, text_of
 from mini_runtime.runtime.frozen import Frozen, thaw
 from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.tasks import Task
@@ -52,8 +53,8 @@ class Record:
 
     def __str__(self):
         if is_tuple(self.type_name):
-            return f"({', '.join(map(repr, self.values.values()))})"
-        fields = ", ".join(f"{key}={value}" for key, value in self.values.items())
+            return f"({', '.join(map(shown, self.values.values()))})"
+        fields = ", ".join(f"{key}={text_of(value)}" for key, value in self.values.items())
         name = self.variant or self.type_name.rpartition(".")[2]
         return name if self.variant and not fields else f"{name}({fields})"
 
@@ -92,7 +93,7 @@ class Variant:
     value: object
 
     def __str__(self):
-        return "Nothing" if self.tag == "Nothing" else f"{self.tag}({self.value})"
+        return "Nothing" if self.tag == "Nothing" else f"{self.tag}({text_of(self.value)})"
 
     __repr__ = __str__
 

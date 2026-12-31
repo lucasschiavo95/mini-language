@@ -2,6 +2,7 @@
 from pathlib import Path
 import threading
 
+from mini_runtime.runtime.display import shown
 from mini_runtime.runtime.environment import Environment
 from mini_runtime.semantics.typesystem import Record, Variant
 
@@ -82,7 +83,7 @@ class DapRequests:
         if env is None:
             raise ValueError("Frame indisponível")
         value = env.load(args["expression"].strip())
-        return {"result": repr(value)[:1000], "variablesReference": self.reference(value)}
+        return {"result": shown(value)[:1000], "variablesReference": self.reference(value)}
 
     def resume(self, mode):
         with self.condition:

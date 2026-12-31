@@ -1,6 +1,8 @@
 """Interactive line debugger for Mini programs."""
 import sys
 
+from mini_runtime.runtime.display import shown
+
 HELP = ("s entrar, n próxima linha, out sair da função, c continuar, vars listar, p nome consultar, "
         "b linha adicionar, d linha remover, breaks listar, h ajuda, q sair")
 
@@ -64,10 +66,10 @@ class Debugger:
             show("Pontos de parada: " + (", ".join(map(str, sorted(self.breakpoints))) or "nenhum"))
         elif command == "vars":
             for name, value in env.visible().items():
-                show(f"{name} = {value!r}"[:500])
+                show(f"{name} = {shown(value)}"[:500])
         elif action == "p" and argument:
             try:
-                show(repr(env.load(argument))[:500])
+                show(shown(env.load(argument))[:500])
             except ValueError as error:
                 show(error)
         elif action in ("b", "d") and argument:

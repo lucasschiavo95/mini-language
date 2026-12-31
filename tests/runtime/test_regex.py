@@ -19,7 +19,7 @@ print(regex_replace("2026-12-23", "(\\d+)-(\\d+)-(\\d+)", "$3/$2/$1 $$ $0")); pr
 print(map(["a1", "b"], fn(s) => regex_test(s, "\\d")))
 '''
         expected = ["true", "false", "Some(['Ana: (21)', 'Ana', '21'])", "Some(['a', 'a', ''])", "Nothing",
-                    "['99999-1234', '98888-4321']", "['ação', 'café']", "23/12/2026 $ 2026-12-23", "-a-b--d-", "[True, False]"]
+                    "['99999-1234', '98888-4321']", "['ação', 'café']", "23/12/2026 $ 2026-12-23", "-a-b--d-", "[true, false]"]
         self.assertEqual(run_typed(source), expected)
         self.assertEqual(run(source), expected)
 

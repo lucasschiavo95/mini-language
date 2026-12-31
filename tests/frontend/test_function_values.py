@@ -137,7 +137,7 @@ class FunctionValueTests(unittest.TestCase):
     def test_untyped_errors(self):
         for source, message in {
             "let f = 1; f(1)": "não é uma função", "print([1][0](1))": "exige uma função",
-            "let f = fn(x) => x; f()": "espera 1 argumentos", "let f = fn(x: int) => x; f(\"a\")": "exige int",
+            "let f = fn(x) => x; f()": "espera 1 argumento, recebeu 0", "let f = fn(x: int) => x; f(\"a\")": "exige int",
             "print((fn() => 1) == (fn() => 1))": "não podem ser comparadas", "map(1, 2)": "exige lista e função",
             "filter([1], fn(x) => x)": "retorne bool", "sort_by([1, 2], fn(x) => [x])": "retorne int, float ou string",
         }.items():

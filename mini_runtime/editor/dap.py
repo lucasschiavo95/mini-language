@@ -9,6 +9,7 @@ from mini_runtime.editor.dap_requests import DapRequests
 from mini_runtime.frontend.compiler import Compiler, parse_source
 from mini_runtime.frontend.modules import link
 from mini_runtime.frontend.source import read_source
+from mini_runtime.runtime.display import shown
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.policy.capabilities import Policy
 from mini_runtime.runtime.vm import execute
@@ -108,8 +109,7 @@ class Adapter(DapProtocol, DapRequests):
         return self.remember(value) if isinstance(value, (dict, list, Set, Record, Variant)) else 0
 
     def describe(self, name, value):
-        display = str(value) if isinstance(value, Record) else repr(value)
-        return {"name": str(name), "value": display[:1000], "variablesReference": self.reference(value)}
+        return {"name": str(name), "value": shown(value)[:1000], "variablesReference": self.reference(value)}
 
 
 def serve():

@@ -1,4 +1,5 @@
 """Collection bytecode instructions."""
+from mini_runtime.runtime.display import text_of
 from mini_runtime.runtime.environment import check_type, learn_type
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.keys import KEY_TYPES, holds, key_type
@@ -197,7 +198,7 @@ def index(args, stack, environments, max_items):
             raise ValueError("Chave inválida")
         if not holds(value, position):
             other = value and type(position) is not key_type(value)
-            raise ValueError("Tipo de chave inválido" if other else f"Chave não encontrada: {position}")
+            raise ValueError("Tipo de chave inválido" if other else f"Chave não encontrada: {text_of(position)}")
     elif type(value) is Record and is_tuple(value.type_name) and type(position) is int:
         if not 0 <= position < len(value.values):
             raise ValueError(f"a tupla tem as posições de 0 a {len(value.values) - 1}, recebido {position}")
@@ -247,6 +248,13 @@ class Pairs:
     def __next__(self):
         self.current = next(self.pairs)
         return self.current[0]
+
+
+def iterate(value, pairs=False):
+    """Return the iterator of a for, which does not notice changes in the collection."""
+    if type(value) not in (list, dict, str, Set, Frozen):
+        raise ValueError("for exige lista, dicionário, conjunto ou string")
+    return Pairs(value) if pairs else iter(list(value))
 
 
 def current_item(iterator):

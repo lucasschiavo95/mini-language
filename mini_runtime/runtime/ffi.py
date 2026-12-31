@@ -2,6 +2,7 @@
 import ctypes
 from functools import lru_cache
 
+from mini_runtime.frontend.diagnostics import counted
 from mini_runtime.semantics.typesystem import matches
 
 
@@ -23,7 +24,7 @@ def library(name):
 def invoke(declaration, values):
     params, result_type, library_name, symbol = declaration
     if len(values) != len(params):
-        raise ValueError(f"{symbol} espera {len(params)} argumentos")
+        raise ValueError(f"{symbol} espera {counted(len(params), 'argumento')}")
     converted = []
     for (_, annotation), value in zip(params, values):
         if annotation not in C_TYPES or not matches(value, annotation):

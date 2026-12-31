@@ -42,13 +42,13 @@ class MovingTests(unittest.TestCase):
         for policy in (None, self.policy()):
             with self.subTest(policy=bool(policy)):
                 before = self.files()
-                self.assertEqual(self.run_with("move_file", "livre/a", "livre/sub", policy=policy), "Ok(True)")
-                self.assertEqual(self.run_with("move_file", "livre/sub/a", "livre/ação 😀", policy=policy), "Ok(True)")
+                self.assertEqual(self.run_with("move_file", "livre/a", "livre/sub", policy=policy), "Ok(true)")
+                self.assertEqual(self.run_with("move_file", "livre/sub/a", "livre/ação 😀", policy=policy), "Ok(true)")
                 self.assertEqual(self.files(), {"livre/ação 😀" if name == "livre/a" else name: text for name, text in before.items()})
-                self.assertEqual(self.run_with("move_file", "livre/ação 😀", "livre/a", policy=policy), "Ok(True)")
+                self.assertEqual(self.run_with("move_file", "livre/ação 😀", "livre/a", policy=policy), "Ok(true)")
                 self.assertEqual(self.files(), before)
                 (self.root / "livre/c").write_text("c", encoding="utf-8")
-                self.assertEqual(self.run_with("delete_file", "livre/c", policy=policy), "Ok(True)")
+                self.assertEqual(self.run_with("delete_file", "livre/c", policy=policy), "Ok(true)")
                 self.assertEqual(self.files(), before)
 
     def test_failures_change_nothing(self):
@@ -89,10 +89,10 @@ class MovingTests(unittest.TestCase):
             self.assertIn("Err(", self.run_with(call, *paths, policy=policy))
         self.assertEqual(self.files(), before)
         # Without a policy, only the link moves and disappears.
-        self.assertEqual(self.run_with("move_file", "livre/elo", "livre/novo"), "Ok(True)")
+        self.assertEqual(self.run_with("move_file", "livre/elo", "livre/novo"), "Ok(true)")
         self.assertTrue((self.root / "livre/novo").is_symlink())
         for name in ("livre/novo", "livre/pasta"):
-            self.assertEqual(self.run_with("delete_file", name), "Ok(True)")
+            self.assertEqual(self.run_with("delete_file", name), "Ok(true)")
         self.assertEqual((self.root / "fora/s").read_text(encoding="utf-8"), "fora/s")
 
     @unittest.skipUnless(os.name == "posix", "requer openat")
@@ -116,9 +116,9 @@ class MovingTests(unittest.TestCase):
         moved = {"livre/x" if name == "livre/a" else name: text for name, text in before.items()}
         for policy, place in ((None, "os.rename"), (self.policy(), rename)):
             with self.subTest(policy=bool(policy)), mock.patch(place, side_effect=refused):
-                self.assertEqual(self.run_with("move_file", "livre/a", "livre/x", policy=policy), "Ok(True)")
+                self.assertEqual(self.run_with("move_file", "livre/a", "livre/x", policy=policy), "Ok(true)")
                 self.assertEqual(self.files(), moved)
-                self.assertEqual(self.run_with("move_file", "livre/x", "livre/a", policy=policy), "Ok(True)")
+                self.assertEqual(self.run_with("move_file", "livre/x", "livre/a", policy=policy), "Ok(true)")
                 self.assertEqual(self.files(), before)
         unlink = os.unlink
 

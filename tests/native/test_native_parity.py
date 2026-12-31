@@ -290,8 +290,8 @@ print(write_text_atomic("volta", "fim")); print(glob_files("*")); print(list_dir
             build(emit_c(parse_source(source)), root / "program")
             result = subprocess.run([str(root / "program")], cwd=root, capture_output=True, encoding="utf-8")
             self.assertEqual(result.stdout.splitlines(), [
-                "Ok(True)", "Ok(True)", "Err(Origem e destino são o mesmo arquivo)", "Err(Origem e destino são o mesmo arquivo)",
-                "Ok(True)", "Ok(True)", "Ok(True)", "Ok(True)", "['copia', 'elo', 'program', 'real', 'volta']",
+                "Ok(true)", "Ok(true)", "Err(Origem e destino são o mesmo arquivo)", "Err(Origem e destino são o mesmo arquivo)",
+                "Ok(true)", "Ok(true)", "Ok(true)", "Ok(true)", "['copia', 'elo', 'program', 'real', 'volta']",
                 "Err(Arquivo ou pasta não existe: quebrado)", "copia,elo,program,real,volta"])
             self.assertTrue((root / "elo").is_symlink())
             self.assertEqual([(root / name).read_bytes() for name in ("real", "copia", "volta")], [b"novo", b"novo", b"fim"])
@@ -464,6 +464,16 @@ print(texto)
             before()
             result = subprocess.run([str(exe)], input=entry, capture_output=True, check=True)
             self.assertEqual(result.stdout.decode("utf-8").splitlines(), expected)
+
+    def test_booleans_inside_other_values(self):
+        self.compare("""
+struct P { a: bool, s: string }
+enum E { A(b: bool), B }
+print([true, false]); print({"a": true}); print({true: [1.5], false: []}); print(set([true])); print((true, "a"))
+print(Some([true])); print(P(false, "x")); print([E.A(true), E.B]); print([Some(("a", false)), Nothing()]); print(freeze([true]))
+try { print({true: 1}[false]) } catch e { print(e) }
+try { print(unwrap(Err(true))) } catch e { print(e) }
+""")
 
     def test_exceptions_and_control_flow(self):
         self.compare("""

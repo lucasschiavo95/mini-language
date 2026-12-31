@@ -1,4 +1,5 @@
 """Sets of int, bool or string, which keep the order in which the values came."""
+from mini_runtime.runtime.display import shown
 from mini_runtime.runtime.keys import KEY_TYPES
 
 
@@ -25,7 +26,7 @@ class Set:
     __hash__ = None
 
     def __str__(self):
-        return f"{{{', '.join(map(repr, self.items))}}}" if self.items else "set()"
+        return f"{{{', '.join(map(shown, self.items))}}}" if self.items else "set()"
 
     __repr__ = __str__
 
