@@ -21,12 +21,12 @@ O exemplo de backup copia arquivos .txt e pula destinos existentes. Confira os c
 - make_dir(p) e copy_file(origem, destino) retornam Result.
 - move_file(origem, destino) move um arquivo ou muda o nome dele, também para outro disco, e retorna Result. Nunca substitui: se o destino existe, retorna Err. Se o destino é uma pasta, o arquivo vai para dentro dela.
 - delete_file(p) apaga um arquivo, sem lixeira, e retorna Result. Uma pasta dá Err. De um link, apaga só o link.
-- read_text(p), write_text(p, texto) e try_read_text(p) trabalham com UTF-8.
+- read_text(p), write_text(p, texto) e try_read_text(p) trabalham com UTF-8. As duas primeiras param o programa quando falham, e try_read_text retorna Result.
 - write_text_atomic(p, texto) retorna Result[bool, string] e substitui o arquivo por renomeação no mesmo diretório. Mantém as permissões do arquivo existente. Exige permissão de escrita no destino.
 - path_suffix(p), path_stem(p) e path_is_absolute(p) examinam caminhos conforme o sistema operacional.
 - env(nome) retorna Option[string].
 - read_line() retorna Option[string] com a próxima linha digitada ou recebida pela entrada padrão, ou Nothing no fim. Exemplo: `python gerar.py | mini run somar.mini`. Na depuração pelo VS Code, retorna sempre Nothing.
-- run_process(lista_de_argumentos) retorna Result[string, string]. A execução usa argumentos separados, sem shell e sem entrada padrão, e tem limite de 30 segundos. Em caso de sucesso, retorna stdout. Em caso de falha, retorna a mensagem de erro.
+- run_process(lista_de_argumentos) retorna Result[string, string]. A execução usa argumentos separados, sem shell e sem entrada padrão, e tem limite de 30 segundos. Em caso de sucesso, retorna stdout. Em caso de falha, retorna a mensagem de erro. Sem permissão para o programa pedido, para como as outras funções.
 
 Exemplo
 

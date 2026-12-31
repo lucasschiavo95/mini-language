@@ -4,6 +4,7 @@ import stat
 from pathlib import Path
 
 from mini_runtime.runtime.files.directories import posix_directory
+from mini_runtime.runtime.policy.denial import PermissionDenied
 
 
 def _windows_final_path(fd):
@@ -24,7 +25,7 @@ def open_scoped(value, mode, policy, *, truncate=True, resolved=False):
     if resolved:
         path = Path(value)
         if not path.is_absolute() or ".." in path.parts or not _allowed(path, roots):
-            raise ValueError(f"Permissão de {mode} negada: {value}")
+            raise PermissionDenied(mode, value)
     else:
         path = policy.path(value, mode)
     if os.name == "nt":
@@ -34,7 +35,7 @@ def open_scoped(value, mode, policy, *, truncate=True, resolved=False):
         stream = _open_posix(path, mode)
     try:
         if os.name == "nt" and not _allowed(_windows_final_path(stream.fileno()), roots):
-            raise ValueError(f"Permissão de {mode} negada: {value}")
+            raise PermissionDenied(mode, value)
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
             raise ValueError("Acesso exige arquivo regular")
         if mode == "write" and truncate:

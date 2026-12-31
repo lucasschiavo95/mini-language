@@ -53,6 +53,13 @@ def result_context(values, max_items, max_string):
     return Variant("Err", message)
 
 
+CSV_ERRORS = {
+    "unexpected end": "CSV inválido: um texto não tem as aspas de fechamento",
+    "',' expected": "CSV inválido: esperado ',' depois das aspas de fechamento",
+    "field larger": "CSV inválido: um campo tem mais de 131072 caracteres",
+}
+
+
 def parse_csv(values, max_items, max_string):
     rows, count = [], 0
     try:
@@ -62,7 +69,7 @@ def parse_csv(values, max_items, max_string):
                 return Variant("Err", "Limite de tamanho de coleção atingido")
             rows.append(row)
     except csv.Error as error:
-        return Variant("Err", str(error))
+        return Variant("Err", next((text for start, text in CSV_ERRORS.items() if str(error).startswith(start)), str(error)))
     return Variant("Ok", rows)
 
 

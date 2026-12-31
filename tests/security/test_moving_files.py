@@ -10,6 +10,7 @@ from unittest import mock
 from mini_runtime.runtime.files import moving
 from mini_runtime.runtime.limits import Limits
 from mini_runtime.runtime.policy.capabilities import Policy
+from mini_runtime.runtime.policy.denial import MODES
 from tests.support import compile_typed, output
 
 
@@ -73,7 +74,7 @@ class MovingTests(unittest.TestCase):
             (self.policy(read=()), "move_file", ("livre/a", "livre/x"), "read"), (self.policy(write=()), "delete_file", ("livre/a",), "write"),
             (Policy(), "delete_file", ("livre/a",), "write")):
             with self.subTest(call=call, paths=paths):
-                self.assertIn(f"Permissão de {mode} negada", self.run_with(call, *paths, policy=policy))
+                self.assertIn(f"Permissão de {MODES[mode]} negada", self.run_with(call, *paths, policy=policy))
                 self.assertEqual(self.files(), before)
 
     @unittest.skipUnless(os.name == "posix", "requer links POSIX")
@@ -82,8 +83,8 @@ class MovingTests(unittest.TestCase):
             (self.root / name).symlink_to(target)
         before = self.files()
         policy = self.policy()
-        self.assertIn("Permissão de write negada", self.run_with("delete_file", "livre/pasta/s", policy=policy))
-        self.assertIn("Permissão de write negada", self.run_with("move_file", "livre/a", "livre/pasta/a", policy=policy))
+        self.assertIn("Permissão de escrita negada", self.run_with("delete_file", "livre/pasta/s", policy=policy))
+        self.assertIn("Permissão de escrita negada", self.run_with("move_file", "livre/a", "livre/pasta/a", policy=policy))
         for call, paths in (("delete_file", ("livre/elo",)), ("move_file", ("livre/elo", "livre/x")), ("move_file", ("livre/a", "livre/elo"))):
             self.assertIn("Err(", self.run_with(call, *paths, policy=policy))
         self.assertEqual(self.files(), before)
@@ -126,7 +127,7 @@ class MovingTests(unittest.TestCase):
                 raise OSError(errno.EIO, "falha")
             unlink(path, **options)
         with mock.patch("os.rename", side_effect=refused), mock.patch("os.unlink", keep_original):
-            self.assertIn("falha", self.run_with("move_file", "livre/a", "livre/x"))
+            self.assertIn("O disco falhou", self.run_with("move_file", "livre/a", "livre/x"))
         self.assertEqual(self.files(), before)
 
 

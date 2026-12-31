@@ -52,7 +52,7 @@ print(write_text_atomic(r + "/nada/x", "2")); print(write_text_atomic(r, "2"))""
             same = "Err(Origem e destino são o mesmo arquivo)"
             self.assertEqual(output(code, Limits(policy=None)), [
                 same, same, f"Err(A pasta de destino não existe: {root}/nada/)",
-                f"Err([Errno 2] No such file or directory: '{root}/nada/x')", f"Err([Errno 21] Is a directory: '{root}')"])
+                f"Err(Arquivo ou pasta não existe: {root}/nada/x)", f"Err(É uma pasta, e não um arquivo: {root})"])
             self.assertEqual([path.name for path in Path(directory).iterdir()], ["a"])
 
     def test_process(self):

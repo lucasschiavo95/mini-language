@@ -11,8 +11,10 @@ from mini_runtime.runtime.keys import KEY_TYPES, holds
 from mini_runtime.runtime.io_runtime import fetch, read_text_limited, write_text_scoped
 from mini_runtime.runtime.operations import OPERATIONS, execute_binary
 from mini_runtime.runtime.policy.capabilities import check_builtin
+from mini_runtime.runtime.policy.denial import PermissionDenied
 from mini_runtime.runtime.sets import Set
 from mini_runtime.runtime.stdlib import call as call_script
+from mini_runtime.runtime.system_errors import explain, explain_request
 from mini_runtime.semantics.builtin_catalog import AUTOMATION, COMPARE, FORMAT, FROM_JSON, JSON_READERS, JSON_VALUE, SCRIPT_NAMES, check_arity
 from mini_runtime.semantics.type_algebra import JsonValue, Variant
 
@@ -198,8 +200,10 @@ def try_read_text(name, args, context):
         raise ValueError(f"{name} exige string")
     try:
         return Variant("Ok", read_file(context, args[0]))
+    except PermissionDenied:
+        raise
     except (ValueError, OSError) as error:
-        return Variant("Err", str(error))
+        return Variant("Err", explain(error, args[0] if context.policy else None))
 
 
 @handler("read_text", "write_text")
@@ -214,20 +218,26 @@ def text_file(name, args, context):
         else:
             Path(args[0]).write_text(args[1], encoding="utf-8", newline="\n")
         return True
-    except OSError as error:
-        raise ValueError(f"Falha de arquivo: {error}") from None
+    except (ValueError, OSError) as error:
+        raise ValueError(explain(error, args[0] if context.policy else None)) from None
 
 
 @handler("http_get")
 def http_get(name, args, context):
     url = args[0]
-    if type(url) is not str or urlparse(url).scheme not in ("http", "https"):
+    try:
+        scheme = urlparse(url).scheme if type(url) is str else None
+    except ValueError:
+        return Variant("Err", "URL inválida")
+    if scheme not in ("http", "https"):
         return Variant("Err", "URL deve usar http ou https")
     context = CallContext(name, args, context)
     try:
         return Variant("Ok", fetch(url, context.policy, context.cancel))
+    except PermissionDenied:
+        raise
     except (OSError, ValueError) as error:
-        return Variant("Err", str(error))
+        return Variant("Err", explain_request(error))
 
 
 @handler("json_parse")

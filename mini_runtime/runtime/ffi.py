@@ -16,7 +16,8 @@ def library(name):
     try:
         return ctypes.CDLL(name)
     except OSError as error:
-        raise ValueError(f"Não foi possível carregar {name}: {error}") from None
+        missing = isinstance(error, FileNotFoundError) or "no such file" in str(error).lower()
+        raise ValueError(f"Biblioteca não encontrada: {name}" if missing else f"Não foi possível carregar {name}: {error}") from None
 
 
 def invoke(declaration, values):

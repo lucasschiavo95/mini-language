@@ -58,7 +58,7 @@ static MiniVariant *csv_parse(const char *input) {
             bool newline = c != ',';
             if (!newline || started || state != 0 || row->len) {
                 field[used] = 0;
-                if (text_len(field) > 131072) return csv_error("field larger than field limit (131072)");
+                if (text_len(field) > 131072) return csv_error("CSV inválido: um campo tem mais de 131072 caracteres");
                 csv_add_field(row, field, used);
                 if (++count > 1000000) return csv_error("Limite de tamanho de coleção atingido");
             }
@@ -71,13 +71,13 @@ static MiniVariant *csv_parse(const char *input) {
             } else started = true;
             continue;
         }
-        if (state == 3) return csv_error("',' expected after '\"'");
+        if (state == 3) return csv_error("CSV inválido: esperado ',' depois das aspas de fechamento");
         field[used++] = c; state = 1; started = true;
     }
-    if (state == 2) return csv_error("unexpected end of data");
+    if (state == 2) return csv_error("CSV inválido: um texto não tem as aspas de fechamento");
     if (started || state != 0 || row->len) {
         field[used] = 0;
-        if (text_len(field) > 131072) return csv_error("field larger than field limit (131072)");
+        if (text_len(field) > 131072) return csv_error("CSV inválido: um campo tem mais de 131072 caracteres");
         csv_add_field(row, field, used);
         MiniValue v = {0}; v.p = row; list_append(rows, v);
         if (count + 2 > 1000000) return csv_error("Limite de tamanho de coleção atingido");

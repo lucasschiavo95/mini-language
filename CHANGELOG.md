@@ -1,5 +1,16 @@
 # Alterações do Mini
 
+## 2.53.0
+
+- As falhas de arquivos, programas e rede são explicadas em português, com o mesmo texto na VM e no C,
+  como em `Arquivo ou pasta não existe: nada.txt`. Antes, vinha o texto do sistema em inglês. Um programa que procura
+  o texto antigo na mensagem precisa ser ajustado.
+- `parse_csv` também explica em português o que está errado no texto.
+- Uma permissão negada diz o que foi pedido e como liberar: `Permissão de leitura negada: vendas.csv; libere com --policy ou --unsafe`.
+- `run_process` sem permissão para o programa, como as outras funções. Antes, retornava `Err`.
+- `split_text` com um separador vazio para o programa, como `replace`. Antes, retornava `Err`.
+- A documentação diz quando uma função retorna `Err` e quando ela para o programa.
+
 ## 2.52.0
 
 - `from_json(texto)` lê um JSON direto para uma estrutura, como em `let lido: Result[Pedido, string] = from_json(texto)`. Também aceita um valor `json` e lê listas, dicionários e tipos básicos.

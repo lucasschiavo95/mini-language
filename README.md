@@ -79,7 +79,7 @@ O acesso ao sistema é negado por padrão. Sem uma política, o exemplo das vend
 para na leitura do arquivo
 
 ```text
-Erro: Linha 2, coluna 17: Permissão de read negada: vendas.csv
+Erro: Linha 2, coluna 17: Permissão de leitura negada: vendas.csv; libere com --policy ou --unsafe
 ```
 
 Para liberar só esse arquivo, crie `politica.json`

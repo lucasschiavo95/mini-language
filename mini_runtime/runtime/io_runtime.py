@@ -85,9 +85,13 @@ def fetch(url, policy=None, cancel=None):
                     raise ValueError("Tempo limite da requisição excedido")
                 chunk = response.read1(65536)
                 if not chunk:
-                    return data.decode("utf-8")
+                    break
                 data += chunk
                 if len(data) > MAX_OUTPUT:
                     raise ValueError("Resposta excede 1 MB")
     except HTTPException as error:
         raise ValueError(f"Resposta HTTP inválida: {error}") from None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("A resposta não está em UTF-8") from None

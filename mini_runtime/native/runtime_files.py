@@ -35,12 +35,59 @@ static const char *path_clean(const char *path) {
     *out = 0;
     return text;
 }
-/* The message of Python for an error of the system. */
-static const char *file_error(int number, const char *path) {
-    const char *text = text_add(text_add("[Errno ", integer_text(number)), text_add("] ", strerror(number)));
-    return path ? text_add(text_add(text, ": "), text_repr(path)) : text;
+/* What each error of the system means, as system_errors.py tells it, or NULL. */
+static const char *system_problem(int number) {
+    switch (number) {
+    case ENOENT: return "Arquivo ou pasta não existe";
+    case EISDIR: return "É uma pasta, e não um arquivo";
+    case ENOTDIR: return "Uma parte do caminho não é uma pasta";
+    case EEXIST: return "Já existe um arquivo ou uma pasta com esse nome";
+    case EACCES: case EPERM: return "O sistema negou o acesso";
+    case EROFS: return "O disco só permite leitura";
+    case ENOSPC: return "Não há espaço no disco";
+    case ENAMETOOLONG: return "O nome é longo demais";
+    case ENOTEMPTY: return "A pasta não está vazia";
+    case ELOOP: return "Os links do caminho formam um ciclo";
+    case EMFILE: return "Há arquivos abertos demais";
+    case EBUSY: return "Em uso por outro programa";
+    case EIO: return "O disco falhou ao ler ou gravar";
+    case ENOEXEC: return "O sistema não consegue executar esse arquivo";
+    }
+    return NULL;
 }
-static void file_fail(int number, const char *path) { fail(text_add("Falha de arquivo: ", file_error(number, path))); }
+static const char *error_with(const char *text, int64_t code, const char *detail, const char *path) {
+    if (!text) text = text_add(text_add("Erro ", integer_text(code)), text_add(" do sistema: ", detail));
+    return path ? text_add(text_add(text, ": "), path) : text;
+}
+static const char *file_error(int number, const char *path) { return error_with(system_problem(number), number, strerror(number), path); }
+#ifdef _WIN32
+/* Python groups the errors of Windows in the same way. */
+static int windows_number(DWORD code) {
+    switch (code) {
+    case 2: case 3: case 15: case 18: case 53: case 67: case 161: case 206: return ENOENT;
+    case 4: return EMFILE;
+    case 5: case 16: case 65: case 82: case 83: case 108: case 132: case 158: case 167: return EACCES;
+    case 80: case 183: return EEXIST;
+    case 39: case 112: return ENOSPC;
+    case 32: case 33: return EBUSY;
+    case 145: return ENOTEMPTY;
+    case 267: return ENOTDIR;
+    }
+    return code >= 19 && code <= 36 ? EACCES : code >= 188 && code <= 202 ? ENOEXEC : 0;
+}
+static const char *system_error(DWORD code, const char *path) {
+    const char *known = code == 123 ? "O nome não é válido no Windows" : system_problem(windows_number(code));
+    if (known) return error_with(known, 0, NULL, path);
+    wchar_t *wide = NULL;
+    DWORD size = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, code,
+                                MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPWSTR)&wide, 0, NULL);
+    while (size && (wide[size - 1] <= L' ' || wide[size - 1] == L'.')) wide[--size] = 0;
+    const char *detail = size ? wide_text(wide) : NULL;
+    LocalFree(wide);
+    return error_with(NULL, (int64_t)code, detail ? detail : "erro desconhecido", path);
+}
+#endif
+static void file_fail(int number, const char *path) { fail(file_error(number, path)); }
 static FILE *file_open(const char *path, bool writes) {
 #ifdef _WIN32
     return _wfopen(text_wide(path), writes ? L"wb" : L"rb");
@@ -61,10 +108,9 @@ static bool path_is(const char *path, int kind) {
 static bool file_exists(const char *path) { return path_is(path_clean(path), 0); }
 static bool file_is_file(const char *path) { return path_is(path_clean(path), 'f'); }
 /* Return the text of a file, or NULL and the reason. Every end of line becomes \n. */
-static const char *file_read(const char *path, bool *system, const char **reason) {
+static const char *file_read(const char *path, const char **reason) {
     size_t used = 0, size = 4096, got, kept = 0;
     FILE *file = file_open(path, false);
-    *system = true;
     if (!file) { *reason = file_error(errno, path); return NULL; }
 #ifndef _WIN32
     if (path_is(path, 'd')) { fclose(file); *reason = file_error(EISDIR, path); return NULL; }
@@ -81,7 +127,6 @@ static const char *file_read(const char *path, bool *system, const char **reason
     bool failed = ferror(file) != 0;
     fclose(file);
     if (failed) { *reason = file_error(number, NULL); return NULL; }
-    *system = false;
     if (null) { *reason = "O arquivo tem um caractere nulo, que o backend C não aceita"; return NULL; }
     if (!text_valid((const unsigned char *)text, used)) { *reason = "O arquivo não está em UTF-8"; return NULL; }
     for (size_t i = 0; i < used; ++i) {
@@ -93,12 +138,12 @@ static const char *file_read(const char *path, bool *system, const char **reason
     return result;
 }
 static const char *read_text(const char *path) {
-    bool system; const char *reason, *text = file_read(path, &system, &reason);
-    if (!text) fail(system ? text_add("Falha de arquivo: ", reason) : reason);
+    const char *reason, *text = file_read(path, &reason);
+    if (!text) fail(reason);
     return text;
 }
 static MiniVariant *try_read_text(const char *path) {
-    bool system; const char *reason, *text = file_read(path, &system, &reason);
+    const char *reason, *text = file_read(path, &reason);
     MiniValue value = {0};
     value.s = text ? text : reason;
     return variant_new(text ? 2 : 3, value);
