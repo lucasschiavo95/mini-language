@@ -93,7 +93,8 @@ O interpretador em `runtime/vm.py` define o que cada instrução faz. Um laço o
 programa aprovado pelo verificador é traduzido por `runtime/translator.py` para uma função Python, que roda no lugar dele.
 `translated_operations.py` tem a tradução de cada operação, com o caso comum escrito no lugar e o resto em uma chamada às
 mesmas funções do interpretador. `hot_code.py` conta as repetições e guarda as traduções, uma para cada combinação de tipos.
-A tradução cobra as mesmas instruções e para no mesmo erro. Um laço com `try` e o que ela não conhece continuam no
+A tradução cobra as mesmas instruções e para no mesmo erro. As partes de um `try` entram nela depois do fim do código, e
+`break`, `continue` e `return` viram saídas diretas. Um `finally` que sai antes do fim e o que ela não conhece continuam no
 interpretador, assim como o depurador e o modo dinâmico. O código gerado não contém nenhum texto do programa: nomes e
 constantes chegam a ele como valores. Para uma instrução nova, comece pelo interpretador e só depois a acrescente à tradução,
 que até lá recusa o código que a usa.

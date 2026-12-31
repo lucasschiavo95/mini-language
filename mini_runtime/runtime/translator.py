@@ -6,21 +6,22 @@ A code with something else is refused, and the interpreter goes on running it. T
 strings and other constants reach it as values.
 """
 from mini_runtime.bytecode.verifier import jump_targets
+from mini_runtime.frontend.compiler import Code
 from mini_runtime.runtime.collections_ops import COLLECTION_OPS
 from mini_runtime.runtime.translated_operations import KINDS, OPAQUE_BUILTINS, Operations, Refused, Value, is_builtin
 
 MAX_INSTRUCTIONS = 3000
 MAX_PASSES = 20
-UNSUPPORTED = {"TRY", "ESCAPE", "LOOP_DISPATCH", "DEF", "EXTERN", "STRUCT", "ENUM", "METHOD", "CALL_METHOD"}
+UNSUPPORTED = {"DEF", "EXTERN", "STRUCT", "ENUM", "METHOD", "CALL_METHOD"}
 
 
 class Variable:
-    __slots__ = ("name", "key", "local", "scope", "annotation", "kept", "stored")
+    __slots__ = ("name", "key", "local", "scope", "annotation", "kept", "stored", "constant")
 
     def __init__(self, name, key, local, annotation=None, scope=None, kept=False):
         # A kept variable stays in its scope, because the functions that the loop calls may use it too.
         self.name, self.key, self.local, self.annotation, self.scope, self.kept = name, key, local, annotation, scope, kept
-        self.stored = False
+        self.stored = self.constant = False
 
 
 class State:
@@ -43,25 +44,51 @@ class Loop:
         self.exits = set()  # Positions around it where something inside it goes.
 
 
+class Part:
+    """The body, the handler or the end of a try statement."""
+
+    def __init__(self, start, end, final, after, state, parent):
+        self.start, self.end, self.final, self.after, self.state, self.parent = start, end, final, after, state, parent
+
+
 class Translator(Operations):
     def __init__(self, code, start, end, scopes, globals_, declared, accepts, safe_int, max_items, stack=(), iterators=()):
         """The scopes go from the outermost to the one of the code, and the iterators tell whether each one has pairs."""
-        self.code, self.start, self.end = code, start, end
+        self.start, self.end = start, end
         self.scopes, self.globals, self.declared, self.accepts = scopes, globals_, declared, accepts
         self.limit, self.max_items = safe_int, max_items
         self.entry_stack, self.entry_iterators = stack, iterators
         self.constants, self.kinds, self.joins = {}, {}, {}
-        if end - start > MAX_INSTRUCTIONS:
+        self.code, self.size, self.parts = Code(), len(code), {}
+        self.code += code
+        self.code.locations += code.locations
+        self.add_parts(start, end)
+        body = self.code[start:end] + self.code[self.size:]
+        if len(body) > MAX_INSTRUCTIONS:
             raise Refused("código longo demais")
-        body = code[start:end]
         if any(op in UNSUPPORTED for op, *_ in body):
             raise Refused("instrução sem tradução")
         self.opaque = any(map(self.is_opaque, body))
         self.targets, self.skip = {target for op, *args in body for target in jump_targets(op, args)}, False
         self.ends = {}  # The position after each loop, by the position where it starts.
+        for pc in (*range(start, end), *range(self.size, len(self.code))):
+            if self.code[pc][0] == "JUMP" and self.code[pc][1] <= pc:
+                self.ends[self.code[pc][1]] = pc + 1
+
+    def add_parts(self, start, end):
+        """Put the parts of each try statement after the code, where every instruction has a position of its own."""
         for pc in range(start, end):
-            if code[pc][0] == "JUMP" and code[pc][1] <= pc:
-                self.ends[code[pc][1]] = pc + 1
+            if self.code[pc][0] != "TRY":
+                continue
+            _, body, _, handler, final = self.code[pc]
+            self.parts[pc] = []
+            for part in (body, handler, final):
+                first = len(self.code)
+                self.code += [(op, args[0] + first, *args[1:]) if op in ("JUMP", "JUMP_IF_FALSE", "ITER_NEXT") else
+                              (op, args[0] + first, args[1] + first, args[2]) if op == "LOOP_DISPATCH" else (op, *args) for op, *args in part]
+                self.code.locations += part.locations
+                self.parts[pc].append((first, len(self.code)))
+                self.add_parts(first, len(self.code))
 
     def is_opaque(self, instruction):
         op = instruction[0]
@@ -76,7 +103,8 @@ class Translator(Operations):
         """Return the source, the instruction and the count to charge of each line, and the variables that it reads from the scopes."""
         for _ in range(MAX_PASSES):
             self.lines, self.indent, self.pc, self.owed = [], 2, self.start, 0
-            self.count, self.outer, self.visited, self.loop, self.changed = 0, {}, 0, None, False
+            self.count, self.outer, self.visited, self.changed = 0, {}, 0, False
+            self.loop = self.part = self.region = None  # The region is the innermost loop or part.
             self.ranges = set()
             state = State([Value(f"s{i}", kind) for i, kind in enumerate(self.entry_stack)],
                           [{} for _ in self.scopes], [(f"i{i}", pairs) for i, pairs in enumerate(self.entry_iterators)])
@@ -136,9 +164,10 @@ class Translator(Operations):
     # Control flow
 
     def join_of(self, pc):
-        """Return the first position where every path of a branch meets inside the current loop, or None."""
-        first, end = (self.loop.start, self.loop.end) if self.loop else (self.start, self.end)
-        if first not in self.joins:
+        """Return the first position where every path of a branch meets inside the current region, or None."""
+        first, end = (self.region.start, self.region.end) if self.region else (self.start, self.end)
+        loops = isinstance(self.region, Loop)
+        if (first, end) not in self.joins:
             leaves = end + 1
             after, tail = {end: end, leaves: leaves}, {end}  # The tail has what leads to the last instruction.
             for at in range(end - 1, first - 1, -1):
@@ -146,7 +175,7 @@ class Translator(Operations):
                 for target in self.successors(at):
                     if first < target <= at:
                         target = self.ends[target]  # Whatever happens in an inner loop, it ends after it.
-                    if first < target < end or target == end and not self.loop:
+                    if first < target < end or target == end and not loops:
                         paths.append(target)
                 # A side that leaves early does not count, as long as the other one goes on.
                 paths = [path for path in paths if path in tail] or paths or [leaves]
@@ -157,15 +186,15 @@ class Translator(Operations):
                     while place != other:
                         place, other = (after[place], other) if place < other else (place, after[other])
                 after[at] = place
-            self.joins[first] = after
-        join = self.joins[first][pc]
+            self.joins[first, end] = after
+        join = self.joins[first, end][pc]
         return join if join <= end else None
 
     def successors(self, pc):
         op, *args = self.code[pc]
         if op == "JUMP":
             return args[0],
-        if op in ("RETURN", "RETURN_NOTHING"):
+        if op in ("RETURN", "RETURN_NOTHING", "ESCAPE"):
             return ()
         return (pc + 1, args[0]) if op in ("JUMP_IF_FALSE", "ITER_NEXT") else (pc + 1,)
 
@@ -182,7 +211,7 @@ class Translator(Operations):
                 pc = end
                 continue
             self.visited += 1  # What two paths share may appear in both, if it is short.
-            if self.visited > 2 * len(self.code) + 100 or not self.start <= pc < self.end:
+            if self.visited > 2 * len(self.code) + 100 or not (self.start <= pc < self.end or self.size <= pc < len(self.code)):
                 raise Refused("desvio desconhecido")
             self.pc = pc
             op, *args = self.code[pc]
@@ -201,7 +230,13 @@ class Translator(Operations):
                 if pc is None:
                     return False
                 continue
-            if op in ("RETURN", "RETURN_NOTHING", "PROPAGATE"):
+            if op == "ESCAPE":
+                self.escape(state, *args)
+                return False
+            if op == "TRY":
+                if not self.run_try(pc, args[1], state):
+                    return False
+            elif op in ("RETURN", "RETURN_NOTHING", "PROPAGATE"):
                 if self.give_back(op, state):
                     return False
             else:
@@ -221,7 +256,9 @@ class Translator(Operations):
 
     def is_exit(self, target):
         """Tell whether a jump starts another iteration or leaves the loop."""
-        return not (self.loop.start < target < self.loop.end) if self.loop else target >= self.end
+        if isinstance(self.region, Loop):
+            return not self.region.start < target < self.region.end
+        return self.region is None and target >= self.end
 
     def jump(self, target, state):
         self.flush(state)
@@ -229,7 +266,7 @@ class Translator(Operations):
         while loop and target not in (loop.start, loop.end):
             loop = loop.parent
         if loop is None:
-            if self.start <= target < self.end:
+            if self.start <= target < self.end or target >= self.size:
                 raise Refused("desvio desconhecido")
             self.leave(target, state)
             return
@@ -240,7 +277,7 @@ class Translator(Operations):
             self.line("break" if target == loop.end else "continue")
             return
         self.loop.exits.add(target)
-        self.line(f"x = {target}")
+        self.line(f"x{self.loop.start} = {target}")
         self.line("break")
 
     def leave(self, target, state):
@@ -257,6 +294,11 @@ class Translator(Operations):
 
     def give_back(self, op, state):
         """Translate a return and tell whether it always happens."""
+        part = self.part
+        while part:
+            if part.final:
+                raise Refused("saída de finally")
+            part = part.parent
         value = self.atom(state.stack.pop()) if op != "RETURN_NOTHING" else Value("None")
         if op == "PROPAGATE":
             self.line(f"if type({value.text}) is not Variant: refuse()")
@@ -272,16 +314,119 @@ class Translator(Operations):
         state.stack.append(self.temp(f"{value.text}.value"))
         return False
 
+    def settle(self, state):
+        """Give a name to what waits on the stack, so that it does not change in the code that follows."""
+        state.stack[:] = [value if value.constant or value.atom and not value.uses else self.temp(value.text, value.kind) for value in state.stack]
+        self.flush(state)
+
+    def run_try(self, pc, name, state):
+        """Translate a try statement and return whether something goes to the instruction after it."""
+        body, handler, final = self.parts[pc]
+        catches, ends = name is not None, final[0] < final[1]
+        self.settle(state)
+        place = len(self.lines)
+        self.indent += ends
+        self.line("try:")
+        self.indent += 1
+        falls = self.run_part(pc, body, state)
+        self.indent -= 1
+        if catches:
+            falls = self.run_handler(pc, handler, name, state) or falls
+        else:
+            self.line("finally: pass")
+        if ends:
+            self.indent -= 1
+            self.lines.insert(place, (self.indent, "try:", (pc, 0)))
+            self.pc, self.owed = final[0], 0
+            self.line("except FAILURES as error: n += owed(error); raise")  # The end may replace the error.
+            self.line("finally:")
+            self.indent += 1
+            self.line("room = pay(n + 1); n = -1")
+            falls = self.run_part(pc, final, state, final=True) and falls
+            self.indent -= 1
+        return falls
+
+    def run_handler(self, pc, handler, name, state):
+        runs = handler[0] < handler[1]
+        self.pc, self.owed = handler[0] if runs else pc, 0
+        self.line("except FAILURES as error:")
+        self.indent += 1
+        message = Variable(name, handler, f"d{pc}m")
+        self.kinds.setdefault(handler, "str")
+        self.line(f"{message.local}, m = caught(error)")
+        if self.loop:
+            self.line(f"x{self.loop.start} = -1")  # The error replaces an exit from the loop that was on its way.
+        # The error may be the lack of instructions, and then the handler has none either.
+        self.line("room = pay(n + m + 1); n = -1" if runs else "n += m; room = -1")
+        falls = self.run_part(pc, handler, state, {name: message})
+        self.indent -= 1
+        return falls
+
+    def run_part(self, pc, place, state, names=(), final=False):
+        """Translate a part of a try statement in a scope of its own and return whether its end can be reached."""
+        region, inside = self.region, state.copy()
+        inside.stack, inside.iterators = [], []
+        inside.scopes.append(dict(names))
+        self.part = self.region = Part(*place, final, pc + 1, state, self.part)
+        size = len(self.lines)
+        falls = self.sequence(*place, inside)
+        self.part, self.region = self.part.parent, region
+        if falls:
+            self.flush(inside)
+        if len(self.lines) == size:
+            self.line("pass")
+        return falls
+
+    def escape(self, state, kind, level=0):
+        """Translate a break or continue of a loop around the try statement."""
+        part, count = self.part, state.pending
+        while part:
+            if part.final:
+                raise Refused("saída de finally")
+            pc, state = part.after, part.state.copy()
+            while pc < len(self.code) and self.code[pc][0] == "LOOP_DISPATCH":
+                count += 1
+                if not level:
+                    state.pending = count
+                    self.op_UNWIND(state, self.code[pc][3])
+                    self.go(self.code[pc][1 if kind == "break" else 2], state)
+                    return
+                level, pc = level - 1, pc + 1
+            part = part.parent
+        # The loop is in the code that has the statement around this one.
+        state.pending = count
+        self.charge(state)
+        self.line(f'return "{kind}", {level}, 0')
+
+    def go(self, target, state):
+        """Leave the loops between a try statement and the one that ends or starts another iteration."""
+        loop = self.loop
+        while loop and target not in (loop.start, loop.end):
+            loop = loop.parent
+        while loop is None and (self.start <= target < self.end or target >= self.size):
+            op, *args = self.code[target]
+            state.pending += 1
+            if op == "JUMP":
+                self.go(args[0], state)
+                return
+            if op not in ("UNWIND", "ITER_END"):
+                raise Refused("saída desconhecida")
+            getattr(self, "op_" + op)(state, *args)
+            target += 1
+        self.jump(target, state)
+
+    def op_LOOP_DISPATCH(self, state, *_):
+        """Only an exit from the try statement before it uses this instruction."""
+
     def run_loop(self, start, state):
         """Translate a loop and return the state after it, or None if nothing goes there."""
         end = self.ends[start]
-        if end > (self.loop.end if self.loop else self.end):
+        if end > (self.region.end if self.region else self.end):
             raise Refused("laços cruzados")
         self.pc = start
-        # What waits on the stack must not change in the loop.
-        state.stack[:] = [value if value.constant or value.atom and not value.uses else self.temp(value.text, value.kind) for value in state.stack]
-        self.flush(state)
-        loop = self.loop = Loop(start, end, state.copy(), self.loop)
+        self.settle(state)
+        loop, region = Loop(start, end, state.copy(), self.loop), self.region
+        self.loop = self.region = loop
         outside, self.lines = self.lines, []
         inside, iterates = state.copy(), self.code[start][0] == "ITER_NEXT"
         self.indent += 1
@@ -294,9 +439,9 @@ class Translator(Operations):
         if self.sequence(first, None, inside):
             raise Refused("laço sem volta")
         self.indent -= 1
-        body, self.lines, self.loop, self.pc = self.lines, outside, loop.parent, start
+        body, self.lines, self.loop, self.region, self.pc = self.lines, outside, loop.parent, region, start
         if loop.exits:
-            self.line("x = -1")
+            self.line(f"x{start} = -1")
         if iterates:
             self.line(f"for {item.text}, {name}v in {name}.pairs:" if pairs else f"for {item.text} in {name}:")
         else:
@@ -305,7 +450,7 @@ class Translator(Operations):
         if iterates:
             self.line("else: n += 1")
         for target in sorted(loop.exits):
-            self.line(f"if x == {target}:")
+            self.line(f"if x{start} == {target}:")
             self.indent += 1
             self.jump(target, self.state_at(target))
             self.indent -= 1
@@ -442,7 +587,7 @@ class Translator(Operations):
         variable = self.find(state, name)
         if variable is None:
             raise Refused("variável desconhecida")
-        if variable.scope is not None and name in self.scopes[variable.scope].constants:
+        if variable.constant or variable.scope is not None and name in self.scopes[variable.scope].constants:
             raise Refused("constante")
         variable.stored = True
         self.assign(state, variable, state.stack.pop())
@@ -456,7 +601,9 @@ class Translator(Operations):
         self.assign(state, variable, state.stack.pop())
         state.scopes[place][name] = variable
 
-    op_CONST = op_DECLARE
+    def op_CONST(self, state, name, *rest):
+        self.op_DECLARE(state, name, *rest)
+        state.scopes[-1][name].constant = True
 
     def op_ENTER(self, state):
         state.scopes.append({})

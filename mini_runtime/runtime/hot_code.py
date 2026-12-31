@@ -2,6 +2,7 @@
 from mini_runtime.runtime.builtin_runtime import builtin_call
 from mini_runtime.runtime.collections_ops import COLLECTION_OPS, Pairs
 from mini_runtime.runtime.environment import boolean, learn_type
+from mini_runtime.runtime.errors import FAILURES, explained
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.mutations import SCALARS
 from mini_runtime.runtime.operations import direct, execute_operator
@@ -21,7 +22,7 @@ class Unit:
 
     def __init__(self, function, code, places, needed, waiting):
         self.run, self.places = function, places
-        self.code = code  # So that no other code receives its id.
+        self.code = code
         self.needed = [(scope, name, TYPES.get(kind)) for scope, name, kind in needed]
         self.waiting = waiting  # The types of what is on the stack.
 
@@ -41,7 +42,8 @@ class Unit:
             return self.places[0]  # There was no room for the call.
         while trace.tb_next and trace.tb_next.tb_frame is trace.tb_frame:
             trace = trace.tb_next
-        return self.places[trace.tb_lineno - 1]
+        position, owed = self.places[trace.tb_lineno - 1]
+        return position, 0 if getattr(error, "charged", False) else owed
 
 
 def refuse():
@@ -58,6 +60,7 @@ class HotCode:
     def __init__(self, calls, budget, globals_, context, cancel_event):
         self.calls, self.budget, self.globals = calls, budget, globals_
         self.counts, self.units = {}, {}
+        self.kept = []  # The codes of the translations, so that no other one receives their id.
         limits = budget.limits
         safe_int, max_text, check_value = budget.safe_int, limits.max_string_length, budget.check_value
 
@@ -138,6 +141,21 @@ class HotCode:
         translator = Translator(code, start or 0, end, scopes, self.globals, declared, self.budget.accepts, self.budget.safe_int, limits.max_collection_items,
                                 [KINDS.get(type(value)) for value in stack], [type(iterator) is Pairs for iterator in iterators])
         source, places, needed = translator.source()
-        names = {**self.names, "token": code.locations.__getitem__, **dict(translator.constants.values())}
+        whole = translator.code
+
+        def owed(error):
+            count = unit.place(error)[1]
+            error.charged = True
+            return count
+
+        def caught(error):
+            """Return the text that catch receives and how many instructions were not charged yet."""
+            position, count = unit.place(error)
+            failure = explained(error, whole, position)
+            return failure.reported or str(failure), count
+
+        names = {**self.names, "FAILURES": FAILURES, "caught": caught, "owed": owed, "token": whole.locations.__getitem__, **dict(translator.constants.values())}
         exec(compile(source, "<mini>", "exec"), names)
-        return Unit(names["unit"], code, places, needed, [*map(type, stack)])
+        unit = Unit(names["unit"], whole, places, needed, [*map(type, stack)])
+        self.kept.append(code)
+        return unit
