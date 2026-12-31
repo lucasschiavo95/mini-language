@@ -100,7 +100,7 @@ class Generator:
         return text
 
     def statement(self):
-        choice, kind = self.rng.randrange(20), self.rng.choice(list(LITERALS))
+        choice, kind = self.rng.randrange(23), self.rng.choice(list(LITERALS))
         if choice < 5:
             names = self.names(kind)
             if names:
@@ -121,6 +121,12 @@ class Generator:
         if choice == 18 and len(self.names("int")) > 1:
             a, b = self.rng.sample(self.names("int"), 2)
             return f"({a}, {b}) = " + self.rng.choice([f"({b}, {a})", f"exchanged({a}, {b})"])
+        if choice in (19, 20) and len(self.scopes) < 6:
+            error = self.new()
+            catch = f" catch {error} {self.block({error: 'string'}, f'print({error}); ')}" if self.rng.random() < 0.8 else ""
+            return f"try {self.block()}{catch}" + (f" finally {self.block()}" if not catch or self.rng.random() < 0.4 else "")
+        if choice == 21:
+            return f"if {self.value('bool')} {{ fail({self.value('string')}) }}"
         return f"print({self.value(kind)})"
 
     def program(self):
@@ -165,7 +171,9 @@ def fuzz(cases, seed):
             same = expected[0].startswith(found[0]) or found[0].startswith(expected[0])
         else:
             result["failed"] += expected[1] is not None
-            same = expected == found
+            same = expected[:2] == found[:2]
+            # An error in a finally that interrupts a continue leaves its last instructions charged.
+            same = same and (found[2] >= expected[2] if "finally" in source else found[2] == expected[2])
         if not same:
             raise AssertionError(f"Divergência no programa {index}, seed {seed}:\n{source}\n{expected}\n{found}")
     return result

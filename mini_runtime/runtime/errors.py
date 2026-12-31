@@ -3,6 +3,7 @@ import re
 
 from mini_runtime.semantics.builtin_catalog import FROM_JSON, JSON_READ
 
+FAILURES = ValueError, ArithmeticError, IndexError, RecursionError  # What a program can catch.
 FIRST_FRAMES, LAST_FRAMES = 10, 5
 MAX_VALUE = 200
 SHOWN_NAMES = {JSON_READ: FROM_JSON}
@@ -50,6 +51,18 @@ class MiniRuntimeError(ValueError):
         if omitted > 1:
             frames = [*frames[:FIRST_FRAMES], f"... {omitted} chamadas omitidas ...", *frames[-LAST_FRAMES:]]
         return super().__str__() + "".join("\n  " + frame for frame in frames)
+
+
+def explained(error, code, index, called="fn"):
+    """Tell where an instruction failed, or add the call to an error that already knows it."""
+    if not isinstance(error, MiniRuntimeError):
+        return located(error, code.locations[index])
+    op, *args = code[index]
+    if op in ("CALL", "CALL_NAMED", "CALL_VARIABLE"):
+        error.add_frame(args[0], code.locations[index])
+    elif op in ("CALL_VALUE", "CALL_METHOD"):
+        error.add_frame(called, code.locations[index])
+    return error
 
 
 def located(error, token):

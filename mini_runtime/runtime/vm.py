@@ -3,7 +3,7 @@ import math
 
 from mini_runtime.runtime.collections_ops import COLLECTION_OPS, Pairs, current_item, take
 from mini_runtime.runtime.environment import Environment, TypedEnvironment, boolean
-from mini_runtime.runtime.errors import MiniRuntimeError, located
+from mini_runtime.runtime.errors import FAILURES, MiniRuntimeError, explained
 from mini_runtime.runtime.frozen import Frozen
 from mini_runtime.runtime.hot_code import HotCode
 from mini_runtime.runtime.limits import MAX_STEPS, Budget, Limits
@@ -70,25 +70,13 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
         unit, values, types = found
         try:
             return unit.run(values, types, type_bindings, (), (), depth)
-        except (ValueError, ArithmeticError, IndexError, RecursionError) as error:
-            raise explained(error, code, failed_at(unit, error)) from None
+        except FAILURES as error:
+            raise explained(error, unit.code, failed_at(unit, error)) from None
 
     def failed_at(unit, error):
         position, owed = unit.place(error)
         budget.add(owed)
         return position
-
-    def explained(error, code, index, target=None):
-        """Tell where an instruction failed, or add the call to an error that already knows it."""
-        if not isinstance(error, MiniRuntimeError):
-            return located(error, code.locations[index])
-        op, *args = code[index]
-        if op in ("CALL", "CALL_NAMED", "CALL_VARIABLE"):
-            error.add_frame(args[0], code.locations[index])
-        elif op in ("CALL_VALUE", "CALL_METHOD"):
-            method = op == "CALL_METHOD" and isinstance(target, Method)
-            error.add_frame(target.name if method else "fn", code.locations[index])
-        return error
 
     def run_block(code, env, depth, type_bindings, caught=None):
         """Run one part of a try statement in its own scope."""
@@ -177,7 +165,7 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
                         unit, values, types = found
                         place, scopes, ended = unit.run(values, types, type_bindings, stack, iterators, depth)
                         unit = None
-                        if place == "return":
+                        if type(place) is str:  # A return, or an exit from a loop around the try statement.
                             return place, scopes
                         pc = place
                         for _ in range(scopes):
@@ -286,8 +274,11 @@ def execute(instructions, max_steps=MAX_STEPS, state=None, task_depth=0, cancel_
                         structures[f"{instruction[1]}.{variant}"] = instruction[1], variant, fields, *instruction[3:]
                 else:
                     raise ValueError(f"Instrução desconhecida: {op}")
-            except (ValueError, ArithmeticError, IndexError, RecursionError) as error:
-                raise explained(error, code, failed_at(unit, error) if unit else index, target) from None
+            except FAILURES as error:
+                if unit:
+                    raise explained(error, unit.code, failed_at(unit, error)) from None
+                called = target.name if op == "CALL_METHOD" and isinstance(target, Method) else "fn"
+                raise explained(error, code, index, called) from None
         return None
 
     calls = CallDispatcher(functions, structures, externals, globals_, budget, builtin_context,

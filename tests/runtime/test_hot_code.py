@@ -65,9 +65,41 @@ class HotCodeTests(unittest.TestCase):
         source = "let t = 0; try { for i in range(9) { t += i; if i == 4 { fail(\"x\") } } } catch e { print(e) }; print(t)"
         self.assertEqual(self.results(source)[0], ["x", "10"])
 
-    def test_loop_with_try_stays_in_the_interpreter(self):
-        source = "let t = 0; for i in range(6) { try { t += 6 // (i % 2) } catch e { t += 1 } }; print(t)"
-        self.assertEqual(self.results(source)[0], ["21"])
+    def test_try_statements(self):
+        cases = {
+            "let t = 0; for i in range(6) { try { t += 6 // (i % 2) } catch e { t += 1 } }; print(t)": ["21"],
+            'for i in range(3) { try { if i == 1 { fail("um") }; print(i) } catch e { print(e) } finally { print("fim") } }': ["0", "fim", "um", "fim", "2", "fim"],
+            "for i in range(2) { try { print([1][i]) } catch e { print(e) } }": ["1", "Linha 1, coluna 33: Índice fora do intervalo"],
+            "fn f(n: int) -> int { for i in range(9) { try { if i == n { return i * 10 } } finally { print(i) } }; return -1 }; print(f(1))": ["0", "1", "10"],
+            "a: for i in range(4) { for j in range(3) { try { try { if j == 1 { continue a }; if i == 2 { break a } } finally { print(i * 10 + j) } } catch e { print(e) } } }":
+                ["0", "1", "10", "11", "20"],
+            # The error in the finally cancels the continue of the outer loop.
+            'a: for i in range(2) { for j in range(3) { try { try { continue a } finally { fail("x") } } catch e { print(j) } }; print("depois") }':
+                ["0", "1", "2", "depois"] * 2,
+            'fn g(n: int) -> int { if n == 0 { fail("fundo") }; return g(n - 1) }; for i in range(2) { try { print(g(i)) } catch e { print(e) } }': ["fundo", "fundo"],
+            'for i in range(2) { try { try { fail("a") } catch e { fail(e + "b") } } catch e { print(e) } }': ["ab", "ab"],
+        }
+        for source, expected in cases.items():
+            with self.subTest(source=source):
+                code = prepare(source, ".", typed=True, optimize=True)
+                with mock.patch.object(hot_code, "Refused", KeyboardInterrupt):  # Nothing may stay in the interpreter.
+                    found = run(code, 1, Limits())
+                self.assertEqual((found[0].splitlines(), found[1]), (expected, None))
+                self.assertEqual(run(code, NEVER, Limits())[0], found[0])
+
+    def test_catch_does_not_get_around_the_limits(self):
+        for source in ("while true { try { while true { } } catch e { } }", 'while true { try { fail("x") } catch e { print(1) } }',
+                       "fn f() { try { while true { } } finally { print(2) } }; f()"):
+            with self.subTest(source=source):
+                code, limits = prepare(source, ".", typed=True, optimize=True), Limits(max_steps=3000)
+                (expected, *_), (found, error, steps) = run(code, NEVER, limits), run(code, 1, limits)
+                self.assertRegex(error, "Limite de instruções")
+                self.assertEqual(steps, 3000)
+                self.assertLessEqual(abs(len(found) - len(expected)), 2)
+
+    def test_an_early_exit_in_finally_stays_in_the_interpreter(self):
+        source = 'for i in range(3) { try { fail("x") } finally { print(i); if i < 2 { continue }; break } }; print("fim")'
+        self.assertEqual(self.results(source)[0], ["0", "1", "2", "fim"])
 
     def test_a_function_receives_a_version_for_each_type(self):
         source = ('fn last[T](xs: list[T]) -> T { let y = xs[0]; for x in xs { y = x }; return y }; '
